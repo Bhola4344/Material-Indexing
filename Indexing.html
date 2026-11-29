@@ -7377,6 +7377,13 @@ window.addEventListener('pageshow', e => {
                     itemMaster = data;
           setDataReady();
 renderStats();
+if (document.getElementById('imBack').classList.contains('open') && IM.step === 'list') {
+  const a = document.activeElement;
+  if (!(a && imEl.contains(a) && /INPUT|TEXTAREA/.test(a.tagName))) {
+    imRefresh();
+    imRender();
+  }
+}
 if (locModalOpen) renderLocModal();
 // user notif list ke andar type kar raha hai ya nahi, check karo
 const activeEl = document.activeElement;
@@ -8820,11 +8827,12 @@ function imRefresh() {
   const m = {};
   itemMaster.forEach(i => { m[String(i.sap).trim()] = i; });
   IM.rows.forEach(r => {
+if (r.done) { r.dS = true; r.dH = true; r.done = ''; }
     const it = m[r.sap];
     if (!it) return;
     r.inM = true;
     r.name = it.name;
-    r.loc = it.location ? String(it.location).trim() : '';
+    r.loc = it.location ? String(it.location).trim() : (r.loc || '');
     r.stock = lvStockNum(it);
   });
 }
@@ -9108,25 +9116,23 @@ function imRun(k) {
   if (a.some(r => r.qty <= 0)) { IM.ferr = 'An item has qty 0. Fix it or remove it'; imFoot(); return; }
   let ok, skip, why;
   if (k === 's') {
-    ok = a.filter(r => !stkFind(r.sap) && !r.dS); skip = a.length - ok.length; why = 'already in sticker list';
-    if (!ok.length) { IM.ferr = 'Selected items are already in the sticker list'; imFoot(); return; }
+    ok = a; skip = 0; why = '';
   } else {
-    ok = a.filter(r => r.loc && !(k === 'h' && r.dH)); skip = a.length - ok.length; why = 'no location / already shifted';
+    ok = a.filter(r => r.loc); skip = a.length - ok.length; why = 'no location';
     if (!ok.length) { IM.ferr = 'Selected items have no location, cannot shift'; imFoot(); return; }
   }
   const base = Date.now(), rem = IM.rem;
   if (k === 's' || k === 'b') {
     ok.forEach(r => {
-      if (stkFind(r.sap)) return;
-      const q = { sap: r.sap, qty: Math.min(999, Math.max(1, Math.round(r.qty))), rem, printed: false };
-      stkQ.push(q);
-      stkPut(q);
+      const qty = Math.min(999, Math.max(1, Math.round(r.qty)));
+      const ex = stkFind(r.sap);
+      if (ex) { ex.qty = qty; ex.rem = rem; ex.printed = false; stkPut(ex); }
+      else { const q = { sap: r.sap, qty, rem, printed: false }; stkQ.push(q); stkPut(q); }
     });
     stkUI();
   }
   if (k === 'h' || k === 'b') {
     ok.forEach((r, i) => {
-      if (r.dH) return;
       const o = { id: base + i, sap: r.sap, name: r.name, qty: r.qty, loc: r.loc, rem, by: userName, ts: base + i };
       shfQ.unshift(o);
       shfSend({ action: 'setShift', id: o.id, sap: o.sap, name: o.name, qty: o.qty, loc: o.loc, rem: o.rem, by: o.by, ts: o.ts });
@@ -9135,9 +9141,8 @@ function imRun(k) {
   }
   const tot = imQty(ok);
   ok.forEach(r => {
-    const s = (r.dS || k === 's' || k === 'b'), h = (r.dH || k === 'h' || k === 'b');
-    r.dS = s; r.dH = h;
-    r.done = (s && h) ? (k === 'b' ? 'b' : 'b') : '';
+    if (k === 's' || k === 'b') r.dS = true;
+    if (k === 'h' || k === 'b') r.dH = true;
     IM.sel[r.id] = false;
   });
   logAct('i_bin', k === 's' ? 'Import sticker queued' : k === 'b' ? 'Import sticker + shifted' : 'Import shifted', ok.length + ' items, qty ' + tot + (skip ? ', skipped ' + skip : ''));
