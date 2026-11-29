@@ -2623,22 +2623,28 @@ body.loading .upload-zone { opacity: 0.45; }
 .im-lw .notif-save-btn{flex:0 0 auto;width:auto;height:42px;padding:0 20px;border-radius:10px;font-size:14px}
 
 /* footer: 3 buttons in 1 row */
-.im-three{display:grid;grid-template-columns:1fr 1fr 1.7fr;gap:8px}
+.im-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .im-three button{height:48px;border-radius:14px;font:700 13.5px 'Inter',sans-serif;cursor:pointer;transition:transform .1s;padding:0 4px;white-space:nowrap}
 .im-three button:active{transform:scale(.97)}
 .im-three button:disabled{opacity:.5;cursor:not-allowed}
-.im-three .im-bo{margin-top:0;width:auto}
+.im-three .im-bo{margin-top:0;width:auto;font-size:12.5px}
 /* ─── Import list: left margin hatao, scan inside input, Qty label ─── */
 .im-t2{margin:8px 0 0 0}
 .im-lw{margin:10px 0 0 0}
 .im-li{position:relative;flex:1 1 0;min-width:0}
 .im-li .notif-inline-input{width:100%;height:42px;font-size:14px;padding-right:40px}
+.im-li .notif-inline-input::placeholder{font:500 13px 'Inter',sans-serif;text-transform:none;letter-spacing:0;color:var(--muted);opacity:.75;text-overflow:ellipsis}
 .im-li .loc-scan-btn-sm{right:6px;width:30px;height:30px}
 .im-li .loc-scan-btn-sm svg{width:18px;height:18px}
 
 .im-qw{margin-left:auto;display:flex;align-items:center;gap:6px}
 .im-ql{font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--muted)}
 .im-t2 .im-qw .im-q{margin-left:0}
+.im-tt span,.im-chips .im-c{text-transform:uppercase;letter-spacing:.3px}
+.im-chips .im-c[data-a]{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s,background .15s}
+.im-chips .im-c[data-a]:active{transform:scale(.94)}
+.im-chips .im-c.g.act{background:var(--green);border-color:var(--green);color:#fff}
+.im-chips .im-c.a.act{background:var(--amber);border-color:var(--amber);color:#fff}
 </style>
 </head>
 
@@ -3186,7 +3192,7 @@ body.loading .upload-zone { opacity: 0.45; }
 
    <script>
    if (!sessionStorage.getItem('loggedIn')) throw new Error('Not logged in');
-const API = "https://script.google.com/macros/s/AKfycbz12V2C8FBZNv7EjGiV_o4c_sB5BuG0oMgW6gqpzmNMekL4tN0C2oE5VSAhDbwq0a6F/exec";
+const API = "https://script.google.com/macros/s/AKfycbxyGcKVW7rr-Pty1willBdu98EgFpqTvkSByMW-6EdjGlU9lN6BpE21878mYMElBZ3Y/exec";
 const LOGIN_API = "https://script.google.com/macros/s/AKfycbyc_BkRKEin5Yo_F4ufq9g_pCl1pV0SVv2clc40LjvGADU1vFF2d_hQkDgVdMReP9ZCFw/exec";
 const PERMS = new Set(JSON.parse(sessionStorage.getItem('userPerms') || '[]'));
 const can = p => PERMS.has(p);
@@ -3725,8 +3731,23 @@ const PH_SEND_MAX = 20;
 const PH = { sn: 0, sys: 0, val: 0 };
 function phEl(id) { return document.getElementById(id); }
 function phSaveLocal() { try { localStorage.setItem(PH_KEY, JSON.stringify(physList)); } catch (e) {} }
-function phEntry(sn) { return physList.find(p => String(p.sn) === String(sn)); }
-function phKind(sn) { const p = phEntry(sn); return p ? (p.phys < p.sys ? 's' : 'e') : ''; }
+function phRecs(sn) { return physList.filter(p => String(p.sn) === String(sn)); }
+// item ke saare records ka combined view (chip, cycle count isse chalte hain)
+function phEntry(sn) {
+  const r = phRecs(sn);
+  if (!r.length) return undefined;
+  const net = r.reduce((a, p) => a + (p.phys - p.sys), 0);
+  const sys = r[r.length - 1].sys;
+  return { sys, phys: Math.round((sys + net) * 1000) / 1000, remark: r[0].remark || '' };
+}
+function phKind(sn) { const p = phEntry(sn); return p && p.phys !== p.sys ? (p.phys < p.sys ? 's' : 'e') : ''; }
+function phDropItem(sn, ts) {
+  phRecs(sn).forEach(r => {
+    physOps[r.id] = { type: 'remove', ts };
+    binSend({ action: 'removePhys', id: r.id });
+  });
+  physList = physList.filter(p => String(p.sn) !== String(sn));
+}
 function phChipCls(sn) { const k = phKind(sn); return k === 's' ? 'ds' : k === 'e' ? 'de' : ''; }
 
 // effective stock: physical entry ho to wo, warna Sheet1 ka curr_stock
@@ -3758,14 +3779,14 @@ function phTime(ts) {
 // server list ke upar local pending changes (120 sec tak)
 function mergePhys(rows) {
   const now = Date.now();
-  let list = rows.map(r => ({ sn: r.sn, sap: r.sap, name: r.name, loc: (r.loc === '—' ? 'No Loc' : r.loc), sys: r.sys, phys: r.phys, ts: r.ts, remark: r.remark || '' }));
+  let list = rows.map(r => ({ id: Number(r.id) || Number(r.sn), sn: r.sn, sap: r.sap, name: r.name, loc: (r.loc === '—' ? 'No Loc' : r.loc), sys: r.sys, phys: r.phys, ts: r.ts, remark: r.remark || '' }));
   Object.keys(physOps).forEach(k => {
-    const op = physOps[k], s = list.find(x => String(x.sn) === k), exp = now - op.ts > 120000;
+    const op = physOps[k], s = list.find(x => String(x.id) === k), exp = now - op.ts > 120000;
     if (op.type === 'remove') {
-      if (!s || exp) delete physOps[k]; else list = list.filter(x => String(x.sn) !== k);
+      if (!s || exp) delete physOps[k]; else list = list.filter(x => String(x.id) !== k);
     } else {
       if ((s && s.ts >= op.ts) || exp) delete physOps[k];
-      else { list = list.filter(x => String(x.sn) !== k); list.push(op.item); }
+      else { list = list.filter(x => String(x.id) !== k); list.push(op.item); }
     }
   });
   return list.sort((a, b) => b.ts - a.ts);
@@ -3784,12 +3805,13 @@ function loadPhys() {
 const PH_TAGS = ['Issue To ', 'Damage', 'Lost', 'Short', 'Not Received'];
 const phFmt = n => String(Math.round(n * 1000) / 1000);
 
-function openPhys(sn) {
+function openPhys(sn, id) {
   if (Date.now() - phClosedAt < 450) return;   // cross ke tap ka ghost click sheet dobara na khole
   const it = itemMaster.find(i => String(i.sn) === String(sn));
   if (!it) return;
-  const old = phEntry(sn), base = lvStockNum(it);   // base = Sheet1 ka system stock
-  PH.sn = it.sn; PH.sys = old ? old.sys : base;
+  const old = id ? physList.find(p => String(p.id) === String(id)) : null;   // id ho to us record ko edit, warna nayi record
+  const base = lvStockNum(it);   // base = Sheet1 ka system stock
+  PH.sn = it.sn; PH.id = old ? old.id : 0; PH.sys = old ? old.sys : base;
   const cur = old ? old.phys : base;
   const loc = it.location && String(it.location).trim();
   phEl('phPn').textContent = it.name;
@@ -3904,15 +3926,16 @@ function savePhys() {
 // "Issue To " ke baad ka naam capital karo
 remark = remark.replace(/^(issue\s*to)\s+(.+)$/i, (m, p, n) => 'Issue To ' + phCapName(n));
 
-  physList = physList.filter(p => String(p.sn) !== String(it.sn));
+  const id = PH.id || ts;
+  physList = physList.filter(p => String(p.id) !== String(id));
   if (val !== sys) {
-    const item = { sn: it.sn, sap, name: it.name, loc: it.location || 'No Loc', sys, phys: val, ts, remark };
+    const item = { id, sn: it.sn, sap, name: it.name, loc: it.location || 'No Loc', sys, phys: val, ts, remark };
     physList.unshift(item);
-    physOps[it.sn] = { type: 'set', ts, item };
-    binSend({ action: 'setPhys', sn: it.sn, sap, name: it.name, loc: item.loc, sys, phys: val, by: userName, ts, remark });
+    physOps[id] = { type: 'set', ts, item };
+    binSend({ action: 'setPhys', id, sn: it.sn, sap, name: it.name, loc: item.loc, sys, phys: val, by: userName, ts, remark });
   } else {
-    physOps[it.sn] = { type: 'remove', ts };
-    binSend({ action: 'removePhys', sn: it.sn });
+    physOps[id] = { type: 'remove', ts };
+    binSend({ action: 'removePhys', id });
   }
   phSaveLocal(); closePhys(); phPaint(); renderStats();
   if (notifOpen) {
@@ -3933,7 +3956,7 @@ function phSearch(v) { physQ = v; renderPhysList(); }
 function phSearchClr() { physQ = ''; document.getElementById('phQ').value = ''; renderPhysList(); document.getElementById('phQ').focus(); }
 
 function renderPhysList() {
-  physSel.forEach(sn => { if (!physList.some(p => String(p.sn) === sn)) physSel.delete(sn); });
+  physSel.forEach(sn => { if (!physList.some(p => String(p.id) === sn)) physSel.delete(sn); });
   physSelUI();
   const all = physList, sh = all.filter(p => p.phys < p.sys).length, ex = all.length - sh;
   document.getElementById('notifCountBadge').textContent = all.length;
@@ -3953,17 +3976,17 @@ function renderPhysList() {
 
   const rows = show.length ? show.map(p => {
     const s = p.phys < p.sys, d = Math.abs(p.phys - p.sys);
-    return `<div class="notif-row ph-row${physSel.has(String(p.sn)) ? ' sel' : ''}" data-sn="${p.sn}">
-      <div class="notif-row-top"><span class="ph-cb">✓</span><div class="notif-name">${lmEsc(p.name)}</div><div class="sa-cap ${s ? 'sh' : 'ex'} tap" onclick="openPhys(${p.sn})"><span class="s">${s ? 'Short' : 'Excess'}</span><span class="o"><b>${s ? '−' : '+'}${d}</b><em>✎</em></span></div></div>
+    return `<div class="notif-row ph-row${physSel.has(String(p.id)) ? ' sel' : ''}" data-sn="${p.id}">
+      <div class="notif-row-top"><span class="ph-cb">✓</span><div class="notif-name">${lmEsc(p.name)}</div><div class="sa-cap ${s ? 'sh' : 'ex'} tap" onclick="openPhys(${p.sn},${p.id})"><span class="s">${s ? 'Short' : 'Excess'}</span><span class="o"><b>${s ? '−' : '+'}${d}</b><em>✎</em></span></div></div>
       <div class="sa-nsap" style="margin-bottom:6px">${lmEsc(p.sap)} · 📍 ${lmEsc(p.loc)}</div>
       <div class="sa-nft"><span>System <b>${p.sys}</b> → Physical <b>${p.phys}</b>${p.remark ? ` <span class="ph-rm">· 💬 ${lmEsc(p.remark)}</span>` : ''}</span></div>
-      ${physAsk === p.sn
+      ${physAsk === p.id
         ? `<div class="ph-act"><span class="ph-ask">Clear this adjustment?</span><div>
             <button class="ph-b no" onclick="cancelClrPhys()">No</button>
-            <button class="ph-b yes" onclick="clrPhys(${p.sn})">Yes, clear</button>
+            <button class="ph-b yes" onclick="clrPhys(${p.id})">Yes, clear</button>
           </div></div>`
         : `<div class="ph-act"><span class="ph-tm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${phTime(p.ts)}</span><div>
-            <button class="ph-b ok" onclick="askClrPhys(${p.sn})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Clear</button>
+            <button class="ph-b ok" onclick="askClrPhys(${p.id})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Clear</button>
           </div></div>`}
     </div>`;
   }).join('') : '<div class="notif-empty">Kuch nahi mila</div>';
@@ -3993,23 +4016,24 @@ function phAfterClear() {
   phSaveLocal(); renderStats(); phPaint();
   if (notifOpen) { renderTabBadges(); renderPhysList(); }
 }
-function clrPhys(sn) {
-  physList = physList.filter(p => String(p.sn) !== String(sn));
-  physOps[sn] = { type: 'remove', ts: Date.now() };
-  binSend({ action: 'removePhys', sn });
+function clrPhys(id) {
+  physList = physList.filter(p => String(p.id) !== String(id));
+  physOps[id] = { type: 'remove', ts: Date.now() };
+  binSend({ action: 'removePhys', id });
   phAfterClear();
   showToast('Cleared ✓', 'green');
 }
 function clrAllPhys() {
   if (!physList.length) return;
   physList.forEach(p => {
-    physOps[p.sn] = { type: 'remove', ts: Date.now() };
-    binSend({ action: 'removePhys', sn: p.sn });
+    physOps[p.id] = { type: 'remove', ts: Date.now() };
+    binSend({ action: 'removePhys', id: p.id });
   });
   physList = [];
   phAfterClear();
   showToast('Sab adjustments clear ✓', 'green');
 }
+
 function downloadPhys() {
   if (!physList.length) { showToast('No pending physical adjustments 🎉', 'green'); return; }
     const rows = [["SAP", "Description", "Location", "System Stock", "Physical Stock", "Difference", "Type", "Date", "Remark"]];
@@ -4057,7 +4081,7 @@ function physSelClear() {
 }
 
 function physCanvas() {
-  const L = physList.filter(p => physSel.has(String(p.sn)));
+  const L = physList.filter(p => physSel.has(String(p.id)));
   const dt = ts => {
     const d = new Date(ts), p = n => String(n).padStart(2, '0');
     return p(d.getDate()) + '-' + p(d.getMonth() + 1) + '-' + String(d.getFullYear()).slice(2);
@@ -7901,18 +7925,17 @@ function build() {
       const had = phEntry(it.sn);
       if (val === b.sys) {
         if (!had) return;
-        physList = physList.filter(p => String(p.sn) !== String(it.sn));
-        physOps[it.sn] = { type: 'remove', ts };
-        binSend({ action: 'removePhys', sn: it.sn });
+        phDropItem(it.sn, ts);
         saved++;
         return;
       }
       const sap = String(it.sap).trim();
-      const item = { sn: it.sn, sap, name: it.name, loc: it.location || 'No Loc', sys: b.sys, phys: val, ts, remark: had ? (had.remark || '') : '' };
-      physList = physList.filter(p => String(p.sn) !== String(it.sn));
+      const id = ts + saved;
+      const item = { id, sn: it.sn, sap, name: it.name, loc: it.location || 'No Loc', sys: b.sys, phys: val, ts, remark: had ? (had.remark || '') : '' };
+      phDropItem(it.sn, ts);
       physList.unshift(item);
-      physOps[it.sn] = { type: 'set', ts, item };
-      binSend({ action: 'setPhys', sn: it.sn, sap, name: it.name, loc: item.loc, sys: b.sys, phys: val, by: userName, ts, remark: item.remark });
+      physOps[id] = { type: 'set', ts, item };
+      binSend({ action: 'setPhys', id, sn: it.sn, sap, name: it.name, loc: item.loc, sys: b.sys, phys: val, by: userName, ts, remark: item.remark });
       saved++;
     });
     delete dr[lmLoc]; saveDr();
@@ -8918,7 +8941,7 @@ function imBuild(data) {
 function imGo(data) {
   const e = (!data || data.length < 1) ? 'Add at least one row' : imBuild(data);
   if (e) { IM.err = e; imRender(); return; }
-  IM.err = ''; IM.step = 'list'; IM.msg = ''; IM.ferr = '';
+  IM.err = ''; IM.step = 'list'; IM.msg = ''; IM.ferr = ''; IM.sort = '';
   logAct('i_bin', 'Import list loaded', IM.rows.length + ' items');
   imRender();
 }
@@ -8937,7 +8960,7 @@ function imFile(file) {
 function imHead(sub, n) {
   const s = (i, t) => `<span class="${n > i ? 'ok' : n === i ? 'on' : ''}"><i>${n > i ? '✓' : i}</i>${t}</span>`;
   return `<div class="im-stripe"></div>
-  <div class="im-hd"><div class="im-ic">📋</div><div class="im-tt"><b>Import received list</b><span>${sub}</span></div><button type="button" class="im-x" data-a="x" aria-label="Close">✕</button></div>
+  <div class="im-hd"><div class="im-ic">📋</div><div class="im-tt"><b>MATERIAL RECEIVED LIST</b><span>${sub}</span></div><button type="button" class="im-x" data-a="x" aria-label="Close">✕</button></div>
   <div class="im-steps">${s(1, 'Paste')}<hr>${s(2, 'Review')}<hr>${s(3, 'Send')}</div>`;
 }
 
@@ -8990,11 +9013,11 @@ function imRender() {
   const ok = IM.rows.filter(r => r.inM && r.loc && !r.done).length;
   const dn = IM.rows.filter(r => r.done).length;
   let h = imHead(IM.rows.length + ' items found', dn ? 3 : 2) + '<div class="im-chipsrow"><div class="im-chips">';
-  if (ok) h += `<span class="im-c g">📍 ${ok} located</span>`;
+  if (ok) h += `<span class="im-c g${IM.sort === 'l' ? ' act' : ''}" data-a="sl">📍 ${ok} Loc</span>`;
   if (IM.dup) h += `<span class="im-c b">${IM.dup} duplicate merged</span>`;
   if (IM.cut) h += `<span class="im-c a">First ${IM_MAX} only</span>`;
   if (nm) h += `<span class="im-c r">${nm} not in master</span>`;
-  if (nl) h += `<span class="im-c a">${nl} no location</span>`;
+  if (nl) h += `<span class="im-c a${IM.sort === 'n' ? ' act' : ''}" data-a="sn">✕ ${nl} No Loc</span>`;
   if (dn) h += `<span class="im-c g">${dn} done</span>`;
   h += '</div><span class="im-sel" id="imSelInfo"></span></div>';
   const act = IM.rows.filter(r => r.inM && !r.done && imHit(r));
@@ -9006,7 +9029,8 @@ function imRender() {
     </div>
     <div class="im-srch"><span>🔍</span><input id="imQ" type="text" placeholder="Search name, SAP, location" value="${lmEsc(IM.q || '')}" autocomplete="off" autocorrect="off" spellcheck="false"></div>
   </div><div class="im-ls">`;
-  IM.rows.forEach(r => {
+  const rank = r => IM.sort === 'l' ? (r.inM && r.loc ? 0 : 1) : IM.sort === 'n' ? (r.inM && !r.loc ? 0 : 1) : 0;
+  [...IM.rows].sort((a, b) => rank(a) - rank(b)).forEach(r => {
     const sl = !r.done && r.inM && stkFind(r.sap);
     const cls = r.done ? ' dn' : (!r.inM ? ' bad' : (r.loc ? '' : ' nl'));
     h += `<div class="im-it${cls}${IM.sel[r.id] && !r.done ? ' sel' : ''}" data-s="${lmEsc((r.name + ' ' + r.sap + ' ' + (r.loc || '')).toLowerCase())}"><div class="im-t1"><input type="checkbox" data-c="${r.id}" ${IM.sel[r.id] ? 'checked' : ''}${(!r.inM || r.done) ? ' disabled' : ''}><div class="im-nm">${lmEsc(r.name)}</div><button type="button" class="im-del" data-a="del" data-id="${r.id}" aria-label="Remove row">✕</button></div><div class="im-t2"><span class="im-sp">${lmEsc(r.sap)}</span>`;
@@ -9047,7 +9071,7 @@ function imFoot() {
   }
   const a = imSel(), n = a.length, b = IM.busy ? ' disabled' : '';
   f.innerHTML = `${IM.rem ? `<div class="im-info">Remark: ${lmEsc(IM.rem)}</div>` : ''}
-    <div class="im-three"><button type="button" class="im-s" data-a="st"${b}>🏷️ Sticker</button><button type="button" class="im-h" data-a="sh"${b}>✓ Shift</button><button type="button" class="im-bo" data-a="bo"${b}>🏷️ Sticker &amp; ✓ Shift</button></div>
+    <div class="im-three"><button type="button" class="im-s" data-a="st"${b}>🏷️ Sticker</button><button type="button" class="im-h" data-a="sh"${b}>✓ Shift</button><button type="button" class="im-bo" data-a="bo"${b}>⚡ Stk + Shift</button></div>
     ${IM.ferr ? `<div class="im-err">${lmEsc(IM.ferr)}</div>` : ''}${IM.msg ? `<div class="im-msg">${lmEsc(IM.msg)}</div>` : ''}`;
 }
 
@@ -9160,6 +9184,13 @@ imEl.addEventListener('click', e => {
     if (qi) qi.value = row.qty;
     imFoot();
     imSave();
+  }
+  else if (a === 'sl' || a === 'sn') {
+    const k = a === 'sl' ? 'l' : 'n';
+    IM.sort = IM.sort === k ? '' : k;
+    imRender();
+    const ls = imEl.querySelector('.im-ls');
+    if (ls) ls.scrollTop = 0;
   }
   else if (a === 'st') imRun('s');
   else if (a === 'loc' && row) imSaveLoc(row);
