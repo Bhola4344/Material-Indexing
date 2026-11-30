@@ -2645,6 +2645,7 @@ body.loading .upload-zone { opacity: 0.45; }
 .im-chips .im-c[data-a]:active{transform:scale(.94)}
 .im-chips .im-c.g.act{background:var(--green);border-color:var(--green);color:#fff}
 .im-chips .im-c.a.act{background:var(--amber);border-color:var(--amber);color:#fff}
+.im-lw + .nr-sg{margin-top:10px}
 </style>
 </head>
 
@@ -9016,6 +9017,7 @@ function imRender() {
       </div>`;
     return;
   }
+  const sugIdx = buildSugIndex();
   const nm = IM.rows.filter(r => !r.inM).length;
   const nl = IM.rows.filter(r => r.inM && !r.loc && !r.done).length;
   const ok = IM.rows.filter(r => r.inM && r.loc && !r.done).length;
@@ -9054,6 +9056,12 @@ function imRender() {
     }
     h += '</div>';
             if (!r.done && r.inM && !r.loc) h += `<div class="im-lw"><div class="im-li"><input class="notif-inline-input" id="imL${r.id}" data-l="${r.id}" value="${lmEsc(r.locDraft || '')}" placeholder="Add location (optional)" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false"><button type="button" class="loc-scan-btn-sm" onclick="openScanner('imL${r.id}')" aria-label="Scan location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg></button></div><button type="button" class="notif-save-btn" data-a="loc" data-id="${r.id}">💾 Save</button></div>`;
+        if (!r.done && r.inM && !r.loc) {
+      const sg = it => locSuggestFor(it, sugIdx, 3);
+      const mi = itemMaster.find(i => String(i.sap).trim() === r.sap);
+      const list = mi ? sg(mi) : [];
+      if (list.length) h += `<hr class="nr-hr"><div class="nr-sg">${list.map(l => `<span data-l="${lmEsc(l)}" data-id="${r.id}" data-a="sug">${lmEsc(l)}</span>`).join('')}</div>`;
+    }
     h += '</div>';
   });
   if (!IM.rows.length) h += '<div class="notif-empty">All rows removed</div>';
@@ -9198,6 +9206,11 @@ imEl.addEventListener('click', e => {
     if (ls) ls.scrollTop = 0;
   }
   else if (a === 'st') imRun('s');
+  else if (a === 'sug' && row) {
+    row.locDraft = t.dataset.l;
+    const inp = document.getElementById('imL' + id);
+    if (inp) { inp.value = t.dataset.l; inp.focus(); }
+  }
   else if (a === 'loc' && row) imSaveLoc(row);
   else if (a === 'sh') imRun('h');
   else if (a === 'bo') imRun('b');
