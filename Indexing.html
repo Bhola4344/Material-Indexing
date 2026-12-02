@@ -2650,7 +2650,7 @@ body.loading .upload-zone { opacity: 0.45; }
 #locBox{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
 #locBox.press{transform:scale(.97)}
 .mpz{flex:1;min-height:0;position:relative;background:#f8fafc;touch-action:none;cursor:grab;overflow:hidden}
-.mpz svg{position:absolute;inset:0;width:100%;height:100%;user-select:none}
+.mpz>svg{position:absolute;inset:0;width:100%;height:100%;user-select:none}
 .mpz-b{position:absolute;right:10px;top:10px;display:flex;flex-direction:row-reverse;gap:6px}
 .mpz-b button{width:40px;height:40px;border-radius:10px;border:1px solid var(--border);background:var(--surface);font-size:18px;font-weight:700;color:var(--text);cursor:pointer;padding:0}
 .mpi{flex:1;overflow-y:auto;padding:4px 14px 14px}
@@ -6032,6 +6032,7 @@ function closeLocModal() {
     // ─── Update Form ───
     function showUpdateForm() {
       const form = document.getElementById('updateForm');
+      requestAnimationFrame(()=>form.animate([{height:'0px',opacity:0,overflow:'hidden'},{height:form.offsetHeight+'px',opacity:1,overflow:'hidden'}],400));
       if (!form) return;
       form.innerHTML = `<div class="form-card">
   ${currentItem.location && currentItem.location.trim() ? `
@@ -9346,7 +9347,7 @@ document.body.insertAdjacentHTML('beforeend',
  '<div class="bp-back" id="mpBack" onclick="if(event.target===this)closeMap()"><div class="bp-modal" style="height:92vh;height:92dvh;max-height:92dvh">'+
  '<div class="lm-head"><div class="lm-title"><div class="lm-icon">🗺️</div><div><div class="lm-loc" style="font-family:inherit;font-size:14px" id="mpLoc">STORE MAP</div><div class="lm-sub" id="mpSub"></div></div></div>'+
  '<div style="display:flex;gap:6px"><button class="lm-close" id="mpEditTop" aria-label="Edit map" onclick="openMapEditor()">✏️</button><button class="lm-close" onclick="closeMap()">✕</button></div></div>'+
- '<div class="mpz" id="mpZ"><svg id="mpSvg" viewBox="0 0 1000 600"></svg><div class="mpz-b"><button id="mpIn" aria-label="Zoom in">+</button><button id="mpOut" aria-label="Zoom out">−</button><button id="mpFoc" aria-label="Focus item">◎</button><button id="mpRst" aria-label="Reset">⟲</button></div></div>'+
+ '<div class="mpz" id="mpZ"><svg id="mpSvg" viewBox="0 0 1000 600"></svg><div class="mpz-b"><button id="mpWa" aria-label="WhatsApp share" onclick="mpShare()" style="background:#25d366;border-color:#25d366"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg></button><button id="mpIn" aria-label="Zoom in">+</button><button id="mpOut" aria-label="Zoom out">−</button><button id="mpFoc" aria-label="Focus item">◎</button><button id="mpRst" aria-label="Reset">⟲</button></div></div>'+
  '</div></div>');
 
 if(!(can('admin')&&sessionStorage.getItem('userRole')==='admin'))mq('mpEditTop').style.display='none';
@@ -9401,6 +9402,26 @@ function mpDraw(){
 function openMap(){if(!currentItem)return;mq('mpBack').classList.add('open');document.body.style.overflow='hidden';mpDraw()}
 function closeMap(){mq('mpBack').classList.remove('open');document.body.style.overflow=''}
 
+async function mpShare(){
+  const s=mq('mpSvg'),v=s.viewBox.baseVal,w=1200,h=Math.round(w*v.height/v.width),c=s.cloneNode(true);
+  c.setAttribute('xmlns','http://www.w3.org/2000/svg');c.setAttribute('width',w);c.setAttribute('height',h);c.setAttribute('font-family','Arial');
+  const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(c));
+  await img.decode();
+  const cv=document.createElement('canvas'),x=cv.getContext('2d'),top=100;cv.width=w;cv.height=h+top;
+  x.fillStyle='#f8fafc';x.fillRect(0,0,w,h+top);
+  x.fillStyle='#000';x.font='bold 36px Arial';x.fillText(mq('mpLoc').textContent,24,46,w-48);
+  x.font='24px Arial';x.fillText(mq('mpSub').textContent,24,82,w-48);
+  x.drawImage(img,0,top,w,h);
+  const blob=await new Promise(r=>cv.toBlob(r,'image/png'));
+  const file=new File([blob],'location_map.png',{type:'image/png'});
+  const text='Item: '+currentItem.name+'\nSAP: '+currentItem.sap+'\nLocation: '+(String(currentItem.location||'').trim()||'Not assigned');
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file],text});return}catch(e){if(e.name==='AbortError')return}
+  }
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.name;a.click();
+  window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank');
+  showToast('Image saved. Attach it in WhatsApp','blue');
+}
 mq('mpIn').onclick=()=>mpZoom(1.5);
 mq('mpOut').onclick=()=>mpZoom(1/1.5);
 mq('mpRst').onclick=()=>{const B=MP.base;mpSet(B.x,B.y,B.w,B.h)};
