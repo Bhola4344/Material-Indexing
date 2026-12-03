@@ -9291,12 +9291,12 @@ imEl.addEventListener('keydown', e => {
 
 // ═══ STORE MAP (localStorage) ═══
 const esc = lmEsc;
-const MAP_KEY='storeMapLayoutV2';
+const MAP_KEY='storeMapLayoutV3';
 const mq=id=>document.getElementById(id);
 const mpOk=j=>j&&j.entry&&Array.isArray(j.aisles)&&Array.isArray(j.racks)&&j.racks.length;
 // AppScript ke time sirf ye 2 functions badlenge
 let MP_MEM=null;
-const MAP_DEF={"entry":{"x":135,"y":20},"aisles":[[135,15,135,590,null],[125,50,965,50,null],[955,35,955,400,null],[125,135,965,135,null],[125,220,965,220,null],[120,305,965,305,null],[395,390,965,390,null],[125,265,445,265,70],[125,180,295,180,70],[125,95,295,95,70],[50,15,50,590,28],[40,245,140,245,460],[40,580,140,580,20],[420,295,420,405,50],[125,470,475,470,16],[185,490,475,490,null],[450,510,1000,510,null],[385,305,385,345,null],[160,305,160,345,null]],"racks":[{"n":"0001","x":300,"y":10,"w":665,"h":25,"s":18,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1,"bm":{"1":6,"2":6,"3":6,"4":6,"5":6,"6":6,"7":6,"8":6,"9":6,"10":6,"11":6,"12":6,"13":6,"14":6,"15":7,"16":7,"17":7,"18":7}},{"n":"0011","x":969,"y":29,"w":25,"h":375,"s":11,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":6,"lk":1},{"n":"0002","x":298,"y":65,"w":640,"h":25,"s":18,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":6,"lk":1},{"n":"0003","x":298,"y":95,"w":640,"h":25,"s":18,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0010","x":396,"y":406,"w":570,"h":25,"s":4,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":4,"lk":1},{"n":"0004","x":300,"y":150,"w":640,"h":25,"s":25,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1,"bm":{"1":6,"2":6,"3":6,"4":6,"13":6,"14":6,"15":6,"16":6,"17":6,"18":6}},{"n":"0005","x":300,"y":180,"w":640,"h":25,"s":12,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1,"bm":{"1":6,"2":6,"3":6,"4":6,"8":4,"9":4,"10":4,"11":4,"12":4}},{"n":"0006","x":449,"y":234,"w":490,"h":25,"s":18,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":6,"lk":1,"bm":{"1":5,"2":5,"3":5,"4":5,"5":5,"6":5,"7":5,"8":5,"9":5,"10":5,"11":5,"12":5,"13":5,"14":5,"15":5,"16":7,"17":7,"18":7}},{"n":"0007","x":448,"y":263,"w":490,"h":25,"s":18,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":6,"lk":1,"bm":{"1":5,"2":5,"3":5,"4":5,"5":5,"6":5,"7":5,"8":5,"9":5,"10":5,"11":5,"12":5,"13":5,"14":5,"15":5,"16":7,"17":7,"18":7}},{"n":"0008","x":447,"y":322,"w":490,"h":25,"s":19,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0009","x":446,"y":351,"w":490,"h":25,"s":19,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0015","x":10,"y":15,"w":25,"h":580,"s":7,"r":0,"fs":10,"lp":"right","lx":0,"ly":0,"bn":4,"lk":1,"bm":{"1":5,"2":5}},{"n":"0014","x":65,"y":485,"w":25,"h":70,"s":4,"r":0,"fs":10,"lp":"top","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0013","x":94,"y":484,"w":25,"h":85,"s":6,"r":0,"fs":10,"lp":"top","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0012","x":148,"y":483,"w":25,"h":110,"s":7,"r":0,"fs":10,"lp":"top","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0023","x":177,"y":322,"w":190,"h":25,"s":5,"r":0,"fs":10,"lp":"top","lx":0,"ly":0,"bn":2},{"n":"0016","x":186,"y":436,"w":290,"h":25,"s":1,"r":0,"fs":10,"lp":"bottom","lx":0,"ly":0,"bn":5,"lk":1}]};
+const MAP_DEF={"entry":{"x":135,"y":20},"aisles":[[135,15,135,610,null],[125,50,965,50,null],[955,35,955,400,null],[125,135,965,135,null],[125,220,965,220,null],[120,305,965,305,null],[395,390,965,390,null],[125,265,445,265,70],[125,180,295,180,70],[125,95,295,95,70],[50,15,50,610,28],[40,245,140,245,460],[40,610,140,610,20],[420,295,420,405,50],[125,470,315,470,16],[185,485,315,485,null],[385,305,385,345,null],[160,305,160,345,null],[60,-195,135,20,null],[-200,-190,75,-190,null],[-195,-205,-195,250,null],[-200,-105,-165,-105,null],[-330,240,-185,240,null],[-325,115,-325,250,null],[-60,-95,100,-95,null],[-60,-90,100,-90,null],[-50,675,-50,-105,null],[-190,670,-35,670,null],[-190,945,-190,660,null],[-200,935,150,935,null],[-45,890,-45,945,null],[140,915,140,945,null],[70,925,70,1010,null],[300,470,300,495,null]],"racks":[{"n":"0001","x":300,"y":10,"w":665,"h":25,"s":18,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1,"bm":{"1":6,"2":6,"3":6,"4":6,"5":6,"6":6,"7":6,"8":6,"9":6,"10":6,"11":6,"12":6,"13":6,"14":6,"15":7,"16":7,"17":7,"18":7}},{"n":"0011","x":969,"y":29,"w":25,"h":375,"s":11,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":6,"lk":1},{"n":"0002","x":298,"y":65,"w":640,"h":25,"s":18,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":6,"lk":1},{"n":"0003","x":298,"y":95,"w":640,"h":25,"s":18,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0010","x":396,"y":406,"w":570,"h":25,"s":4,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":4,"lk":1},{"n":"0004","x":300,"y":150,"w":640,"h":25,"s":25,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1,"bm":{"1":6,"2":6,"3":6,"4":6,"13":6,"14":6,"15":6,"16":6,"17":6,"18":6}},{"n":"0005","x":300,"y":180,"w":640,"h":25,"s":12,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1,"bm":{"1":6,"2":6,"3":6,"4":6,"8":4,"9":4,"10":4,"11":4,"12":4}},{"n":"0006","x":449,"y":234,"w":490,"h":25,"s":18,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":6,"lk":1,"bm":{"1":5,"2":5,"3":5,"4":5,"5":5,"6":5,"7":5,"8":5,"9":5,"10":5,"11":5,"12":5,"13":5,"14":5,"15":5,"16":7,"17":7,"18":7}},{"n":"0007","x":448,"y":263,"w":490,"h":25,"s":18,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":6,"lk":1,"bm":{"1":5,"2":5,"3":5,"4":5,"5":5,"6":5,"7":5,"8":5,"9":5,"10":5,"11":5,"12":5,"13":5,"14":5,"15":5,"16":7,"17":7,"18":7}},{"n":"0008","x":447,"y":322,"w":490,"h":25,"s":19,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0009","x":446,"y":351,"w":490,"h":25,"s":19,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0015","x":10,"y":15,"w":25,"h":605,"s":7,"r":0,"fs":10,"lp":"right","lx":0,"ly":0,"bn":4,"lk":1,"bm":{"1":5,"2":5}},{"n":"0014","x":65,"y":485,"w":25,"h":85,"s":4,"r":0,"fs":10,"lp":"top","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0013","x":94,"y":484,"w":25,"h":115,"s":6,"r":0,"fs":10,"lp":"top","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0012","x":148,"y":483,"w":25,"h":135,"s":7,"r":0,"fs":10,"lp":"top","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0023","x":177,"y":322,"w":190,"h":25,"s":5,"r":0,"fs":10,"lp":"top","lx":0,"ly":0,"bn":2},{"n":"0016","x":186,"y":441,"w":130,"h":20,"s":1,"r":0,"fs":10,"lp":"bottom","lx":0,"ly":0,"bn":5,"lk":0},{"n":"OLD STORE NO.1","x":-165,"y":-160,"w":85,"h":165,"s":1,"r":0,"fs":16,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1,"va":-90},{"n":"SANDING BELT STORE","x":-425,"y":25,"w":85,"h":170,"s":1,"r":0,"fs":14,"lp":"center","lx":-3,"ly":-1,"sn":0,"gd":1,"va":-90},{"n":"CHEMICAL GODOWN NO.1","x":-125,"y":695,"w":100,"h":190,"s":1,"r":0,"fs":14,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1,"va":-90},{"n":"CHEMICAL GODOWN NO.2","x":105,"y":820,"w":225,"h":90,"s":1,"r":0,"fs":14,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1},{"n":"TFH GODOWN","x":-165,"y":1015,"w":825,"h":135,"s":1,"r":0,"fs":14,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1},{"n":"UREA GODOWN NO.1","x":180,"y":495,"w":810,"h":120,"s":1,"r":0,"fs":14,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1}]};
 function mpStore(key,val){
   MP_MEM=val;                                   // is session me hamesha chalega
   const s=JSON.stringify(val);
@@ -9319,9 +9319,9 @@ function mpSave(txt){
 // geometry (map editor wala hi)
 function mpWalk(l){const w=new Map(),add=(x,y)=>w.set(x+','+y,[x,y]);
   l.aisles.forEach(([a,b,c,d])=>{a=Math.round(a);b=Math.round(b);c=Math.round(c);d=Math.round(d);
-    if(a===c)for(let y=Math.min(b,d);y<=Math.max(b,d);y++)add(a,y);else for(let x=Math.min(a,c);x<=Math.max(a,c);x++)add(x,b)});return w}
+    const n=Math.max(1,Math.abs(c-a),Math.abs(d-b));for(let i=0;i<=n;i++)add(Math.round(a+(c-a)*i/n),Math.round(b+(d-b)*i/n))});return w}
 function mpSnap(w,x,y){let b=null,bd=1e18;w.forEach(p=>{const d=(p[0]-x)**2+(p[1]-y)**2;if(d<bd){bd=d;b=p}});return b&&{x:b[0],y:b[1]}}
-function mpBfs(w,s){const pv={};pv[s]=null;const q=[s];for(let i=0;i<q.length;i++){const p=w.get(q[i]);for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const k=(p[0]+dx)+','+(p[1]+dy);if(w.has(k)&&!(k in pv)){pv[k]=q[i];q.push(k)}}}return pv}
+function mpBfs(w,s){const pv={};pv[s]=null;const q=[s];for(let i=0;i<q.length;i++){const p=w.get(q[i]);for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const k=(p[0]+dx)+','+(p[1]+dy);if(w.has(k)&&!(k in pv)){pv[k]=q[i];q.push(k)}}}return pv}
 function mpBinPt(r,i){const v=r.o?r.o==='v':r.h>=r.w,k=r.r?r.s-i+1:i;return v?[r.x+r.w/2,r.y+(k-.5)*r.h/r.s]:[r.x+(k-.5)*r.w/r.s,r.y+r.h/2]}
 function mpRoute(l,to){const w=mpWalk(l),a=mpSnap(w,l.entry.x,l.entry.y),b=mpSnap(w,to[0],to[1]);if(!a||!b)return null;
   const s=a.x+','+a.y,t=b.x+','+b.y,pv=mpBfs(w,s);if(!(t in pv))return null;
@@ -9330,6 +9330,7 @@ function mpRoute(l,to){const w=mpWalk(l),a=mpSnap(w,l.entry.x,l.entry.y),b=mpSna
 const mpBins=(r,c)=>(r.bm&&r.bm[c])||r.bn||3;
 const mpCode=(r,c,b)=>String(r.n).trim().toUpperCase()+String(r.fl||'GF').toUpperCase()+String(c).padStart(2,'0')+String(b).padStart(2,'0');
 function mpParse(l,s){s=String(s||'').trim().toUpperCase();
+  const g=l.racks.find(q=>q.gd&&String(q.n).trim().toUpperCase()===s);if(g)return{q:g,c:1,b:0};
   const rk=[...l.racks].sort((a,b)=>String(b.n).trim().length-String(a.n).trim().length);
   for(const q of rk){const n=String(q.n).trim().toUpperCase();if(!n||!s.startsWith(n))continue;
     const m=s.slice(n.length).match(/^[-\s]*(?:([A-Z]{1,3})[-\s]*)?(\d+)(?:[-\s]+(\d+))?$/);if(!m)continue;
@@ -9340,11 +9341,12 @@ function mpParse(l,s){s=String(s||'').trim().toUpperCase();
   return null}
 function mpLbl(r){const cx=r.x+r.w/2,cy=r.y+r.h/2,p=r.lp||'top',f=r.fs||14;
   const b=p==='bottom'?[cx,r.y+r.h+f+2,'middle']:p==='left'?[r.x-6,cy+4,'end']:p==='right'?[r.x+r.w+6,cy+4,'start']:p==='center'?[cx,cy+f/3,'middle']:[cx,r.y-6,'middle'];
-  return[b[0]+(r.lx||0),b[1]+(r.ly||0),b[2]]}
+  const X=b[0]+(r.lx||0),Y=b[1]+(r.ly||0);
+  return[X,Y,b[2],r.va?`rotate(${r.va} ${X} ${Y-f/3})`:'']}
 
 // modal
 document.body.insertAdjacentHTML('beforeend',
- '<div class="bp-back" id="mpBack" onclick="if(event.target===this)closeMap()"><div class="bp-modal" style="height:92vh;height:92dvh;max-height:92dvh">'+
+ '<div class="bp-back" id="mpBack" onclick="if(event.target===this)closeMap()"><div class="bp-modal" style="height:98vh;height:98dvh;max-height:98dvh">'+
  '<div class="lm-head"><div class="lm-title"><div class="lm-icon">🗺️</div><div><div class="lm-loc" style="font-family:inherit;font-size:14px" id="mpLoc">STORE MAP</div><div class="lm-sub" id="mpSub"></div></div></div>'+
  '<div style="display:flex;gap:6px"><button class="lm-close" id="mpEditTop" aria-label="Edit map" onclick="openMapEditor()">✏️</button><button class="lm-close" onclick="closeMap()">✕</button></div></div>'+
  '<div class="mpz" id="mpZ"><svg id="mpSvg" viewBox="0 0 1000 600"></svg><div class="mpz-b"><button id="mpWa" aria-label="WhatsApp share" onclick="mpShare()" style="background:#25d366;border-color:#25d366"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg></button><button id="mpIn" aria-label="Zoom in">+</button><button id="mpOut" aria-label="Zoom out">−</button><button id="mpFoc" aria-label="Focus item">◎</button><button id="mpRst" aria-label="Reset">⟲</button></div></div>'+
@@ -9365,29 +9367,48 @@ function mpDraw(){
   const loc=currentItem&&currentItem.location?String(currentItem.location).trim():'';
   const hit=loc?mpParse(l,loc):null;
   mq('mpLoc').textContent=loc||'STORE MAP';
-  mq('mpSub').textContent=hit?'Rack '+hit.q.n+' · column '+String(hit.c).padStart(2,'0')+(hit.b?' · bin '+String(hit.b).padStart(2,'0'):'')+' · SAP '+currentItem.sap:(loc?'Ye location map me nahi mila':'Item ko location assign nahi hai');
-  let x1=l.entry.x,y1=l.entry.y,x2=x1,y2=y1;
+  mq('mpSub').textContent=hit?(hit.q.gd?hit.q.n:'Rack '+hit.q.n+' · column '+String(hit.c).padStart(2,'0'))+(hit.b?' · bin '+String(hit.b).padStart(2,'0'):'')+' · SAP '+currentItem.sap:(loc?'Ye location map me nahi mila':'Item ko location assign nahi hai');
+  let x1=l.entry.x-15,y1=l.entry.y-15,x2=l.entry.x+15,y2=l.entry.y+30;
   l.racks.forEach(r=>{x1=Math.min(x1,r.x);y1=Math.min(y1,r.y-30);x2=Math.max(x2,r.x+r.w);y2=Math.max(y2,r.y+r.h)});
-  l.aisles.forEach(a=>{x1=Math.min(x1,a[0],a[2]);y1=Math.min(y1,a[1],a[3]);x2=Math.max(x2,a[0],a[2]);y2=Math.max(y2,a[1],a[3])});
-  const pad=50;MP.base={x:x1-pad,y:y1-pad,w:x2-x1+pad*2,h:y2-y1+pad*2+20};
+  l.aisles.forEach(a=>{const hw=(a[4]||26)/2;x1=Math.min(x1,a[0]-hw,a[2]-hw);y1=Math.min(y1,a[1]-hw,a[3]-hw);x2=Math.max(x2,a[0]+hw,a[2]+hw);y2=Math.max(y2,a[1]+hw,a[3]+hw)});
+  const md=mq('mpBack').firstElementChild;
+  md.style.setProperty('max-width','600px','important');   // stock sheet jaisi max width
+  md.style.setProperty('max-height','none','important');
+  md.style.setProperty('height',Math.round(window.innerHeight*0.98)+'px','important');
+  md.style.setProperty('width',Math.min(600,window.innerWidth)+'px','important');
+  const zw=mq('mpZ').clientWidth||1,zh=mq('mpZ').clientHeight||1;
+  let s=Math.max((x2-x1)/zw,(y2-y1)/zh);      // 1 screen px = s map units
+  x1-=2*s;x2+=2*s;y2+=2*s;                    // left, right, bottom me 2px gap
+  s=Math.max((x2-x1)/zw,(y2-y1)/zh);
+  const bw=zw*s,bh=zh*s;
+  MP.base={x:x1,y:y2-bh,w:bw,h:bh};           // left/bottom fix
   let h='';
   l.aisles.forEach(a=>h+=`<line x1="${a[0]}" y1="${a[1]}" x2="${a[2]}" y2="${a[3]}" stroke="#fff" stroke-width="${a[4]||26}"/>`);
   l.racks.forEach(r=>{
-    h+=`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="4" fill="#cbd5e1"${hit&&hit.q===r?' stroke="#2563eb" stroke-width="3"':''}/>`;
+    h+=`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="4" fill="${r.gd?'#fde68a':'#cbd5e1'}"${hit&&hit.q===r?' stroke="#2563eb" stroke-width="3"':''}/>`;
     if(r.sn!==0)for(let s=1;s<=r.s;s++){const b=mpBinPt(r,s);h+=`<text x="${b[0]}" y="${b[1]+3}" text-anchor="middle" font-size="9" font-family="monospace" fill="#64748b">${String(s).padStart(2,'0')}</text>`}
-    const p=mpLbl(r);h+=`<text x="${p[0]}" y="${p[1]}" text-anchor="${p[2]}" font-size="${r.fs||14}" font-weight="700" fill="#1e293b">${esc(String(r.n).toUpperCase())}</text>`});
+    const p=mpLbl(r);h+=`<text x="${p[0]}" y="${p[1]}" text-anchor="${p[2]}" font-size="${r.fs||14}" font-weight="700" fill="#1e293b" transform="${p[3]}">${esc(String(r.n).toUpperCase())}</text>`});
   h+=`<circle cx="${l.entry.x}" cy="${l.entry.y}" r="12" fill="#059669"/><text x="${l.entry.x}" y="${l.entry.y+28}" text-anchor="middle" font-size="11" fill="#64748b">ENTRY</text>`;
   MP.pin=null;
   if(hit){
     const r=hit.q,c=hit.c,k=r.r?r.s-c+1:c,v=r.o?r.o==='v':r.h>=r.w;
     const hx=v?r.x:r.x+(k-1)*r.w/r.s,hy=v?r.y+(k-1)*r.h/r.s:r.y,hw=v?r.w:r.w/r.s,hh=v?r.h/r.s:r.h,pp=mpBinPt(r,c);
     MP.pin=pp;
-    const rt=mpRoute(l,pp);
+    let tgt=pp;
+    if(r.gd){                                   // godown: center nahi, rectangle ke sabse paas ka aisle point
+      let best=null,bd=1e18;
+      mpWalk(l).forEach(([x,y])=>{
+        const px=Math.max(r.x,Math.min(x,r.x+r.w)),py=Math.max(r.y,Math.min(y,r.y+r.h)),d=(x-px)**2+(y-py)**2;
+        if(d<bd){bd=d;best=[x,y]}
+      });
+      if(best)tgt=best;
+    }
+    const rt=mpRoute(l,tgt);
     if(rt){h+=`<path d="M${rt.pts.map(p=>p.join(' ')).join(' L')} L${pp[0]} ${pp[1]}" fill="none" stroke="#2563eb" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8"><animate attributeName="stroke-dashoffset" from="0" to="-36" dur="1s" repeatCount="indefinite"/></path>`}
     h+=`<rect x="${hx}" y="${hy}" width="${hw}" height="${hh}" fill="#2563eb" fill-opacity=".3" stroke="#1d4ed8" stroke-width="2"/>`;
     h+=`<circle cx="${pp[0]}" cy="${pp[1]}" r="10" fill="#dc2626" fill-opacity=".5"><animate attributeName="r" values="8;28" dur="1.2s" repeatCount="indefinite"/><animate attributeName="fill-opacity" values=".6;0" dur="1.2s" repeatCount="indefinite"/></circle><circle cx="${pp[0]}" cy="${pp[1]}" r="8" fill="#dc2626" stroke="#fff" stroke-width="3"/>`;
     // COL popup + bins list, material wala bin highlight
-    {const n=mpBins(r,c),ch=20,gp=3,tot=n*(ch+gp)-gp+16,B=MP.base,
+    if(!r.gd){const n=mpBins(r,c),ch=20,gp=3,tot=n*(ch+gp)-gp+16,B=MP.base,
       cl=(a,lo,hi)=>Math.max(lo,Math.min(a,hi)),cw=Math.max(84,mpCode(r,c,1).length*6.6+16);
      let x0,y0;
      if(v){x0=r.x+r.w+10+cw<=B.x+B.w-4?r.x+r.w+10:r.x-10-cw;y0=cl(pp[1]-tot/2,B.y+4,B.y+B.h-tot-4)}
@@ -9397,7 +9418,22 @@ function mpDraw(){
        h+=`<rect x="${x0}" y="${y}" width="${cw}" height="${ch}" rx="10" fill="${on?'#2563eb':'#fff'}" stroke="${on?'#1d4ed8':'#2563eb'}" stroke-width="${on?2.5:1.5}"/><text x="${x0+cw/2}" y="${y+14}" text-anchor="middle" font-size="10.5" font-weight="700" font-family="monospace" fill="${on?'#fff':'#1e293b'}">${cd}</text>`}}
   }
   mq('mpSvg').innerHTML=h;
-  const B=MP.base;mpSet(B.x,B.y,B.w,B.h);
+  const B=MP.base;
+  const inStore=hit&&(!hit.q.gd||String(hit.q.n).trim().toUpperCase()==='UREA GODOWN NO.1');
+  if(inStore&&MP.pin){
+    // store wale area ka box: sirf racks + urea godown (bahar ke godown chhodke)
+    let a=l.entry.x-15,b=l.entry.y-15,c=l.entry.x+15,d=l.entry.y+30;
+    l.racks.forEach(q=>{
+      if(q.gd&&String(q.n).trim().toUpperCase()!=='UREA GODOWN NO.1')return;
+      a=Math.min(a,q.x);b=Math.min(b,q.y-30);c=Math.max(c,q.x+q.w);d=Math.max(d,q.y+q.h);
+    });
+    const pad=20;a-=pad;b-=pad;c+=pad;d+=pad;
+    // B ke aspect ratio me fit karo
+    let w=c-a,h2=d-b;
+    if(w/h2>B.w/B.h)h2=w*B.h/B.w;else w=h2*B.w/B.h;
+    const cx=(a+c)/2,cy=(b+d)/2;
+    mpSet(Math.max(B.x,Math.min(B.x+B.w-w,cx-w/2)),Math.max(B.y,Math.min(B.y+B.h-h2,cy-h2/2)),Math.min(w,B.w),Math.min(h2,B.h));
+  } else mpSet(B.x,B.y,B.w,B.h);
 }
 function openMap(){if(!currentItem)return;mq('mpBack').classList.add('open');document.body.style.overflow='hidden';mpDraw()}
 function closeMap(){mq('mpBack').classList.remove('open');document.body.style.overflow=''}
@@ -9480,6 +9516,7 @@ st.textContent=`
 #meBack .fsz b{flex:1;text-align:center;font-size:13px}
 #meSvg{width:100%;height:auto;display:block;border-radius:10px;background:var(--floor);touch-action:none;user-select:none}
 #meBack .rk{fill:var(--rack)}
+#meBack .rk.gd{fill:#fde68a}
 #meBack .rk.bad{stroke:var(--rd);stroke-width:3}
 #meBack .rk.sel{stroke:var(--ac);stroke-width:3}
 #meBack .rl{font:700 14px system-ui;fill:var(--tx);pointer-events:none;text-anchor:middle}
@@ -9490,7 +9527,7 @@ st.textContent=`
 #meBack .g{font-size:13px;padding:9px 10px;margin-top:8px;background:rgba(5,150,105,.12);border:1px solid rgba(5,150,105,.4);border-radius:10px}
 #meBack .lkm{font-size:13px;padding:9px 10px;margin-top:10px;background:rgba(220,38,38,.09);border:1px solid rgba(220,38,38,.35);border-radius:10px}
 #meBack .pp{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
-#meBack textarea{width:100%;height:70px;margin-top:8px;border:2px solid var(--b);border-radius:10px;background:var(--s2);color:var(--tx);font:11px ui-monospace,monospace;padding:6px}
+#meBack textarea{width:100%;height:220px;margin-top:8px;border:2px solid var(--b);border-radius:10px;background:var(--s2);color:var(--tx);font:11px ui-monospace,monospace;padding:6px}
 @media(max-width:520px){#meBack .tools{grid-template-columns:repeat(3,1fr)}}`;
 document.head.appendChild(st);
 
@@ -9499,13 +9536,13 @@ document.body.insertAdjacentHTML('beforeend',
 <div class="hd"><h1>✏️ Map Editor</h1><div class="hr"><span class="bd ok" id="meBdg">✓ Active layout</span><button id="meLo" class="hide"></button><button id="meLk">🔓 Unlocked</button><button id="meX" aria-label="Close">✕</button></div></div>
 <div class="row"><button class="sec" id="meDl" style="flex:1">💾 JSON Download</button><button class="sec" id="meImp" style="flex:1">📂 JSON Import</button><input type="file" id="meFi" accept=".json,application/json" class="hide"></div><div class="sub" id="meFst" style="margin-top:6px"></div>
 <div class="sub" style="margin-top:10px"><b>Khali jagah par drag karke</b> seedha rack banao, ya ➕ se jodo aur drag karke rakho. Select karne par kone ke circles se size badlo. Kaam ho jaye to upar 🔓 dabake <b>Lock</b> kar do.</div>
-<div class="tools" id="meTools"><button data-a="rack">➕<br>Rack</button><button data-a="aisle">➕<br>Aisle</button><button data-a="grid">▦<br>Grid: 5</button><button data-a="copy">📋<br>Copy</button><button data-a="paste">📥<br>Paste</button><button data-a="del">🗑<br>Delete</button></div>
+<div class="tools" id="meTools"><button data-a="rack">➕<br>Rack</button><button data-a="aisle">➕<br>Aisle</button><button data-a="gd">🏭<br>Godown</button><button data-a="grid">▦<br>Grid: 5</button><button data-a="copy">📋<br>Copy</button><button data-a="paste">📥<br>Paste</button><button data-a="del">🗑<br>Delete</button></div>
 <div id="meProps" class="sub" style="margin-top:8px"></div>
 <div class="row"><button class="ok" id="meSave">✅ Check &amp; Save</button><button class="sec" id="meExp">{ } JSON</button></div>
 <div id="meErrs"></div>
 <div id="meJbox" class="hide"><textarea id="meJson" spellcheck="false"></textarea><div class="row" style="margin-top:6px"><button class="sec" id="meLoad" style="flex:1">⬇️ JSON se load karo</button></div></div>
 <div id="meLkm" class="lkm hide">🔒 Map locked hai. Rack/aisle badal ya hata nahi sakte. Edit karne ke liye upar <b>Unlock</b> dabao (2 baar).</div>
-</div><div class="c"><svg id="meSvg" viewBox="0 0 1000 600"></svg></div></div></div>`);
+</div><div class="c"><svg id="meSvg" viewBox="-450 -250 1450 1450"></svg></div></div></div>`);
 
 const $=id=>document.getElementById(id),svg=$('meSvg'),NS='http://www.w3.org/2000/svg',W=1000,H=600,M=.1;let G=5;
 const E=lmEsc,clone=o=>JSON.parse(JSON.stringify(o)),sn=v=>G?Math.round(v/G)*G:Math.round(v);
@@ -9513,7 +9550,7 @@ const R=(n,x)=>({n,x,y:100,w:40,h:400,s:8,r:0,fl:'GF',bn:3});
 const DEF={entry:{x:40,y:540},aisles:[[150,60,150,540],[330,60,330,540],[510,60,510,540],[690,60,690,540],[870,60,870,540],[40,540,870,540],[150,60,870,60]],racks:[R('0001',88),R('0002',220),R('0003',400),R('0004',580),R('0005',760),R('0006',900)]};
 const ld=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const OK=j=>j&&j.entry&&Array.isArray(j.aisles)&&Array.isArray(j.racks);
-const DK='storeMapDraftV2',LK='storeMapLock';
+const DK='storeMapDraftV3',LK='storeMapLock';
 let SAVED=mpLoad()||DEF,LOCK=!!ld(LK),DR=ld(DK);DR=OK(DR)?DR:null;
 let L=DR||clone(SAVED),dirty=!!DR,sel=null,errs=[],drag=null,prev=null,arm=0,CLIP=null,PN=0,isOpen=false;
 const el=(t,a,p=svg)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e};
@@ -9533,9 +9570,13 @@ function validate(l){const e=[],w=mpWalk(l);
  l.racks.forEach((r,i)=>{const n=E(String(r.n||'').trim().toUpperCase()),bad=m=>e.push({m,k:'rack',i});
   if(!n)bad(`Rack #${i+1}: naam khali hai`);else if(n in seen)bad(`Rack naam "${n}" do baar use hua`);
   seen[n]=1;
+  if(r.gd){let best=null,bd=1e18;w.forEach(([x,y])=>{const px=Math.max(r.x,Math.min(x,r.x+r.w)),py=Math.max(r.y,Math.min(y,r.y+r.h)),d=(x-px)**2+(y-py)**2;if(d<bd){bd=d;best=[x,y]}});
+   if(!best||Math.sqrt(bd)*M>6)bad(`Godown ${n} ke paas aisle nahi (${best?(Math.sqrt(bd)*M).toFixed(1):'-'} m door). Aisle paas banao`);
+   else if(pv&&!(best[0]+','+best[1] in pv))bad(`Godown ${n} entry se juda nahi hai. Aisles me gap hai, endpoints milao`);
+   return}
   if(!(r.s>=1&&r.s<=999))return bad(`Rack ${n}: sections 1 se 999 ke beech hone chahiye`);
   for(let ai=0;ai<l.aisles.length;ai++){const q=l.aisles[ai],Hh=q[1]===q[3],hw=(q[4]||26)/2,x1=Math.min(q[0],q[2])-(Hh?0:hw),x2=Math.max(q[0],q[2])+(Hh?0:hw),y1=Math.min(q[1],q[3])-(Hh?hw:0),y2=Math.max(q[1],q[3])+(Hh?hw:0);
-   if(x1<r.x+r.w&&x2>r.x&&y1<r.y+r.h&&y2>r.y){e.push({m:`Aisle rack ${n} ke upar chadh rahi hai (position ya width check karo)`,k:'aisle',i:ai});return}}
+   if((Hh||q[0]===q[2])&&x1<r.x+r.w&&x2>r.x&&y1<r.y+r.h&&y2>r.y){e.push({m:`Aisle rack ${n} ke upar chadh rahi hai (position ya width check karo)`,k:'aisle',i:ai});return}}
   let far=0,gap=0;
   for(let s=1;s<=r.s;s++){const b=mpBinPt(r,s),sp=snapW(w,b[0],b[1]);if(sp.off>6)far=sp.off;else if(pv&&!(sp.x+','+sp.y in pv))gap=1}
   if(far)bad(`Rack ${n} ke paas aisle nahi (${far.toFixed(1)} m door). Aisle paas banao`);
@@ -9545,14 +9586,22 @@ function validate(l){const e=[],w=mpWalk(l);
 function lblPos(r){const cx=r.x+r.w/2,cy=r.y+r.h/2,p=r.lp||'top',f=r.fs||14;
  const b=p==='bottom'?[cx,r.y+r.h+f+2,'middle']:p==='left'?[r.x-6,cy+4,'end']:p==='right'?[r.x+r.w+6,cy+4,'start']:p==='center'?[cx,cy+f/3,'middle']:[cx,r.y-6,'middle'];
  return[b[0]+(r.lx||0),b[1]+(r.ly||0),b[2]]}
+let EDBOX=null,GX0=-450,GY0=-250,GX1=1000,GY1=1200;
+function boxOf(l,pad){let a=l.entry.x-15,b=l.entry.y-15,c=l.entry.x+15,d=l.entry.y+35;
+ l.racks.forEach(r=>{a=Math.min(a,r.x);b=Math.min(b,r.y-20);c=Math.max(c,r.x+r.w);d=Math.max(d,r.y+r.h+20)});
+ l.aisles.forEach(q=>{const h=(q[4]||26)/2,n=Math.hypot(q[2]-q[0],q[3]-q[1])||1,px=Math.abs((q[3]-q[1])/n)*h,py=Math.abs((q[2]-q[0])/n)*h;
+  a=Math.min(a,q[0]-px,q[2]-px);c=Math.max(c,q[0]+px,q[2]+px);b=Math.min(b,q[1]-py,q[3]-py);d=Math.max(d,q[1]+py,q[3]+py)});
+ return[Math.round(a-pad),Math.round(b-pad),Math.round(c-a+pad*2),Math.round(d-b+pad*2)]}
 function render(){const l=L;svg.innerHTML='';
+ const bx=EDBOX||(EDBOX=boxOf(L,50));GX0=bx[0];GY0=bx[1];GX1=bx[0]+bx[2];GY1=bx[1]+bx[3];svg.setAttribute('viewBox',bx.join(' '));
  const bad=new Set(errs.map(x=>x.k+x.i)),isSel=(k,i)=>sel&&sel.k===k&&sel.i===i;
- for(let x=0;x<=W;x+=50)el('line',{x1:x,y1:0,x2:x,y2:H,stroke:'var(--b)','stroke-width':.5});
- for(let y=0;y<=H;y+=50)el('line',{x1:0,y1:y,x2:W,y2:y,stroke:'var(--b)','stroke-width':.5});
+ for(let x=Math.ceil(GX0/50)*50;x<=GX1;x+=50)el('line',{x1:x,y1:GY0,x2:x,y2:GY1,stroke:'var(--b)','stroke-width':.5});
+ for(let y=Math.ceil(GY0/50)*50;y<=GY1;y+=50)el('line',{x1:GX0,y1:y,x2:GX1,y2:y,stroke:'var(--b)','stroke-width':.5});
  l.aisles.forEach((a,i)=>el('line',{x1:a[0],y1:a[1],x2:a[2],y2:a[3],stroke:bad.has('aisle'+i)?'rgba(220,38,38,.4)':isSel('aisle',i)?'rgba(37,99,235,.35)':'var(--s)','stroke-width':a[4]||26,'data-t':'aisle','data-i':i}));
- l.racks.forEach((r,i)=>{el('rect',{x:r.x,y:r.y,width:r.w,height:r.h,rx:4,class:'rk'+(bad.has('rack'+i)?' bad':'')+(isSel('rack',i)?' sel':''),'data-t':'rack','data-i':i,style:'cursor:move'});
+ l.racks.forEach((r,i)=>{el('rect',{x:r.x,y:r.y,width:r.w,height:r.h,rx:4,class:'rk'+(r.gd?' gd':'')+(bad.has('rack'+i)?' bad':'')+(isSel('rack',i)?' sel':''),'data-t':'rack','data-i':i,style:'cursor:move'});
   if(r.sn!==0)for(let s=1;s<=r.s;s++){const b=mpBinPt(r,s);txt(b[0],b[1]+3,String(s).padStart(2,'0'),'tick')}});
- l.racks.forEach((r,i)=>{const p=lblPos(r),t=txt(p[0],p[1],String(r.n).toUpperCase(),'rl');
+ l.racks.forEach((r,i)=>{const p=mpLbl(r),t=txt(p[0],p[1],String(r.n).toUpperCase(),'rl');
+  if(p[3])t.setAttribute('transform',p[3]);
   t.setAttribute('style','font-size:'+(r.fs||14)+'px;text-anchor:'+p[2]+';paint-order:stroke;stroke:var(--floor);stroke-width:3px;pointer-events:all;cursor:move');
   t.dataset.t='label';t.dataset.i=i});
  const e=l.entry,g=el('g',{style:'cursor:move'});
@@ -9583,6 +9632,7 @@ function props(){paintObj();const p=$('meProps'),s=sel;
 <div style="margin-top:8px">Naam kahan dikhe (ya naam ko drag karo)</div>
 <div class="pr">${B('top','⬆ Upar')}${B('bottom','⬇ Neeche')}${B('left','⬅ Left')}${B('right','➡ Right')}${B('center','⏺ Andar')}</div>
 <div class="row" style="margin-top:8px"><button class="sec" data-a="lr" style="flex:1">↺ Naam reset</button><button class="sec" data-a="dup" style="flex:1">⧉ Copy rack</button><button class="sec" data-a="del" style="flex:1">🗑 Hatao</button></div>
+<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:12px"><input type="checkbox" data-p="va" ${r.va?'checked':''}> Naam khada dikhao</label>
 <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:12px"><input type="checkbox" data-p="sn" ${r.sn!==0?'checked':''}> Section numbers dikhao</label>
 <label style="display:flex;gap:8px;align-items:center;margin-top:6px;font-size:12px"><input type="checkbox" data-p="r" ${r.r?'checked':''}> Numbering ulti (neeche/right se)</label></fieldset>`}
 
@@ -9590,7 +9640,7 @@ function changed(keep){dirty=true;sv(DK,L);errs=[];$('meErrs').innerHTML='';badg
 $('meProps').addEventListener('input',e=>{const k=e.target.dataset.p;if(!k||!sel||LOCK||isLk(sel.k,sel.i))return;
  if(sel.k==='aisle'){const q=L.aisles[sel.i],v=Math.max(2,+e.target.value||2);if(k==='aw')q[4]=v;else if(k==='len'){const l=Math.max(10,v);if(q[1]===q[3])q[2]=q[0]+(q[2]>=q[0]?l:-l);else q[3]=q[1]+(q[3]>=q[1]?l:-l)}changed(true);return}
  const r=L.racks[sel.i];
- r[k]=(k==='r'||k==='sn')?(e.target.checked?1:0):(k==='n'||k==='fl')?e.target.value.toUpperCase():k==='bn'?Math.min(20,Math.max(1,+e.target.value||1)):Math.max(1,+e.target.value||1);changed(true)});
+ r[k]=k==='va'?(e.target.checked?-90:0):(k==='r'||k==='sn')?(e.target.checked?1:0):(k==='n'||k==='fl')?e.target.value.toUpperCase():k==='bn'?Math.min(20,Math.max(1,+e.target.value||1)):Math.max(1,+e.target.value||1);changed(true)});
 function nextName(){const u=L.racks.map(r=>String(r.n).toUpperCase());for(const c of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ')if(!u.includes(c))return c;return 'R'+(L.racks.length+1)}
 function copySel(){if(!sel||(sel.k!=='rack'&&sel.k!=='aisle')){note('Pehle rack ya aisle select karo, phir Copy dabao');return}
  CLIP={k:sel.k,d:clone(sel.k==='rack'?L.racks[sel.i]:L.aisles[sel.i])};PN=0;note('📋 Copy ho gaya. Ab Paste dabao, jitni baar chahiye')}
@@ -9640,7 +9690,7 @@ svg.addEventListener('pointermove',e=>{if(!drag||LOCK)return;
   if(w<20){if(c.includes('w'))x=o.x+o.w-20;w=20}
   if(h<20){if(c.includes('n'))y=o.y+o.h-20;h=20}
   Object.assign(r,{x,y,w,h})}
- else if(drag.k==='ae'){const a=[...o],i=drag.e?2:0,j=drag.e?3:1;if(o[1]===o[3])a[i]=sn(o[i]+rx);else a[j]=sn(o[j]+ry);L.aisles[sel.i]=a}
+ else if(drag.k==='ae'){const a=[...o],i=drag.e?2:0,j=drag.e?3:1;a[i]=sn(o[i]+rx);a[j]=sn(o[j]+ry);L.aisles[sel.i]=a}
  changed(true)});
 const up=()=>{if(!drag)return;const d=drag;drag=null;
  if(d.k==='new'){const q=prev;prev=null;if(q&&q.w>=20&&q.h>=20&&!LOCK){L.racks.push({n:nextName(),x:q.x,y:q.y,w:q.w,h:q.h,s:Math.max(1,Math.round(Math.max(q.w,q.h)/38)),r:0,fs:14,lp:'top',lx:0,ly:0});sel={k:'rack',i:L.racks.length-1};changed();return}render();return}
@@ -9650,6 +9700,9 @@ function showErr(es){errs=es;$('meErrs').innerHTML=es.map((x,i)=>`<div class="er
 function delObj(h){if(LOCK)return;if(isLk(h.k,h.i)){showErr([{m:'Ye object locked hai. Pehle usko Unlock karo',k:h.k,i:h.i}]);return}if(h.k==='rack')L.racks.splice(h.i,1);else if(h.k==='aisle')L.aisles.splice(h.i,1);else{showErr([{m:'Entry gate hata nahi sakte, sirf drag karke aisle par rakho',k:'entry',i:0}]);return}sel=null;changed()}
 $('meTools').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||LOCK)return;const a=b.dataset.a;
  if(a==='rack'){const k=L.racks.length%6;L.racks.push({n:nextName(),x:230+k*14,y:110+k*14,w:40,h:120,s:3,r:0,fs:14,lp:'top',lx:0,ly:0});sel={k:'rack',i:L.racks.length-1};changed()}
+ else if(a==='gd'){let n=1;const us=L.racks.map(r=>String(r.n).trim().toUpperCase());while(us.includes('GODOWN '+n))n++;
+  let y=-220;const gs=L.racks.filter(r=>r.gd);while(gs.some(g=>g.x<-200&&g.x+g.w>-420&&g.y<y+140&&g.y+g.h>y))y+=20;
+  L.racks.push({n:'GODOWN '+n,x:-420,y,w:220,h:140,s:1,r:0,fs:18,lp:'center',lx:0,ly:0,sn:0,gd:1});sel={k:'rack',i:L.racks.length-1};changed()}
  else if(a==='aisle'){const k=L.aisles.length%5;L.aisles.push([100,570-k*10,400,570-k*10]);sel={k:'aisle',i:L.aisles.length-1};changed()}
  else if(a==='grid'){G=G===5?10:G===10?0:5;b.innerHTML='▦<br>Grid: '+(G||'Off')}
  else if(a==='copy')copySel();
@@ -9666,13 +9719,13 @@ function doSave(){const es=validate(L);
  if(mq('mpBack').classList.contains('open'))mpDraw();
  return true}
 $('meSave').onclick=()=>{if(!LOCK&&doSave())setTimeout(closeEd,900)};
-$('meExp').onclick=()=>{$('meJbox').classList.toggle('hide');$('meJson').value=JSON.stringify(L)};
-$('meLoad').onclick=()=>{if(LOCK)return;try{const j=JSON.parse($('meJson').value);if(!OK(j))throw 0;L=j;sel=null;changed()}catch(e){showErr([{m:'JSON galat hai',k:'',i:0}])}};
+$('meExp').onclick=()=>{$('meJbox').classList.remove('hide');$('meJson').value=JSON.stringify(L,null,1)};
+$('meLoad').onclick=()=>{if(LOCK)return;try{const j=JSON.parse($('meJson').value);if(!OK(j))throw 0;L=j;sel=null;EDBOX=null;changed()}catch(e){showErr([{m:'JSON galat hai',k:'',i:0}])}};
 $('meDl').onclick=()=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({app:'store-map',v:2,layout:L},null,1)],{type:'application/json'}));a.download='store-map-layout.json';a.click();fsm('💾 JSON file save ho gayi')}catch(e){fsm('⚠️ Download nahi ho paya. "{ } JSON" se text copy kar lo')}};
 $('meImp').onclick=()=>{if(LOCK){fsm('🔒 Map locked hai. Pehle Unlock karo, tab import hoga.');return}$('meFi').click()};
 $('meFi').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f||LOCK)return;const r=new FileReader();
  r.onload=()=>{try{let j=JSON.parse(r.result);if(j.layout)j=j.layout;if(!OK(j))throw 0;
-  L=j;sel=null;const es=validate(L);if(es.length){dirty=true;sv(DK,L);badge();render();props();fsm('⚠️ Import hua par galti hai: '+es[0].m+'. Theek karke Check & Save karo');return}
+  L=j;sel=null;EDBOX=null;const es=validate(L);if(es.length){dirty=true;sv(DK,L);badge();render();props();fsm('⚠️ Import hua par galti hai: '+es[0].m+'. Theek karke Check & Save karo');return}
   doSave();props();fsm('✅ Import ho gaya aur save bhi')}
  catch(x){fsm('⚠️ File galat hai, ye store map ki JSON nahi lag rahi')}};r.readAsText(f)};
 $('meLo').onclick=()=>{if(LOCK||!sel)return;setLk(sel.k,sel.i,isLk(sel.k,sel.i)?0:1);changed()};
@@ -9687,7 +9740,7 @@ window.openMapEditor=function(){
  if(!dirty)L=clone(mpLoad()||SAVED);SAVED=mpLoad()||SAVED;
  sel=null;errs=[];$('meErrs').innerHTML='';fsm('');
  $('meBack').classList.add('open');isOpen=true;document.body.style.overflow='hidden';
- props();render();paintLock();$('meBack').scrollTop=0};
+ EDBOX=null;props();render();paintLock();$('meBack').scrollTop=0};
 function closeEd(){isOpen=false;$('meBack').classList.remove('open');
  document.body.style.overflow=mq('mpBack').classList.contains('open')?'hidden':'';
  if(mq('mpBack').classList.contains('open'))mpDraw()}
