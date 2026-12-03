@@ -9403,7 +9403,7 @@ function mpDraw(){
       });
       if(best)tgt=best;
     }
-    const rt=mpRoute(l,tgt);
+    const rt=mpRoute(l,tgt);MP.rt=rt;
     if(rt){h+=`<path d="M${rt.pts.map(p=>p.join(' ')).join(' L')} L${pp[0]} ${pp[1]}" fill="none" stroke="#2563eb" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8"><animate attributeName="stroke-dashoffset" from="0" to="-36" dur="1s" repeatCount="indefinite"/></path>`}
     h+=`<rect x="${hx}" y="${hy}" width="${hw}" height="${hh}" fill="#2563eb" fill-opacity=".3" stroke="#1d4ed8" stroke-width="2"/>`;
     h+=`<circle cx="${pp[0]}" cy="${pp[1]}" r="10" fill="#dc2626" fill-opacity=".5"><animate attributeName="r" values="8;28" dur="1.2s" repeatCount="indefinite"/><animate attributeName="fill-opacity" values=".6;0" dur="1.2s" repeatCount="indefinite"/></circle><circle cx="${pp[0]}" cy="${pp[1]}" r="8" fill="#dc2626" stroke="#fff" stroke-width="3"/>`;
@@ -9419,21 +9419,29 @@ function mpDraw(){
   }
   mq('mpSvg').innerHTML=h;
   const B=MP.base;
-  const inStore=hit&&(!hit.q.gd||String(hit.q.n).trim().toUpperCase()==='UREA GODOWN NO.1');
-  if(inStore&&MP.pin){
-    // store wale area ka box: sirf racks + urea godown (bahar ke godown chhodke)
-    let a=l.entry.x-15,b=l.entry.y-15,c=l.entry.x+15,d=l.entry.y+30;
-    l.racks.forEach(q=>{
-      if(q.gd&&String(q.n).trim().toUpperCase()!=='UREA GODOWN NO.1')return;
-      a=Math.min(a,q.x);b=Math.min(b,q.y-30);c=Math.max(c,q.x+q.w);d=Math.max(d,q.y+q.h);
-    });
-    const pad=20;a-=pad;b-=pad;c+=pad;d+=pad;
-    // B ke aspect ratio me fit karo
+  if(hit&&MP.pin){
+    const q=hit.q;
+    let a,b,c,d;
+    if(!q.gd||String(q.n).trim().toUpperCase()==='UREA GODOWN NO.1'){
+      // store area: entry + racks + urea godown
+      a=l.entry.x-15;b=l.entry.y-15;c=l.entry.x+15;d=l.entry.y+30;
+      l.racks.forEach(k=>{
+        if(k.gd&&String(k.n).trim().toUpperCase()!=='UREA GODOWN NO.1')return;
+        a=Math.min(a,k.x);b=Math.min(b,k.y-30);c=Math.max(c,k.x+k.w);d=Math.max(d,k.y+k.h);
+      });
+    }else{
+      // bahar ka godown: sirf entry + route + wo godown (baaki godowns frame se bahar)
+      a=Math.min(q.x,l.entry.x-15);b=Math.min(q.y-20,l.entry.y-15);
+      c=Math.max(q.x+q.w,l.entry.x+15);d=Math.max(q.y+q.h,l.entry.y+30);
+      if(MP.rt)MP.rt.pts.forEach(p=>{a=Math.min(a,p[0]);b=Math.min(b,p[1]);c=Math.max(c,p[0]);d=Math.max(d,p[1])});
+    }
+    const pad=30;a-=pad;b-=pad;c+=pad;d+=pad;
     let w=c-a,h2=d-b;
     if(w/h2>B.w/B.h)h2=w*B.h/B.w;else w=h2*B.w/B.h;
+    w=Math.min(w,B.w);h2=Math.min(h2,B.h);
     const cx=(a+c)/2,cy=(b+d)/2;
-    mpSet(Math.max(B.x,Math.min(B.x+B.w-w,cx-w/2)),Math.max(B.y,Math.min(B.y+B.h-h2,cy-h2/2)),Math.min(w,B.w),Math.min(h2,B.h));
-  } else mpSet(B.x,B.y,B.w,B.h);
+    mpSet(Math.max(B.x,Math.min(B.x+B.w-w,cx-w/2)),Math.max(B.y,Math.min(B.y+B.h-h2,cy-h2/2)),w,h2);
+  }else mpSet(B.x,B.y,B.w,B.h);
 }
 function openMap(){if(!currentItem)return;mq('mpBack').classList.add('open');document.body.style.overflow='hidden';mpDraw()}
 function closeMap(){mq('mpBack').classList.remove('open');document.body.style.overflow=''}
