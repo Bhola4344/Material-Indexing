@@ -9377,8 +9377,11 @@ function mpDraw(){
   const fullH=Math.round(window.innerHeight*0.98);
   md.style.setProperty('height',fullH+'px','important');
   md.style.setProperty('width',Math.min(600,window.innerWidth)+'px','important');
-const zw=mq('mpZ').clientWidth||1;
-const zh=mq('mpZ').clientHeight||1;
+  const zw=mq('mpZ').clientWidth||1;
+  const hdr=md.offsetHeight-(mq('mpZ').clientHeight||0);              // header ki height
+  const needH=Math.ceil((y2-y1)*(zw-4)/(x2-x1))+6;                    // width ke hisaab se map ki asli height
+  md.style.setProperty('height',Math.min(fullH,hdr+needH)+'px','important');
+  const zh=mq('mpZ').clientHeight||1;
   let s=Math.max((x2-x1)/zw,(y2-y1)/zh);      // 1 screen px = s map units
   x1-=2*s;x2+=2*s;y2+=2*s;                    // left, right, bottom me 2px gap
   s=Math.max((x2-x1)/zw,(y2-y1)/zh);
@@ -9421,17 +9424,25 @@ const zh=mq('mpZ').clientHeight||1;
   }
   mq('mpSvg').innerHTML=h;
   const B=MP.base;
-if(hit&&MP.pin){
+  if(hit&&MP.pin){
     const q=hit.q;
-    let a=MP.pin[0],b=MP.pin[1],c=a,d=b;
-    // godown ho to poora godown frame me
-    if(q.gd){a=Math.min(a,q.x);b=Math.min(b,q.y);c=Math.max(c,q.x+q.w);d=Math.max(d,q.y+q.h)}
-    // route ke last 2 corners bhi frame me, taaki rasta dikhe
-    if(MP.rt)MP.rt.pts.slice(-2).forEach(p=>{a=Math.min(a,p[0]);b=Math.min(b,p[1]);c=Math.max(c,p[0]);d=Math.max(d,p[1])});
-    const pad=70;a-=pad;b-=pad;c+=pad;d+=pad;
-    const ZF=2.4;                         // zyada = aur zyada zoom
-    let w=Math.max(c-a,B.w/ZF),h2=w*B.h/B.w;
-    if(d-b>h2){h2=d-b;w=h2*B.w/B.h}
+    let a,b,c,d;
+    if(!q.gd||String(q.n).trim().toUpperCase()==='UREA GODOWN NO.1'){
+      // store area: entry + racks + urea godown
+      a=l.entry.x-15;b=l.entry.y-15;c=l.entry.x+15;d=l.entry.y+30;
+      l.racks.forEach(k=>{
+        if(k.gd&&String(k.n).trim().toUpperCase()!=='UREA GODOWN NO.1')return;
+        a=Math.min(a,k.x);b=Math.min(b,k.y-30);c=Math.max(c,k.x+k.w);d=Math.max(d,k.y+k.h);
+      });
+    }else{
+      // bahar ka godown: sirf entry + route + wo godown (baaki godowns frame se bahar)
+      a=Math.min(q.x,l.entry.x-15);b=Math.min(q.y-20,l.entry.y-15);
+      c=Math.max(q.x+q.w,l.entry.x+15);d=Math.max(q.y+q.h,l.entry.y+30);
+      if(MP.rt)MP.rt.pts.forEach(p=>{a=Math.min(a,p[0]);b=Math.min(b,p[1]);c=Math.max(c,p[0]);d=Math.max(d,p[1])});
+    }
+    const pad=30;a-=pad;b-=pad;c+=pad;d+=pad;
+    let w=c-a,h2=d-b;
+    if(w/h2>B.w/B.h)h2=w*B.h/B.w;else w=h2*B.w/B.h;
     w=Math.min(w,B.w);h2=Math.min(h2,B.h);
     const cx=(a+c)/2,cy=(b+d)/2;
     mpSet(Math.max(B.x,Math.min(B.x+B.w-w,cx-w/2)),Math.max(B.y,Math.min(B.y+B.h-h2,cy-h2/2)),w,h2);
