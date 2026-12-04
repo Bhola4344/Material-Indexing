@@ -2674,6 +2674,22 @@ body.loading .upload-zone { opacity: 0.45; }
 .mpc i{width:24px;height:24px;border-radius:50%;background:#dc2626;color:#fff;font:700 12px 'JetBrains Mono',monospace;font-style:normal;display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .mpc span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mpc.on{border-color:var(--accent);background:rgba(37,99,235,.08)}
+/* scanner bar: NO LOCATION pill + Map button (same height, half-transparent) */
+#scanBulkBar .bulk-pill.n,
+.scan-map-btn{
+  height:32px;display:inline-flex;align-items:center;gap:5px;
+  padding:0 12px;border-radius:8px;
+  font:700 12px 'Inter',sans-serif;letter-spacing:.5px;text-transform:uppercase;
+  box-sizing:border-box;
+}
+#scanBulkBar .bulk-pill.n{
+  background:rgba(220,38,38,.25);color:#fca5a5;
+  border:1px solid rgba(248,113,113,.45);
+}
+.scan-map-btn{
+  background:rgba(37,99,235,.28);color:#bfdbfe;
+  border:1px solid rgba(96,165,250,.5);
+}
 </style>
 </head>
 
@@ -2758,7 +2774,7 @@ body.loading .upload-zone { opacity: 0.45; }
     <button type="button" data-d="1" aria-label="Plus">+</button>
   </div>
   <div class="ph-qk" id="phQk"></div>
-  <input class="ph-rem" id="phRem" type="text" maxlength="200" placeholder="Remark (optional)" autocomplete="off" oninput="phSyncTags()">
+<input class="ph-rem" id="phRem" type="text" maxlength="200" placeholder="Remark (optional)" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" oninput="phSyncTags()">
   <div class="ph-tags" id="phTags"></div>
   <div class="ph-res" id="phRes"></div>
   <button class="ph-save" id="phSv" onclick="savePhys()"></button>
@@ -3866,7 +3882,7 @@ function closePhys() {
   phEl('phSheet').classList.remove('open');
 }
 function phSet(v, fromInput) {
-  v = Math.max(0, Number(v) || 0); PH.val = v;
+  v = Number(v) || 0; PH.val = v;
   if (!fromInput) phEl('phNum').value = v;
   const b = phEl('phVal');
   b.textContent = phFmt(v);
@@ -5499,8 +5515,8 @@ function updateBulkSummary() {
   const el = document.getElementById('scanBulkSum');
   if (!document.getElementById('scanBulkToggle').checked) { el.innerHTML = ''; return; }
   const saps = scanListItems.filter(c => c.sap);
-  const located = saps.filter(c => { const it = bulkFind(c.sap); return it && it.location && String(it.location).trim(); }).length;
-  el.innerHTML = `<span class="bulk-pill y">✓ ${located} located</span><span class="bulk-pill n">${saps.length - located} no loc</span>`;
+  const noLoc = saps.filter(c => { const it = bulkFind(c.sap); return !(it && it.location && String(it.location).trim()); }).length;
+  el.innerHTML = noLoc ? `<span class="bulk-pill n">${noLoc} NO LOCATION</span>` : '';
 }
 function onBulkToggle(on) {
   try { localStorage.setItem('scanBulkOn', on ? '1' : '0'); } catch (e) {}
@@ -7266,18 +7282,17 @@ window.addEventListener('scroll', e => {
       }
     });
 
-    // ─── Physical remark: double space = last remark ───
-    document.addEventListener('input', e => {
-      const r = e.target;
-      if (r.id !== 'phRem') return;
-      if (e.inputType && e.inputType.startsWith('delete')) return;
-      if (!r.value.endsWith('  ')) return;
-      const saved = localStorage.getItem('lastPhysRemark');
-      if (!saved) return;
-      r.value = saved;
-      phSyncTags();
-      try { r.setSelectionRange(saved.length, saved.length); } catch (x) {}
-    });
+// ─── Physical remark: double space = last remark ───
+document.addEventListener('input', e => {
+  const r = e.target;
+  if (r.id !== 'phRem') return;
+  if (e.inputType && e.inputType.startsWith('delete')) return;
+  if (!r.value.endsWith('  ')) return;
+  const saved = localStorage.getItem('lastPhysRemark');
+  if (!saved) return;
+  r.value = saved;
+  try { r.setSelectionRange(saved.length, saved.length); } catch (x) {}
+}, true);
 
     // ─── Auth ───
     document.addEventListener('DOMContentLoaded', () => {
@@ -9628,11 +9643,11 @@ function mpDrawMulti(){
     const h=mpParse(l,it.location);
     if(!h){skip++;return}
     const key=h.q.n+'|'+h.c;
-    if(grp[key]){grp[key].items.push(it);return}
+    if(grp[key]){grp[key].items.push(it);grp[key].bins.add(h.b);return}
     const r=h.q,pp=mpBinPt(r,h.c);
     let tgt=pp;
     if(r.gd){let best=null,bd=1e18;w.forEach(([x,y])=>{const px=Math.max(r.x,Math.min(x,r.x+r.w)),py=Math.max(r.y,Math.min(y,r.y+r.h)),d=(x-px)**2+(y-py)**2;if(d<bd){bd=d;best=[x,y]}});if(best)tgt=best}
-    const p={items:[it],h,pp,tgt,sn:mpSnap(w,tgt[0],tgt[1])};
+        const p={items:[it],h,pp,tgt,sn:mpSnap(w,tgt[0],tgt[1]),bins:new Set([h.b])};
     grp[key]=p;pins.push(p);
   });
 
@@ -9652,17 +9667,25 @@ function mpDrawMulti(){
       const p=left.splice(bi,1)[0];ord.push(p);cur=pins.indexOf(p)+1;
     }
   }
-  let path=[],total=0,cu=0;
-  ord.forEach(p=>{
-    if(T[cu]&&p.sn&&kf(p.sn) in T[cu].pv){
-      const seg=mpTrace(T[cu].pv,w,kf(p.sn));
-      total+=T[cu].d[kf(p.sn)];
-      path=path.concat(path.length?seg.slice(1):seg);
-    }
-    cu=pins.indexOf(p)+1;
-  });
-  const sp=mpSimp(path);
   if(MP_SEL>=ord.length)MP_SEL=-1;
+  let path=[],total=0,cu=0;
+  if(MP_SEL>=0&&ord[MP_SEL]){
+    const p=ord[MP_SEL];
+    if(T[0]&&p.sn&&kf(p.sn) in T[0].pv){
+      path=mpTrace(T[0].pv,w,kf(p.sn));
+      total=T[0].d[kf(p.sn)];
+    }
+  }else{
+    ord.forEach(p=>{
+      if(T[cu]&&p.sn&&kf(p.sn) in T[cu].pv){
+        const seg=mpTrace(T[cu].pv,w,kf(p.sn));
+        total+=T[cu].d[kf(p.sn)];
+        path=path.concat(path.length?seg.slice(1):seg);
+      }
+      cu=pins.indexOf(p)+1;
+    });
+  }
+  const sp=mpSimp(path);
   MP.pins=ord.map(p=>p.pp);
   MP.pin=ord.length?ord[0].pp:null;
 
@@ -9727,8 +9750,22 @@ function mpDrawMulti(){
     h+=`<circle cx="${p.pp[0]}" cy="${p.pp[1]}" r="${rr}" fill="#dc2626" stroke="${sel?'#1d4ed8':'#fff'}" stroke-width="${sel?3:2.5}"/><text x="${p.pp[0]}" y="${p.pp[1]+pr*0.38}" text-anchor="middle" font-size="${pr*(k>8?0.85:1.1)}" font-weight="700" fill="#fff">${k+1}</text>`;
   });
   if(MP_SEL>=0&&ord[MP_SEL]){
-    const p=ord[MP_SEL],t=String(p.items[0].location||'').toUpperCase(),fs=pr*1.05,lw=t.length*fs*0.62+16;
-    h+=`<rect x="${p.pp[0]-lw/2}" y="${p.pp[1]-pr*1.3-fs-14}" width="${lw}" height="${fs+10}" rx="${(fs+10)/2}" fill="#1e293b"/><text x="${p.pp[0]}" y="${p.pp[1]-pr*1.3-8}" text-anchor="middle" font-size="${fs}" font-weight="700" font-family="monospace" fill="#fff">${esc(t)}</text>`;
+    const p=ord[MP_SEL],r=p.h.q,c=p.h.c,pp=p.pp;
+    if(!r.gd){
+      const v=r.o?r.o==='v':r.h>=r.w,n=mpBins(r,c),ch=20,gp=3,tot=n*(ch+gp)-gp+16,
+        cl=(a,lo,hi)=>Math.max(lo,Math.min(a,hi)),cw=Math.max(84,mpCode(r,c,1).length*6.6+16);
+      let x0,y0;
+      if(v){x0=r.x+r.w+10+cw<=B.x+B.w-4?r.x+r.w+10:r.x-10-cw;y0=cl(pp[1]-tot/2,B.y+4,B.y+B.h-tot-4)}
+      else{x0=cl(pp[0]-cw/2,B.x+4,B.x+B.w-cw-4);y0=r.y+r.h+10+tot<=B.y+B.h-4?r.y+r.h+10:r.y-10-tot}
+      h+=`<rect x="${x0}" y="${y0}" width="${cw}" height="14" rx="7" fill="#f59e0b"/><text x="${x0+cw/2}" y="${y0+10.5}" text-anchor="middle" font-size="10.5" font-weight="900" fill="#fff">COLUMN-${String(c).padStart(2,'0')}</text>`;
+      for(let j=1;j<=n;j++){
+        const cd=mpCode(r,c,j),y=y0+16+(j-1)*(ch+gp),on=p.bins.has(j);
+        h+=`<rect x="${x0}" y="${y}" width="${cw}" height="${ch}" rx="10" fill="${on?'#2563eb':'#fff'}" stroke="${on?'#1d4ed8':'#2563eb'}" stroke-width="${on?2.5:1.5}"/><text x="${x0+cw/2}" y="${y+14}" text-anchor="middle" font-size="10.5" font-weight="700" font-family="monospace" fill="${on?'#fff':'#1e293b'}">${cd}</text>`;
+      }
+    }else{
+      const t=String(p.items[0].location||'').toUpperCase(),fs=pr*1.05,lw=t.length*fs*0.62+16;
+      h+=`<rect x="${pp[0]-lw/2}" y="${pp[1]-pr*1.3-fs-14}" width="${lw}" height="${fs+10}" rx="${(fs+10)/2}" fill="#1e293b"/><text x="${pp[0]}" y="${pp[1]-pr*1.3-8}" text-anchor="middle" font-size="${fs}" font-weight="700" font-family="monospace" fill="#fff">${esc(t)}</text>`;
+    }
   }
   mq('mpSvg').innerHTML=h;
   const cx=(a+c)/2,cy=(b+d)/2;
