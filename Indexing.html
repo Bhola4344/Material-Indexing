@@ -2657,6 +2657,23 @@ body.loading .upload-zone { opacity: 0.45; }
 .mpi textarea{width:100%;height:170px;border:2px solid var(--border);border-radius:10px;background:var(--surface2);color:var(--text);font:11px ui-monospace,monospace;padding:8px;outline:0}
 .mpi .row{display:flex;gap:8px;margin-top:8px}
 .mpi .row button{flex:1}
+
+/* scanner → map button */
+#scanBulkBar{gap:6px}
+.bulk-sum{flex:1;min-width:0}
+.scan-map-btn{height:32px;padding:0 10px;border:0;border-radius:8px;background:var(--accent);color:#fff;font:700 12px 'Inter',sans-serif;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;flex-shrink:0;-webkit-tap-highlight-color:transparent}
+.scan-map-btn:active{transform:scale(.95)}
+.scan-map-btn b{background:#fff;color:var(--accent);min-width:18px;height:16px;padding:0 5px;border-radius:8px;font:700 11px 'JetBrains Mono',monospace;display:inline-flex;align-items:center;justify-content:center}
+
+/* map modal: scanner ke upar khule + chips strip */
+#mpBack.bp-back{z-index:10050}
+#mpChips{display:flex;gap:6px;overflow-x:auto;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--border);flex-shrink:0;scrollbar-width:none}
+#mpChips::-webkit-scrollbar{display:none}
+.mpc{flex-shrink:0;display:flex;align-items:center;gap:6px;height:34px;padding:0 12px 0 4px;border:1.5px solid var(--border);border-radius:20px;background:var(--surface);font:600 11.5px 'Inter',sans-serif;color:var(--text);cursor:pointer;max-width:200px;-webkit-tap-highlight-color:transparent}
+.mpc[data-o]{padding-left:12px;border-style:dashed}
+.mpc i{width:24px;height:24px;border-radius:50%;background:#dc2626;color:#fff;font:700 12px 'JetBrains Mono',monospace;font-style:normal;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.mpc span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mpc.on{border-color:var(--accent);background:rgba(37,99,235,.08)}
 </style>
 </head>
 
@@ -2837,6 +2854,7 @@ body.loading .upload-zone { opacity: 0.45; }
 </div>
         <div id="scanBulkBar">
   <div class="bulk-sum" id="scanBulkSum"></div>
+  <button type="button" class="scan-map-btn" id="scanMapBtn" style="display:none" onclick="openScanMap()" aria-label="Show on map">🗺️ Map <b id="scanMapN">0</b></button>
   <label class="bulk-tg">📍 LOC
     <span class="scan-switch"><input type="checkbox" id="scanBulkToggle" onchange="onBulkToggle(this.checked)"><span class="scan-slider"></span></span>
   </label>
@@ -3937,6 +3955,7 @@ function savePhys() {
   let remark = (phEl('phRem').value || '').trim().slice(0, 200);
 // "Issue To " ke baad ka naam capital karo
 remark = remark.replace(/^(issue\s*to)\s+(.+)$/i, (m, p, n) => 'Issue To ' + phCapName(n));
+if (remark) { try { localStorage.setItem('lastPhysRemark', remark); } catch (e) {} }
 
   const id = PH.id || ts;
   physList = physList.filter(p => String(p.id) !== String(id));
@@ -5476,6 +5495,7 @@ function bulkStockHTML(sap) {
   return `<div class="cand-stk z"><b>${has ? lmEsc(it.curr_stock) : '–'}</b><span>${has ? 'Stock' : 'No stock'}</span></div>`;
 }
 function updateBulkSummary() {
+  updateScanMapBtn();
   const el = document.getElementById('scanBulkSum');
   if (!document.getElementById('scanBulkToggle').checked) { el.innerHTML = ''; return; }
   const saps = scanListItems.filter(c => c.sap);
@@ -5486,6 +5506,29 @@ function onBulkToggle(on) {
   try { localStorage.setItem('scanBulkOn', on ? '1' : '0'); } catch (e) {}
   document.getElementById('scanCandidatesList').classList.toggle('bulk', on);
   updateBulkSummary();
+}
+
+// ─── Scanner list → Map ───
+function scanMapItems() {
+  return scanListItems.filter(c => c.sap).map(c => bulkFind(c.sap)).filter(it => it && bulkHasLoc(it));
+}
+function updateScanMapBtn() {
+  const b = document.getElementById('scanMapBtn');
+  if (!b) return;
+  const n = scanMapItems().length;
+  b.style.display = n ? 'inline-flex' : 'none';
+  document.getElementById('scanMapN').textContent = n;
+}
+function openScanMap() {
+  const items = scanMapItems();
+  if (!items.length) { showToast('Kisi scanned item ka location nahi hai', 'amber'); return; }
+  mpWasScan = !scanIdleStopped;
+  if (mpWasScan) stopScanIdle();      // map ke time camera + OCR band
+  MP_MULTI = items;
+  MP_SEL = -1;
+  mq('mpBack').classList.add('open');
+  document.body.style.overflow = 'hidden';
+  mpDraw();
 }
 
 function stopScanIdle() {
@@ -7221,6 +7264,19 @@ window.addEventListener('scroll', e => {
         const saved = localStorage.getItem('lastLocationText');
         if (saved) locBox.value = saved;
       }
+    });
+
+    // ─── Physical remark: double space = last remark ───
+    document.addEventListener('input', e => {
+      const r = e.target;
+      if (r.id !== 'phRem') return;
+      if (e.inputType && e.inputType.startsWith('delete')) return;
+      if (!r.value.endsWith('  ')) return;
+      const saved = localStorage.getItem('lastPhysRemark');
+      if (!saved) return;
+      r.value = saved;
+      phSyncTags();
+      try { r.setSelectionRange(saved.length, saved.length); } catch (x) {}
     });
 
     // ─── Auth ───
@@ -9354,6 +9410,8 @@ document.body.insertAdjacentHTML('beforeend',
 
 if(!(can('admin')&&sessionStorage.getItem('userRole')==='admin'))mq('mpEditTop').style.display='none';
 const MP={base:{x:0,y:0,w:1000,h:600},vb:null,pin:null,pts:{},d0:0};
+let MP_MULTI=null,MP_ORD='best',MP_SEL=-1,mpWasScan=false,mpFi=0;
+mq('mpZ').insertAdjacentHTML('afterend','<div id="mpChips" style="display:none"></div>');
 function mpSet(x,y,w,h){MP.vb={x,y,w,h};mq('mpSvg').setAttribute('viewBox',x+' '+y+' '+w+' '+h)}
 function mpPt(cx,cy){const s=mq('mpSvg'),q=s.createSVGPoint();q.x=cx;q.y=cy;return q.matrixTransform(s.getScreenCTM().inverse())}
 function mpZoom(f,cx,cy){const B=MP.base,v=MP.vb,w=Math.min(B.w,Math.max(B.w/10,v.w/f)),h=w*B.h/B.w;
@@ -9362,6 +9420,8 @@ function mpZoom(f,cx,cy){const B=MP.base,v=MP.vb,w=Math.min(B.w,Math.max(B.w/10,
   mpSet(Math.max(B.x,Math.min(B.x+B.w-w,x)),Math.max(B.y,Math.min(B.y+B.h-h,y)),w,h)}
 
 function mpDraw(){
+  mq('mpChips').style.display='none';
+  if(MP_MULTI)return mpDrawMulti();
   const l=mpLoad();
   if(!l){mq('mpSvg').innerHTML='';MP.pin=null;mq('mpSub').textContent='Map save nahi hai, ✏️ se banao ya import karo';return}
   const loc=currentItem&&currentItem.location?String(currentItem.location).trim():'';
@@ -9449,7 +9509,14 @@ function mpDraw(){
   if(hit&&MP.pin)mq('mpFoc').onclick();   // seedha location par zoom
 }
 function openMap(){if(!currentItem)return;mq('mpBack').classList.add('open');document.body.style.overflow='hidden';mpDraw()}
-function closeMap(){mq('mpBack').classList.remove('open');document.body.style.overflow=''}
+function closeMap(){
+  mq('mpBack').classList.remove('open');
+  document.body.style.overflow=mq('scannerOverlay').classList.contains('open')?'hidden':'';
+  const multi=MP_MULTI;
+  MP_MULTI=null;
+  if(multi&&mpWasScan&&html5QrCode)resumeScanIdle();
+  mpWasScan=false;
+}
 
 async function mpShare(){
   const s=mq('mpSvg'),v=s.viewBox.baseVal,k=2,w=1200*k,h=Math.round(w*v.height/v.width),c=s.cloneNode(true);
@@ -9464,7 +9531,7 @@ async function mpShare(){
   x.drawImage(img,0,top,w,h);
   const blob=await new Promise(r=>cv.toBlob(r,'image/png'));
   const file=new File([blob],'location_map.png',{type:'image/png'});
-  const text='Item: '+currentItem.name+'\nSAP: '+currentItem.sap+'\nLocation: '+(String(currentItem.location||'').trim()||'Not assigned');
+  const text=MP_MULTI?MP_MULTI.map((it,i)=>(i+1)+'. '+it.name+' - SAP '+it.sap+' - '+(String(it.location||'').trim()||'No loc')).join('\n'):'Item: '+currentItem.name+'\nSAP: '+currentItem.sap+'\nLocation: '+(String(currentItem.location||'').trim()||'Not assigned');
   if(navigator.canShare&&navigator.canShare({files:[file]})){
     try{await navigator.share({files:[file],text});return}catch(e){if(e.name==='AbortError')return}
   }
@@ -9475,7 +9542,7 @@ async function mpShare(){
 mq('mpIn').onclick=()=>mpZoom(1.5);
 mq('mpOut').onclick=()=>mpZoom(1/1.5);
 mq('mpRst').onclick=()=>{const B=MP.base;mpSet(B.x,B.y,B.w,B.h)};
-mq('mpFoc').onclick=()=>{if(!MP.pin)return;const B=MP.base,w=B.w/3,h=w*B.h/B.w;
+mq('mpFoc').onclick=()=>{if(MP_MULTI&&MP.pins&&MP.pins.length){MP.pin=MP.pins[mpFi%MP.pins.length];mpFi++}if(!MP.pin)return;const B=MP.base,w=B.w/3,h=w*B.h/B.w;
   mpSet(Math.max(B.x,Math.min(B.x+B.w-w,MP.pin[0]-w/2)),Math.max(B.y,Math.min(B.y+B.h-h,MP.pin[1]-h/2)),w,h)};
 
 const mz=mq('mpZ');
@@ -9527,6 +9594,146 @@ function mpTo(x,y,w,h){
   });
 })();
 
+
+// ═══════════ MULTI LOCATION MAP ═══════════
+function mpTrace(pv,w,k){const o=[];for(let c=k;c!==null&&c!==undefined;c=pv[c])o.push(w.get(c));return o.reverse()}
+function mpSimp(p){return p.filter((q,i,r)=>i===0||i===r.length-1||!((r[i-1][0]===q[0]&&q[0]===r[i+1][0])||(r[i-1][1]===q[1]&&q[1]===r[i+1][1])))}
+function mpBfsD(w,s){
+  const pv={},d={};pv[s]=null;d[s]=0;const q=[s];
+  for(let i=0;i<q.length;i++){
+    const p=w.get(q[i]);
+    for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
+      const k=(p[0]+dx)+','+(p[1]+dy);
+      if(w.has(k)&&!(k in pv)){pv[k]=q[i];d[k]=d[q[i]]+1;q.push(k)}
+    }
+  }
+  return{pv,d};
+}
+mq('mpChips').addEventListener('click',e=>{
+  const b=e.target.closest('.mpc');if(!b||!MP_MULTI)return;
+  if(b.dataset.o){MP_ORD=MP_ORD==='best'?'scan':'best';mpDraw();return}
+  const i=+b.dataset.i;
+  MP_SEL=MP_SEL===i?-1:i;
+  mpDraw();
+  if(MP_SEL>=0&&MP.pins&&MP.pins[MP_SEL]){
+    const B=MP.base,w=B.w/3,h=w*B.h/B.w,pp=MP.pins[MP_SEL];
+    mpSet(Math.max(B.x,Math.min(B.x+B.w-w,pp[0]-w/2)),Math.max(B.y,Math.min(B.y+B.h-h,pp[1]-h/2)),w,h);
+  }
+});
+
+function mpDrawMulti(){
+  const l=mpLoad(),w=mpWalk(l),items=MP_MULTI||[];
+  const grp={},pins=[];let skip=0;
+  items.forEach(it=>{
+    const h=mpParse(l,it.location);
+    if(!h){skip++;return}
+    const key=h.q.n+'|'+h.c;
+    if(grp[key]){grp[key].items.push(it);return}
+    const r=h.q,pp=mpBinPt(r,h.c);
+    let tgt=pp;
+    if(r.gd){let best=null,bd=1e18;w.forEach(([x,y])=>{const px=Math.max(r.x,Math.min(x,r.x+r.w)),py=Math.max(r.y,Math.min(y,r.y+r.h)),d=(x-px)**2+(y-py)**2;if(d<bd){bd=d;best=[x,y]}});if(best)tgt=best}
+    const p={items:[it],h,pp,tgt,sn:mpSnap(w,tgt[0],tgt[1])};
+    grp[key]=p;pins.push(p);
+  });
+
+  // route: entry se har pin tak
+  const kf=n=>n.x+','+n.y;
+  const nodes=[mpSnap(w,l.entry.x,l.entry.y)].concat(pins.map(p=>p.sn));
+  const T=nodes.map(n=>n?mpBfsD(w,kf(n)):null);
+  let ord=pins.slice();
+  if(MP_ORD==='best'){
+    const left=pins.slice();ord=[];let cur=0;
+    while(left.length){
+      let bi=0,bd=1e18;
+      left.forEach((p,k)=>{
+        const dd=(T[cur]&&p.sn&&kf(p.sn) in T[cur].d)?T[cur].d[kf(p.sn)]:1e17;
+        if(dd<bd){bd=dd;bi=k}
+      });
+      const p=left.splice(bi,1)[0];ord.push(p);cur=pins.indexOf(p)+1;
+    }
+  }
+  let path=[],total=0,cu=0;
+  ord.forEach(p=>{
+    if(T[cu]&&p.sn&&kf(p.sn) in T[cu].pv){
+      const seg=mpTrace(T[cu].pv,w,kf(p.sn));
+      total+=T[cu].d[kf(p.sn)];
+      path=path.concat(path.length?seg.slice(1):seg);
+    }
+    cu=pins.indexOf(p)+1;
+  });
+  const sp=mpSimp(path);
+  if(MP_SEL>=ord.length)MP_SEL=-1;
+  MP.pins=ord.map(p=>p.pp);
+  MP.pin=ord.length?ord[0].pp:null;
+
+  mq('mpLoc').textContent='SCANNED ITEMS';
+  mq('mpSub').textContent=ord.length+' location'+(ord.length===1?'':'s')+(total?' · ~'+Math.round(total*0.1)+' m':'')+(skip?' · '+skip+' not on map':'');
+
+  // chips
+  const ch=mq('mpChips');
+  ch.style.display='flex';
+  ch.innerHTML='<button type="button" class="mpc" data-o="1"><span>'+(MP_ORD==='best'?'Best order':'Scan order')+'</span></button>'+
+    ord.map((p,k)=>'<button type="button" class="mpc'+(k===MP_SEL?' on':'')+'" data-i="'+k+'"><i>'+(k+1)+'</i><span>'+esc(p.items[0].name)+(p.items.length>1?' +'+(p.items.length-1):'')+'</span></button>').join('');
+
+  // modal size + base (mpDraw jaisa hi)
+  let x1=l.entry.x-15,y1=l.entry.y-15,x2=l.entry.x+15,y2=l.entry.y+30;
+  l.racks.forEach(r=>{x1=Math.min(x1,r.x);y1=Math.min(y1,r.y-30);x2=Math.max(x2,r.x+r.w);y2=Math.max(y2,r.y+r.h)});
+  l.aisles.forEach(a=>{const hw=(a[4]||26)/2;x1=Math.min(x1,a[0]-hw,a[2]-hw);y1=Math.min(y1,a[1]-hw,a[3]-hw);x2=Math.max(x2,a[0]+hw,a[2]+hw);y2=Math.max(y2,a[1]+hw,a[3]+hw)});
+  const md=mq('mpBack').firstElementChild;
+  md.style.setProperty('max-width','600px','important');
+  md.style.setProperty('max-height','none','important');
+  const fullH=Math.round(window.innerHeight*0.98);
+  md.style.setProperty('height',fullH+'px','important');
+  md.style.setProperty('width',Math.min(600,window.innerWidth)+'px','important');
+  const zw=mq('mpZ').clientWidth||1;
+  const hdr=md.offsetHeight-(mq('mpZ').clientHeight||0);
+  const needH=Math.ceil((y2-y1)*(zw-4)/(x2-x1))+6;
+  md.style.setProperty('height',Math.min(fullH,hdr+needH+70)+'px','important');
+  const zh=mq('mpZ').clientHeight||1;
+  let s=Math.max((x2-x1)/zw,(y2-y1)/zh);
+  x1-=2*s;x2+=2*s;y2+=2*s;
+  s=Math.max((x2-x1)/zw,(y2-y1)/zh);
+  const bw=zw*s,bh=zh*s,B={x:x1,y:y2-bh,w:bw,h:bh};
+  MP.base=B;
+
+  // pins + route ka area (view)
+  let a=l.entry.x-15,b=l.entry.y-15,c=l.entry.x+15,d=l.entry.y+30;
+  ord.forEach(p=>{const q=p.h.q;a=Math.min(a,q.x);b=Math.min(b,q.y-20);c=Math.max(c,q.x+q.w);d=Math.max(d,q.y+q.h)});
+  sp.forEach(p=>{a=Math.min(a,p[0]);b=Math.min(b,p[1]);c=Math.max(c,p[0]);d=Math.max(d,p[1])});
+  a-=30;b-=30;c+=30;d+=30;
+  let vw=c-a,vh=d-b;
+  if(vw/vh>B.w/B.h)vh=vw*B.h/B.w;else vw=vh*B.w/B.h;
+  vw=Math.min(vw,B.w);vh=Math.min(vh,B.h);
+  const pr=Math.max(9,vw/38);   // pin ka size view ke hisaab se
+
+  // drawing
+  let h='';
+  l.aisles.forEach(q=>h+=`<line x1="${q[0]}" y1="${q[1]}" x2="${q[2]}" y2="${q[3]}" stroke="#fff" stroke-width="${q[4]||26}"/>`);
+  l.racks.forEach(r=>{
+    const on=ord.some(p=>p.h.q===r);
+    h+=`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="4" fill="${r.gd?'#fde68a':'#cbd5e1'}"${on?' stroke="#2563eb" stroke-width="2"':''}/>`;
+    if(r.sn!==0)for(let k=1;k<=r.s;k++){const q=mpBinPt(r,k);h+=`<text x="${q[0]}" y="${q[1]+3}" text-anchor="middle" font-size="9" font-family="monospace" fill="#64748b">${String(k).padStart(2,'0')}</text>`}
+    const q=mpLbl(r);h+=`<text x="${q[0]}" y="${q[1]}" text-anchor="${q[2]}" font-size="${r.fs||14}" font-weight="700" fill="#1e293b" transform="${q[3]}">${esc(String(r.n).toUpperCase())}</text>`;
+  });
+  h+=`<circle cx="${l.entry.x}" cy="${l.entry.y}" r="12" fill="#059669"/><text x="${l.entry.x}" y="${l.entry.y+28}" text-anchor="middle" font-size="11" fill="#64748b">ENTRY</text>`;
+  if(sp.length>1)h+=`<path d="M${sp.map(q=>q.join(' ')).join(' L')}" fill="none" stroke="#2563eb" stroke-width="${Math.max(4,pr/2.2)}" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8"><animate attributeName="stroke-dashoffset" from="0" to="-36" dur="1s" repeatCount="indefinite"/></path>`;
+  ord.forEach(p=>{
+    const r=p.h.q,cc=p.h.c,k=r.r?r.s-cc+1:cc,v=r.o?r.o==='v':r.h>=r.w;
+    const hx=v?r.x:r.x+(k-1)*r.w/r.s,hy=v?r.y+(k-1)*r.h/r.s:r.y,hw=v?r.w:r.w/r.s,hh=v?r.h/r.s:r.h;
+    h+=`<rect x="${hx}" y="${hy}" width="${hw}" height="${hh}" fill="#2563eb" fill-opacity=".3" stroke="#1d4ed8" stroke-width="2"/>`;
+  });
+  ord.forEach((p,k)=>{
+    const sel=k===MP_SEL,rr=sel?pr*1.3:pr;
+    h+=`<circle cx="${p.pp[0]}" cy="${p.pp[1]}" r="${rr}" fill="#dc2626" stroke="${sel?'#1d4ed8':'#fff'}" stroke-width="${sel?3:2.5}"/><text x="${p.pp[0]}" y="${p.pp[1]+pr*0.38}" text-anchor="middle" font-size="${pr*(k>8?0.85:1.1)}" font-weight="700" fill="#fff">${k+1}</text>`;
+  });
+  if(MP_SEL>=0&&ord[MP_SEL]){
+    const p=ord[MP_SEL],t=String(p.items[0].location||'').toUpperCase(),fs=pr*1.05,lw=t.length*fs*0.62+16;
+    h+=`<rect x="${p.pp[0]-lw/2}" y="${p.pp[1]-pr*1.3-fs-14}" width="${lw}" height="${fs+10}" rx="${(fs+10)/2}" fill="#1e293b"/><text x="${p.pp[0]}" y="${p.pp[1]-pr*1.3-8}" text-anchor="middle" font-size="${fs}" font-weight="700" font-family="monospace" fill="#fff">${esc(t)}</text>`;
+  }
+  mq('mpSvg').innerHTML=h;
+  const cx=(a+c)/2,cy=(b+d)/2;
+  mpSet(Math.max(B.x,Math.min(B.x+B.w-vw,cx-vw/2)),Math.max(B.y,Math.min(B.y+B.h-vh,cy-vh/2)),vw,vh);
+}
 
 // ═══════════ MAP EDITOR (settings se khulta hai) ═══════════
 (function(){
