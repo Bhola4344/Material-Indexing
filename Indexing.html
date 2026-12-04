@@ -9380,7 +9380,7 @@ function mpDraw(){
   const zw=mq('mpZ').clientWidth||1;
   const hdr=md.offsetHeight-(mq('mpZ').clientHeight||0);              // header ki height
   const needH=Math.ceil((y2-y1)*(zw-4)/(x2-x1))+6;                    // width ke hisaab se map ki asli height
-  md.style.setProperty('height',Math.min(fullH,hdr+needH)+'px','important');
+  md.style.setProperty('height',Math.min(fullH,hdr+needH+70)+'px','important');
   const zh=mq('mpZ').clientHeight||1;
   let s=Math.max((x2-x1)/zw,(y2-y1)/zh);      // 1 screen px = s map units
   x1-=2*s;x2+=2*s;y2+=2*s;                    // left, right, bottom me 2px gap
@@ -9445,8 +9445,8 @@ function mpDraw(){
     if(w/h2>B.w/B.h)h2=w*B.h/B.w;else w=h2*B.w/B.h;
     w=Math.min(w,B.w);h2=Math.min(h2,B.h);
     const cx=(a+c)/2,cy=(b+d)/2;
-    mpSet(Math.max(B.x,Math.min(B.x+B.w-w,cx-w/2)),Math.max(B.y,Math.min(B.y+B.h-h2,cy-h2/2)),w,h2);
-  }else mpSet(B.x,B.y,B.w,B.h);
+    mpSet(Math.max(B.x,Math.min(B.x+B.w-w,cx-w/2)),Math.max(B.y,Math.min(B.y+B.h-h2,cy-h2/2)),w,h2);  }else mpSet(B.x,B.y,B.w,B.h);
+  if(hit&&MP.pin)mq('mpFoc').onclick();   // seedha location par zoom
 }
 function openMap(){if(!currentItem)return;mq('mpBack').classList.add('open');document.body.style.overflow='hidden';mpDraw()}
 function closeMap(){mq('mpBack').classList.remove('open');document.body.style.overflow=''}
