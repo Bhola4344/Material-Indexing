@@ -9489,6 +9489,44 @@ mz.addEventListener('pointermove',e=>{const q=MP.pts[e.pointerId];if(!q)return;c
   mpSet(Math.max(B.x,Math.min(B.x+B.w-v.w,v.x-(e.clientX-q.x)/sc)),Math.max(B.y,Math.min(B.y+B.h-v.h,v.y-(e.clientY-q.y)/sc)),v.w,v.h)});
 ['pointerup','pointercancel'].forEach(t=>mz.addEventListener(t,e=>{delete MP.pts[e.pointerId];MP.d0=0}));
 
+// ── double tap = zoom in / zoom out (phone gallery jaisa) ──
+function mpTo(x,y,w,h){
+  const a={...MP.vb},t0=performance.now();
+  (function f(n){
+    const k=Math.min(1,(n-t0)/220),e=1-Math.pow(1-k,3);
+    mpSet(a.x+(x-a.x)*e,a.y+(y-a.y)*e,a.w+(w-a.w)*e,a.h+(h-a.h)*e);
+    if(k<1)requestAnimationFrame(f);
+  })(t0);
+}
+(function(){
+  let t0=0,lx=0,ly=0,sx=0,sy=0,moved=false,multi=false;
+  mz.addEventListener('pointerdown',e=>{
+    if(e.target.closest('.mpz-b'))return;
+    if(Object.keys(MP.pts).length>1)multi=true;
+    sx=e.clientX;sy=e.clientY;moved=false;
+  });
+  mz.addEventListener('pointermove',e=>{
+    if(Math.hypot(e.clientX-sx,e.clientY-sy)>10)moved=true;
+  });
+  mz.addEventListener('pointerup',e=>{
+    if(e.target.closest('.mpz-b'))return;
+    if(multi){ if(!Object.keys(MP.pts).length)multi=false; t0=0; return; }
+    if(moved){ t0=0; return; }
+    const now=Date.now();
+    if(now-t0<300&&Math.hypot(e.clientX-lx,e.clientY-ly)<30){
+      t0=0;
+      const B=MP.base,v=MP.vb,p=mpPt(e.clientX,e.clientY);
+      if(v.w<B.w*0.9){
+        mpTo(B.x,B.y,B.w,B.h);                       // zoomed hai → zoom out
+      }else{                                         // full map hai → tap wali jagah zoom in
+        const w=Math.max(B.w/10,v.w/2.5),h=w*B.h/B.w,
+              x=p.x-(p.x-v.x)/v.w*w,y=p.y-(p.y-v.y)/v.h*h;
+        mpTo(Math.max(B.x,Math.min(B.x+B.w-w,x)),Math.max(B.y,Math.min(B.y+B.h-h,y)),w,h);
+      }
+    }else{ t0=now; lx=e.clientX; ly=e.clientY; }
+  });
+})();
+
 
 // ═══════════ MAP EDITOR (settings se khulta hai) ═══════════
 (function(){
