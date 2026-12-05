@@ -7767,8 +7767,20 @@ if (can('admin') && sessionStorage.getItem('userRole') === 'admin') {
 .cc-row.s .cc-stp input{border-color:var(--red)}
 .cc-row.e .cc-stp input{border-color:var(--accent)}
 
-.lc-tabs{position:relative;display:grid;grid-template-columns:1fr 1fr;--i:0;margin:0 12px 10px;padding:3px;background:var(--surface2);border:1px solid var(--border);border-radius:12px;flex-shrink:0}
-.lc-pill{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/2);border-radius:9px;background:var(--accent);transform:translateX(calc(var(--i)*100%));transition:transform .3s cubic-bezier(.34,1.3,.64,1);pointer-events:none}
+.lc-tabs{position:relative;display:grid;grid-template-columns:1fr 1fr 1fr;--i:0;margin:0 12px 10px;padding:3px;background:var(--surface2);border:1px solid var(--border);border-radius:12px;flex-shrink:0}
+.lc-pill{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/3);border-radius:9px;background:var(--accent);transform:translateX(calc(var(--i)*100%));transition:transform .3s cubic-bezier(.34,1.3,.64,1);pointer-events:none}
+.mv-top{display:grid;grid-template-columns:minmax(0,1fr) 24px minmax(0,1fr);gap:6px;align-items:center;margin-bottom:8px;text-align:center}
+.mv-box{min-width:0;min-height:72px;text-align:left;padding:10px 12px;border-radius:14px;border:1.5px solid var(--border);background:var(--surface);font-family:inherit;color:var(--text);cursor:pointer}
+.mv-box small{display:block;font-size:10.5px;font-weight:700;color:var(--muted)}
+.mv-box b{display:block;font:700 14px 'JetBrains Mono',monospace;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mv-bar{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700}
+.mv-it{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 12px;margin-bottom:8px;border-radius:12px;border:1.5px solid var(--border);background:var(--surface);font-family:inherit;color:var(--text);cursor:pointer}
+.mv-it.on{border-color:var(--accent);background:rgba(37,99,235,.08)}
+.mv-ck{flex-shrink:0;width:22px;height:22px;border-radius:6px;border:2px solid var(--muted);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700}
+.mv-it.on .mv-ck{background:var(--accent);border-color:var(--accent)}
+.mv-ft{position:sticky;bottom:0;background:var(--surface);border-top:1px solid var(--border);padding:8px 0;text-align:center;font-size:12px}
+.mv-ft .btn{width:100%;min-height:46px;margin-top:6px;justify-content:center}
+.mv-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .lc-tabs button{position:relative;z-index:1;height:38px;border:0;background:transparent;border-radius:9px;font:700 12px 'Inter',sans-serif;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:color .25s}
 .lc-tabs button.on{color:#fff}
 .lc-tabs b{min-width:20px;height:18px;padding:0 6px;border-radius:9px;background:rgba(220,38,38,.12);color:var(--red);font:700 11px 'JetBrains Mono',monospace;display:inline-flex;align-items:center;justify-content:center}
@@ -8607,7 +8619,7 @@ function lcBadge() {
 }
 
 let lcTab = 'all', lcQry = '';
-function lcSetTab(t) { lcTab = t; lcRender(); }
+function lcSetTab(t) { lcTab = t; if (t === 'move') mvReset(); lcRender(); }
 
 function lcCounts() {
   const cnt = {};
@@ -8676,7 +8688,8 @@ function lcAllRows() {
 
 function lcRender() {
   lcCur = lcList();
-  skE('lcTabs').style.setProperty('--i', lcTab === 'all' ? 0 : 1);
+  skE('lcTabs').style.setProperty('--i', { all: 0, merge: 1, move: 2 }[lcTab]);
+  skE('lcTbMv').classList.toggle('on', lcTab === 'move');
   skE('lcTbAll').classList.toggle('on', lcTab === 'all');
   skE('lcTbMg').classList.toggle('on', lcTab === 'merge');
   skE('lcTbMgN').textContent = lcCur.length;
@@ -8685,6 +8698,10 @@ function lcRender() {
     if (skE('lcQ').value !== lcQry) skE('lcQ').value = lcQry;
     skE('lcList').innerHTML = '<div id="lcAllRows"></div>';
     skE('lcTbAllN').textContent = lcAllRows();
+  } else if (lcTab === 'move') {
+    skE('lcSrch').style.display = 'none';
+    mvRender();
+    skE('lcTbAllN').textContent = Object.keys(lcCounts()).length;
   } else {
     skE('lcSrch').style.display = 'none';
     lcRenderMerge();
@@ -8694,7 +8711,7 @@ function lcRender() {
 
 function lcDownload() {
   let rows, name;
-  if (lcTab === 'all') {
+  if (lcTab !== 'merge') {
     const cnt = lcCounts();
     rows = [['Location', 'Items']];
     Object.keys(cnt).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).forEach(l => rows.push([l, cnt[l]]));
@@ -8788,8 +8805,9 @@ document.body.insertAdjacentHTML('beforeend',
   '<div style="display:flex;gap:6px"><button class="lm-close lc-dl" onclick="lcDownload()" aria-label="Download list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>' +
   '<button class="lm-close" onclick="closeLocClean()">✕</button></div></div>' +
   '<div class="lc-tabs" id="lcTabs"><span class="lc-pill"></span>' +
-  '<button type="button" id="lcTbAll" class="on" onclick="lcSetTab(\'all\')">📍 All Locations <b id="lcTbAllN">0</b></button>' +
-  '<button type="button" id="lcTbMg" onclick="lcSetTab(\'merge\')">🧹 Duplicates <b id="lcTbMgN">0</b></button></div>' +
+  '<button type="button" id="lcTbAll" class="on" onclick="lcSetTab(\'all\')">📍 All <b id="lcTbAllN">0</b></button>' +
+  '<button type="button" id="lcTbMg" onclick="lcSetTab(\'merge\')">🧹 Duplicates <b id="lcTbMgN">0</b></button>' +
+  '<button type="button" id="lcTbMv" onclick="lcSetTab(\'move\')">🔀 Move</button></div>' +
   '<div class="cc-lb" id="lcSrch"><div class="cc-lbin"><span class="ic">🔍</span>' +
   '<input id="lcQ" type="text" placeholder="Search or scan location" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" oninput="lcQry=this.value;lcAllRows()">' +
   '<button type="button" onclick="openScanner(\'lcQ\')" aria-label="Scan location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg></button></div></div>' +
@@ -8805,6 +8823,118 @@ function openLocClean() {
 function closeLocClean() {
   skE('lcBack').classList.remove('open');
   document.body.style.overflow = '';
+}
+
+// ═══ MOVE / MERGE TAB ═══
+let mvFrom = '', mvTo = '', mvSel = new Set(), mvPicking = '', mvAsk = false;
+
+function mvReset() { mvFrom = ''; mvTo = ''; mvSel = new Set(); mvPicking = ''; mvAsk = false; }
+const mvKey = i => String(i.location || '').trim().toUpperCase();
+const mvItems = () => mvFrom ? itemMaster.filter(i => mvKey(i) === mvFrom) : [];
+const mvChosen = () => mvItems().filter(i => mvSel.has(String(i.sn)));
+
+function mvRender() {
+  const box = skE('lcList'), top = box.scrollTop;
+  skE('lcSub').textContent = 'Move items from one location to another';
+  if (mvPicking) {
+    box.innerHTML = '<div class="mv-bar" style="margin-bottom:8px"><span>Choose ' + mvPicking.toUpperCase() + ' location</span><button type="button" class="lc-ab" onclick="mvPicking=\'\';mvRender()">✕ Back</button></div>' +
+      '<input class="form-input" id="mvQ" placeholder="Search location" autocomplete="off" autocapitalize="characters" spellcheck="false" oninput="mvList()"><div id="mvOpts"></div>';
+    mvList();
+    return;
+  }
+  const cnt = lcCounts(), items = mvItems(), n = mvChosen().length;
+  const all = n > 0 && n === items.length, ready = n > 0 && !!mvTo && mvTo !== mvFrom;
+  const card = (side, val, title) => '<button type="button" class="mv-box" onclick="mvOpen(\'' + side + '\')"><small>' + title + '</small><b>' +
+    (val ? lmEsc(val) : 'Select') + '</b><small>' + (val ? (cnt[val] || 0) + ' items' : 'Tap to choose') + '</small></button>';
+  let h = '<div class="mv-top">' + card('from', mvFrom, 'FROM') + '<span>→</span>' + card('to', mvTo, 'TO') + '</div>';
+  if (items.length) {
+    h += '<div class="mv-bar"><span>' + n + ' of ' + items.length + ' selected</span><button type="button" class="lc-ab" onclick="mvAll()">' + (all ? 'Clear all' : 'Select all') + '</button></div>';
+    h += items.map(i => {
+      const on = mvSel.has(String(i.sn));
+      return '<button type="button" class="mv-it' + (on ? ' on' : '') + '" data-sn="' + lmEsc(String(i.sn)) + '" onclick="mvToggle(this)"><span class="mv-ck">' + (on ? '✓' : '') +
+        '</span><span class="lc-in"><div class="lc-nm">' + lmEsc(i.name) + '</div><div class="lc-sp">' + lmEsc(i.sap) + '</div></span></button>';
+    }).join('');
+  } else {
+    h += '<div class="notif-empty">Choose a FROM location</div>';
+  }
+  if (ready && mvAsk) {
+    h += '<div class="mv-ft"><b>' + n + ' items: ' + lmEsc(mvFrom) + ' → ' + lmEsc(mvTo) + '</b><div>' +
+      (all ? lmEsc(mvFrom) + ' will be removed' : (items.length - n) + ' items stay in ' + lmEsc(mvFrom)) +
+      '</div><div class="mv-two"><button type="button" class="btn btn-ghost" onclick="mvAsk=false;mvRender()">Cancel</button><button type="button" class="btn btn-success" onclick="mvDo()">Yes, move</button></div></div>';
+  } else if (items.length) {
+    h += '<div class="mv-ft">' + (!n ? 'Select items' : !mvTo ? 'Choose a TO location' : all ? lmEsc(mvFrom) + ' will be empty and removed' : (items.length - n) + ' items will stay') +
+      '<button type="button" class="btn btn-success" onclick="mvAsk=true;mvRender()"' + (ready ? '' : ' disabled style="opacity:.5"') + '>' + (all ? 'Merge all' : 'Move ' + n + ' items') + '</button></div>';
+  }
+  box.innerHTML = h;
+  box.scrollTop = top;
+}
+
+function mvOpen(side) { mvPicking = side; mvAsk = false; mvRender(); }
+
+function mvList() {
+  const cnt = lcCounts(), q = lcN(skE('mvQ').value);
+  const other = mvPicking === 'from' ? mvTo : mvFrom;
+  const locs = Object.keys(cnt).filter(l => l !== other && (!q || lcN(l).includes(q)))
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  skE('mvOpts').innerHTML = locs.length ? locs.map(l =>
+    '<button type="button" class="mv-it" data-l="' + lmEsc(l) + '" onclick="mvPick(this)"><b class="lc-in">📍 ' + lmEsc(l) + '</b><span class="lc-sp">' + cnt[l] + ' items</span></button>'
+  ).join('') : '<div class="notif-empty">No location found</div>';
+}
+
+function mvPick(b) {
+  if (mvPicking === 'from') { mvFrom = b.dataset.l; mvSel = new Set(); }
+  else mvTo = b.dataset.l;
+  mvPicking = '';
+  mvRender();
+}
+
+function mvToggle(b) {
+  const sn = b.dataset.sn;
+  if (mvSel.has(sn)) mvSel.delete(sn); else mvSel.add(sn);
+  mvAsk = false;
+  mvRender();
+}
+
+function mvAll() {
+  const items = mvItems();
+  mvSel = mvChosen().length === items.length ? new Set() : new Set(items.map(i => String(i.sn)));
+  mvAsk = false;
+  mvRender();
+}
+
+function mvDo() {
+  if (!guard('loc')) return;
+  const from = mvFrom, to = mvTo, total = mvItems().length, todo = mvChosen();
+  if (!from || !to || from === to || !todo.length) return;
+  const all = todo.length === total;
+  let failed = 0;
+  todo.forEach(it => {
+    const sn = it.sn;
+    it.location = to;
+    pendingUpdates[sn] = { location: to, ts: Date.now() + 600000 };
+    lcQ = lcQ.then(() => {
+      if (pendingUpdates[sn]) pendingUpdates[sn].ts = Date.now();
+      return fetch(`${API}?action=update&sn=${sn}&location=${encodeURIComponent(to)}&update_by=${encodeURIComponent(userName)}`).catch(() => { failed++; });
+    });
+  });
+  lcQ = lcQ.then(() => showToast(failed ? failed + ' items failed to sync, check again' : 'Server sync done ✓', failed ? 'red' : 'green'));
+  if (!all) addBinPending(from, 'Item removed from here');
+  else if (binPending.some(p => p.loc === from)) {
+    binOps[from] = { type: 'remove', ts: Date.now() };
+    binSend({ action: 'removeBin', loc: from });
+    binPending = binPending.filter(p => p.loc !== from);
+    saveBinPendingStorage();
+  }
+  addBinPending(to, 'Item added here');
+  locRemember(to);
+  logAct('i_loc', all ? 'Locations merged' : 'Items moved', from + '→' + to + ' · ' + todo.length + ' items');
+  lcCacheSig = '';
+  renderStats();
+  if (currentItem && !skE('updateLocation')) renderItem();
+  showToast(todo.length + ' items moved to ' + to + ' · syncing', 'green');
+  mvReset();
+  if (!all) mvFrom = from;
+  lcRender(); lcBadge();
 }
 
 const _cs2 = window.closeScanner;
@@ -9362,7 +9492,11 @@ const mq=id=>document.getElementById(id);
 const mpOk=j=>j&&j.entry&&Array.isArray(j.aisles)&&Array.isArray(j.racks)&&j.racks.length;
 // AppScript ke time sirf ye 2 functions badlenge
 let MP_MEM=null;
-const MAP_DEF={"entry":{"x":135,"y":20},"aisles":[[135,15,135,610,null],[125,50,965,50,null],[955,35,955,400,null],[125,135,965,135,null],[125,220,965,220,null],[120,305,965,305,null],[395,390,965,390,null],[125,265,445,265,70],[125,180,295,180,70],[125,95,295,95,70],[50,15,50,610,28],[40,245,140,245,460],[40,610,140,610,20],[420,295,420,405,50],[125,470,315,470,16],[185,485,315,485,null],[385,305,385,345,null],[160,305,160,345,null],[80,-145,135,20,null],[-130,-135,90,-135,null],[-130,-150,-130,155,null],[-135,-75,-85,-75,null],[-165,145,-115,145,null],[-15,-95,95,-95,null],[-10,645,-10,-105,null],[-100,635,0,635,null],[-90,845,-90,625,null],[-105,840,135,840,null],[-15,800,-15,850,null],[130,820,130,850,null],[85,835,85,875,null],[300,470,300,495,null]],"racks":[{"n":"0001","x":300,"y":10,"w":665,"h":25,"s":18,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1,"bm":{"1":6,"2":6,"3":6,"4":6,"5":6,"6":6,"7":6,"8":6,"9":6,"10":6,"11":6,"12":6,"13":6,"14":6,"15":7,"16":7,"17":7,"18":7}},{"n":"0011","x":969,"y":29,"w":25,"h":375,"s":11,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":6,"lk":1},{"n":"0002","x":298,"y":65,"w":640,"h":25,"s":18,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":6,"lk":1},{"n":"0003","x":298,"y":95,"w":640,"h":25,"s":18,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0010","x":396,"y":406,"w":570,"h":25,"s":4,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":4,"lk":1},{"n":"0004","x":300,"y":150,"w":640,"h":25,"s":25,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1,"bm":{"1":6,"2":6,"3":6,"4":6,"13":6,"14":6,"15":6,"16":6,"17":6,"18":6}},{"n":"0005","x":300,"y":180,"w":640,"h":25,"s":12,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1,"bm":{"1":6,"2":6,"3":6,"4":6,"8":4,"9":4,"10":4,"11":4,"12":4}},{"n":"0006","x":449,"y":234,"w":490,"h":25,"s":18,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":6,"lk":1,"bm":{"1":5,"2":5,"3":5,"4":5,"5":5,"6":5,"7":5,"8":5,"9":5,"10":5,"11":5,"12":5,"13":5,"14":5,"15":5,"16":7,"17":7,"18":7}},{"n":"0007","x":448,"y":263,"w":490,"h":25,"s":18,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":6,"lk":1,"bm":{"1":5,"2":5,"3":5,"4":5,"5":5,"6":5,"7":5,"8":5,"9":5,"10":5,"11":5,"12":5,"13":5,"14":5,"15":5,"16":7,"17":7,"18":7}},{"n":"0008","x":447,"y":322,"w":490,"h":25,"s":19,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0009","x":446,"y":351,"w":490,"h":25,"s":19,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0015","x":10,"y":15,"w":25,"h":605,"s":7,"r":0,"fs":10,"lp":"right","lx":0,"ly":0,"bn":4,"lk":1,"bm":{"1":5,"2":5}},{"n":"0014","x":65,"y":485,"w":25,"h":85,"s":4,"r":0,"fs":10,"lp":"top","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0013","x":94,"y":484,"w":25,"h":115,"s":6,"r":0,"fs":10,"lp":"top","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0012","x":148,"y":483,"w":25,"h":135,"s":7,"r":0,"fs":10,"lp":"top","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0023","x":177,"y":322,"w":190,"h":25,"s":5,"r":0,"fs":10,"lp":"top","lx":0,"ly":0,"bn":2},{"n":"0016","x":186,"y":441,"w":130,"h":20,"s":1,"r":0,"fs":10,"lp":"bottom","lx":0,"ly":0,"bn":5,"lk":0},{"n":"OLD STORE NO.1","x":-85,"y":-110,"w":50,"h":115,"s":1,"r":0,"fs":12,"lp":"center","lx":-1,"ly":1,"sn":0,"gd":1,"va":-90},{"n":"SANDING BELT STORE","x":-210,"y":85,"w":45,"h":125,"s":1,"r":0,"fs":10,"lp":"center","lx":0,"ly":1,"sn":0,"gd":1,"va":-90},{"n":"CHEMICAL GODOWN NO.1","x":-50,"y":660,"w":50,"h":135,"s":1,"r":0,"fs":10,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1,"va":-90},{"n":"CHEMICAL GODOWN NO.2","x":105,"y":775,"w":150,"h":45,"s":1,"r":0,"fs":10,"lp":"center","lx":1,"ly":1,"sn":0,"gd":1},{"n":"TFH GODOWN","x":-50,"y":880,"w":485,"h":70,"s":1,"r":0,"fs":14,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1},{"n":"UREA GODOWN NO.1","x":180,"y":495,"w":810,"h":120,"s":1,"r":0,"fs":14,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1}]};
+const MAP_DEF={"entry":{"x":135,"y":20},"aisles":[[135,15,135,620,null],[125,50,965,50,null],[955,35,955,400,null],[125,135,965,135,null],[120,305,965,305,null],[395,390,965,390,null],[125,265,445,265,70],[125,190,295,190,90],[125,95,295,95,70],[50,15,50,610,28],[40,245,140,245,460],[40,610,140,610,20],[420,295,420,400,50],[125,470,315,470,16],[185,485,315,485,null],[385,305,385,345,null],[160,305,160,345,null],[80,-135,135,20,null],[-130,-135,90,-135,null],[-130,-145,-130,155,null],[-135,-75,-85,-75,null],[-165,145,-120,145,null],[-20,-55,110,-55,null],[-10,645,-10,-65,null],[-100,635,0,635,null],[-90,850,-90,625,null],[-100,840,140,840,null],[-15,800,-15,850,null],[130,820,130,850,null],[85,835,85,875,null],[300,470,300,495,null],[-90,800,-280,800,26],[-268,810,-268,-145,26],[-280,-135,-130,-135,26],[-268,640,-206,640,26],[-268,300,-330,300,26],[65,-135,1070,-135,null],[1060,-145,1060,670,null],[1000,660,1070,660,null],[280,220,960,220,21]],"racks":[{"n":"0001","x":300,"y":10,"w":665,"h":25,"s":18,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1,"bm":{"1":6,"2":6,"3":6,"4":6,"5":6,"6":6,"7":6,"8":6,"9":6,"10":6,"11":6,"12":6,"13":6,"14":6,"15":7,"16":7,"17":7,"18":7}},{"n":"0011","x":969,"y":29,"w":25,"h":375,"s":11,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":6,"lk":1},{"n":"0002","x":298,"y":65,"w":640,"h":25,"s":18,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":6,"lk":1},{"n":"0003","x":298,"y":95,"w":640,"h":25,"s":18,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0010","x":396,"y":406,"w":570,"h":25,"s":4,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":4,"lk":1},{"n":"0004","x":300,"y":150,"w":640,"h":25,"s":25,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1,"bm":{"1":6,"2":6,"3":6,"4":6,"13":6,"14":6,"15":6,"16":6,"17":6,"18":6}},{"n":"0005","x":300,"y":180,"w":640,"h":25,"s":12,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1,"bm":{"1":6,"2":6,"3":6,"4":6,"8":4,"9":4,"10":4,"11":4,"12":4}},{"n":"0006","x":449,"y":234,"w":490,"h":25,"s":18,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":6,"lk":1,"bm":{"1":5,"2":5,"3":5,"4":5,"5":5,"6":5,"7":5,"8":5,"9":5,"10":5,"11":5,"12":5,"13":5,"14":5,"15":5,"16":7,"17":7,"18":7}},{"n":"0007","x":448,"y":263,"w":490,"h":25,"s":18,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":6,"lk":1,"bm":{"1":5,"2":5,"3":5,"4":5,"5":5,"6":5,"7":5,"8":5,"9":5,"10":5,"11":5,"12":5,"13":5,"14":5,"15":5,"16":7,"17":7,"18":7}},{"n":"0008","x":447,"y":322,"w":490,"h":25,"s":19,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0009","x":446,"y":351,"w":490,"h":25,"s":19,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0015","x":10,"y":15,"w":25,"h":605,"s":7,"r":0,"fs":10,"lp":"right","lx":0,"ly":0,"bn":4,"lk":1,"bm":{"1":5,"2":5}},{"n":"0014","x":65,"y":485,"w":25,"h":85,"s":4,"r":0,"fs":10,"lp":"top","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0013","x":94,"y":484,"w":25,"h":115,"s":6,"r":0,"fs":10,"lp":"top","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0012","x":148,"y":483,"w":25,"h":135,"s":7,"r":0,"fs":10,"lp":"top","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0023","x":177,"y":322,"w":190,"h":25,"s":5,"r":0,"fs":10,"lp":"top","lx":0,"ly":0,"bn":2},{"n":"0016","x":186,"y":441,"w":130,"h":20,"s":1,"r":0,"fs":10,"lp":"bottom","lx":0,"ly":0,"bn":5,"lk":0},{"n":"OLD STORE NO.1","x":-85,"y":-110,"w":50,"h":115,"s":1,"r":0,"fs":12,"lp":"center","lx":-1,"ly":1,"sn":0,"gd":1,"va":-90},{"n":"SANDING BELT STORE","x":-210,"y":85,"w":45,"h":125,"s":1,"r":0,"fs":10,"lp":"center","lx":0,"ly":1,"sn":0,"gd":1,"va":-90},{"n":"CHEMICAL GODOWN NO.1","x":-50,"y":660,"w":50,"h":135,"s":1,"r":0,"fs":10,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1,"va":-90},{"n":"CHEMICAL GODOWN NO.2","x":105,"y":775,"w":150,"h":45,"s":1,"r":0,"fs":10,"lp":"center","lx":1,"ly":1,"sn":0,"gd":1},{"n":"TFH GODOWN","x":-50,"y":880,"w":485,"h":70,"s":1,"r":0,"fs":14,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1},{"n":"UREA GODOWN NO.1","x":180,"y":495,"w":810,"h":120,"s":1,"r":0,"fs":14,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1},{"n":"FORMALDEHYDE TANK NO.1","dn":"F-1","x":-250,"y":728,"w":40,"h":40,"s":1,"r":0,"fs":11,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1,"tk":1},{"n":"FORMALDEHYDE TANK NO.2","dn":"F-2","x":-250,"y":680,"w":40,"h":40,"s":1,"r":0,"fs":11,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1,"tk":1},{"n":"FORMALDEHYDE TANK NO.3","dn":"F-3","x":-202,"y":680,"w":40,"h":40,"s":1,"r":0,"fs":11,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1,"tk":1},{"n":"FORMALDEHYDE TANK NO.4","dn":"F-4","x":-202,"y":728,"w":40,"h":40,"s":1,"r":0,"fs":11,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1,"tk":1},{"n":"DEG TANK NO.1","dn":"DEG","x":-218,"y":712,"w":24,"h":24,"s":1,"r":0,"fs":9,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1,"tk":1},{"n":"FORMALDEHYDE TANK NO.5","dn":"F-5","x":-226,"y":620,"w":40,"h":40,"s":1,"r":0,"fs":11,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1,"tk":1},{"n":"DIESEL PUMP","x":-370,"y":278,"w":60,"h":45,"s":1,"r":0,"fs":11,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1},{"n":"CYLINDER GODOWN","x":995,"y":495,"w":45,"h":55,"s":1,"r":0,"fs":14,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1},{"n":"PIPE AREA","x":995,"y":555,"w":45,"h":85,"s":1,"r":0,"fs":14,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1}],"tkv":12};
+const MAP_DEFV="2026-12-05b";
+try{if(localStorage.getItem('storeMapDefVer')!==MAP_DEFV){
+ localStorage.removeItem(MAP_KEY);localStorage.removeItem('storeMapDraftV3');
+ localStorage.setItem('storeMapDefVer',MAP_DEFV)}}catch(e){}
 function mpStore(key,val){
   MP_MEM=val;                                   // is session me hamesha chalega
   const s=JSON.stringify(val);
@@ -9393,16 +9527,29 @@ function mpRoute(l,to){const w=mpWalk(l),a=mpSnap(w,l.entry.x,l.entry.y),b=mpSna
   return{end:b,pts:pts.filter((p,i,r)=>i===0||i===r.length-1||!((r[i-1][0]===p[0]&&p[0]===r[i+1][0])||(r[i-1][1]===p[1]&&p[1]===r[i+1][1])))}}
 const mpBins=(r,c)=>(r.bm&&r.bm[c])||r.bn||3;
 const mpCode=(r,c,b)=>String(r.n).trim().toUpperCase()+String(r.fl||'GF').toUpperCase()+String(c).padStart(2,'0')+String(b).padStart(2,'0');
+const mpNz=x=>String(x==null?'':x).toUpperCase().replace(/[^A-Z0-9]/g,'');
+function mpFF(l){
+ const f=n=>l.racks.find(r=>String(r.n).trim().toUpperCase()===n),out=[],os=f('OLD STORE NO.1');
+ if(os)out.push({n:'OLD STORE FIRST FLOOR',base:'OLD STORE NO.1',x:os.x,y:os.y,w:os.w,h:os.h,s:1,r:0,fs:8,lp:'center',lx:0,ly:0,sn:0,gd:1,ff:1,va:-90});
+ const a=['0012','0013','0014','0015'].map(f).filter(Boolean),r12=f('0012');
+ if(r12&&a.length){const x0=Math.min(...a.map(r=>r.x)),x1=Math.max(...a.map(r=>r.x+r.w));
+  out.push({n:'FIRST FLOOR NO.1',x:x0,y:r12.y,w:x1-x0,h:r12.h,s:1,r:0,fs:14,lp:'center',lx:0,ly:0,sn:0,gd:1,ff:1})}
+ return out}
 function mpParse(l,s){s=String(s||'').trim().toUpperCase();
-  const g=l.racks.find(q=>q.gd&&String(q.n).trim().toUpperCase()===s);if(g)return{q:g,c:1,b:0};
-  const rk=[...l.racks].sort((a,b)=>String(b.n).trim().length-String(a.n).trim().length);
-  for(const q of rk){const n=String(q.n).trim().toUpperCase();if(!n||!s.startsWith(n))continue;
-    const m=s.slice(n.length).match(/^[-\s]*(?:([A-Z]{1,3})[-\s]*)?(\d+)(?:[-\s]+(\d+))?$/);if(!m)continue;
-    if(m[1]&&m[1]!==String(q.fl||'GF').toUpperCase())continue;
-    let c,b=0;
-    if(m[3]){c=+m[2];b=+m[3]}else if(m[2].length===4){c=+m[2].slice(0,2);b=+m[2].slice(2)}else c=+m[2];
-    if(c>=1&&c<=q.s){if(!(b>=1&&b<=mpBins(q,c)))b=0;return{q,c,b}}}
-  return null}
+ const sz=mpNz(s),ff=sz&&mpFF(l).find(r=>sz.startsWith(mpNz(r.n)));if(ff)return{q:ff,c:1,b:0};
+ const g=l.racks.find(q=>q.gd&&mpNz(q.n)===sz);if(g)return{q:g,c:1,b:0};
+ {const rg=s.match(/^(.*?NO\.?\s*)(\d+)\s*[-–]\s*(\d+)$/);
+  if(rg){const a=+rg[2],b=+rg[3];for(let k=Math.min(a,b);k<=Math.max(a,b);k++){const t=l.racks.find(q=>q.gd&&mpNz(q.n)===mpNz(rg[1]+k));if(t)return{q:t,c:1,b:0}}}
+  const t2=l.racks.filter(q=>q.gd&&q.tk).sort((a,b)=>mpNz(b.n).length-mpNz(a.n).length).find(q=>sz.startsWith(mpNz(q.n)));
+  if(t2)return{q:t2,c:1,b:0}}
+ const rk=[...l.racks].sort((a,b)=>String(b.n).trim().length-String(a.n).trim().length);
+ for(const q of rk){const n=String(q.n).trim().toUpperCase();if(!n||!s.startsWith(n))continue;
+  const m=s.slice(n.length).match(/^[-\s]*(?:([A-Z]{1,3})[-\s]*)?(\d+)(?:[-\s]+(\d+))?$/);if(!m)continue;
+  if(m[1]&&m[1]!==String(q.fl||'GF').toUpperCase())continue;
+  let c,b=0;if(m[3]){c=+m[2];b=+m[3]}else if(m[2].length===4){c=+m[2].slice(0,2);b=+m[2].slice(2)}else c=+m[2];
+  if(c>=1&&c<=q.s){if(!(b>=1&&b<=mpBins(q,c)))b=0;return{q,c,b}}}
+ return null}
+
 function mpLbl(r){const cx=r.x+r.w/2,cy=r.y+r.h/2,p=r.lp||'top',f=r.fs||14;
   const b=p==='bottom'?[cx,r.y+r.h+f+2,'middle']:p==='left'?[r.x-6,cy+4,'end']:p==='right'?[r.x+r.w+6,cy+4,'start']:p==='center'?[cx,cy+f/3,'middle']:[cx,r.y-6,'middle'];
   const X=b[0]+(r.lx||0),Y=b[1]+(r.ly||0);
@@ -9413,7 +9560,7 @@ document.body.insertAdjacentHTML('beforeend',
  '<div class="bp-back" id="mpBack" onclick="if(event.target===this)closeMap()"><div class="bp-modal" style="height:98vh;height:98dvh;max-height:98dvh">'+
  '<div class="lm-head"><div class="lm-title"><div class="lm-icon">🗺️</div><div><div class="lm-loc" style="font-family:inherit;font-size:14px" id="mpLoc">STORE MAP</div><div class="lm-sub" id="mpSub"></div></div></div>'+
  '<div style="display:flex;gap:6px"><button class="lm-close" id="mpEditTop" aria-label="Edit map" onclick="openMapEditor()">✏️</button><button class="lm-close" onclick="closeMap()">✕</button></div></div>'+
- '<div class="mpz" id="mpZ"><svg id="mpSvg" viewBox="0 0 1000 600"></svg><div class="mpz-b"><button id="mpWa" aria-label="WhatsApp share" onclick="mpShare()" style="background:#25d366;border-color:#25d366"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg></button><button id="mpIn" aria-label="Zoom in">+</button><button id="mpOut" aria-label="Zoom out">−</button><button id="mpFoc" aria-label="Focus item">◎</button><button id="mpRst" aria-label="Reset">⟲</button></div></div>'+
+ '<div class="mpz" id="mpZ"><svg id="mpSvg" viewBox="0 0 1000 600"></svg><div class="mpz-b"><button id="mpWa" aria-label="WhatsApp share" onclick="mpShare()" style="background:#25d366;border-color:#25d366"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.5l6.8-4M8.6 13.5l6.8 4"/></svg></button><button id="mpIn" aria-label="Zoom in">+</button><button id="mpOut" aria-label="Zoom out">−</button><button id="mpRt" aria-label="Poora route">🧭</button><button id="mpFoc" aria-label="Focus item">◎</button><button id="mpRst" aria-label="Reset">⟲</button></div></div>'+
  '</div></div>');
 
 if(!(can('admin')&&sessionStorage.getItem('userRole')==='admin'))mq('mpEditTop').style.display='none';
@@ -9422,10 +9569,32 @@ let MP_MULTI=null,MP_ORD='best',MP_SEL=-1,mpWasScan=false,mpFi=0;
 mq('mpZ').insertAdjacentHTML('afterend','<div id="mpChips" style="display:none"></div>');
 function mpSet(x,y,w,h){MP.vb={x,y,w,h};mq('mpSvg').setAttribute('viewBox',x+' '+y+' '+w+' '+h)}
 function mpPt(cx,cy){const s=mq('mpSvg'),q=s.createSVGPoint();q.x=cx;q.y=cy;return q.matrixTransform(s.getScreenCTM().inverse())}
-function mpZoom(f,cx,cy){const B=MP.base,v=MP.vb,w=Math.min(B.w,Math.max(B.w/10,v.w/f)),h=w*B.h/B.w;
-  cx=cx==null?v.x+v.w/2:cx;cy=cy==null?v.y+v.h/2:cy;
-  const x=cx-(cx-v.x)/v.w*w,y=cy-(cy-v.y)/v.h*h;
-  mpSet(Math.max(B.x,Math.min(B.x+B.w-w,x)),Math.max(B.y,Math.min(B.y+B.h-h,y)),w,h)}
+let mpVbRaf=0,mpTV=null,mpRaf=0;
+const mpSvgNS='http://www.w3.org/2000/svg';
+function mpStop(){cancelAnimationFrame(mpVbRaf);mpTV=null}
+function mpAnim(t,ms){mpStop();if(!MP.vb){mpSet(t.x,t.y,t.w,t.h);return}
+ mpTV=t;const s0={...MP.vb},t0=performance.now(),D=ms||550;
+ const st=n=>{const k=Math.min(1,(n-t0)/D),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+  mpSet(s0.x+(t.x-s0.x)*e,s0.y+(t.y-s0.y)*e,s0.w+(t.w-s0.w)*e,s0.h+(t.h-s0.h)*e);
+  if(k<1)mpVbRaf=requestAnimationFrame(st);else mpTV=null};
+ mpVbRaf=requestAnimationFrame(st)}
+function mpApply(t,anim,ms){if(anim)mpAnim(t,ms);else{mpStop();mpSet(t.x,t.y,t.w,t.h)}return t}
+function mpBox(b,pad,minSpan){const z=mq('mpZ');
+ let w=Math.max(b[2]-b[0]+pad*2,minSpan||0),h=Math.max(b[3]-b[1]+pad*2,(minSpan||0)*.6);
+ const ar=(z.clientWidth||1)/(z.clientHeight||1);if(w/h<ar)w=h*ar;else h=w/ar;
+ const cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;return{x:cx-w/2,y:cy-h/2,w,h}}
+const mpFit=(b,p,m,a)=>mpApply(mpBox(b,p,m),a);
+function mpZoom(f,cx,cy,anim){const b=mpTV||MP.vb,B=MP.base,w=Math.min(B.w+400,Math.max(60,b.w/f)),h=w*b.h/b.w;
+ cx=cx==null?b.x+b.w/2:cx;cy=cy==null?b.y+b.h/2:cy;
+ return mpApply({x:cx-(cx-b.x)/b.w*w,y:cy-(cy-b.y)/b.h*h,w,h},anim,320)}
+function mpFrame(l){
+ let a=l.entry.x-15,b=l.entry.y-15,c=l.entry.x+15,d=l.entry.y+35;
+ l.racks.forEach(r=>{a=Math.min(a,r.x);b=Math.min(b,r.y-20);c=Math.max(c,r.x+r.w);d=Math.max(d,r.y+r.h+20)});
+ l.aisles.forEach(q=>{const h=(q[4]||26)/2;a=Math.min(a,q[0]-h,q[2]-h);c=Math.max(c,q[0]+h,q[2]+h);b=Math.min(b,q[1]-h,q[3]-h);d=Math.max(d,q[1]+h,q[3]+h)});
+ a-=40;b-=40;c+=40;d+=40;MP.box=[a,b,c,d];
+ const z=mq('mpZ'),ar=(z.clientWidth||1)/(z.clientHeight||1);let w=c-a,h=d-b;
+ if(w/h<ar)w=h*ar;else h=w/ar;
+ MP.base={x:(a+c)/2-w/2,y:(b+d)/2-h/2,w,h};return MP.base}
 
 const MP_DEFS='<defs>'+
  '<linearGradient id="mpRk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#aebfd8"/><stop offset="1" stop-color="#869cbb"/></linearGradient>'+
@@ -9435,10 +9604,11 @@ const MP_DEFS='<defs>'+
  '<filter id="mpDs" filterUnits="userSpaceOnUse" x="-2000" y="-2000" width="5000" height="5000"><feDropShadow dx="0" dy="1" stdDeviation="1" flood-color="#0f172a" flood-opacity=".22"/></filter>'+
  '</defs><rect x="-3000" y="-3000" width="7000" height="7000" fill="#d6e1ef"/>';
 
-function mpRacksSVG(l,isHi,hiW){
+function mpRacksSVG(l,isHi,hiW,hideL){
   let sh='',eB='',eA='',tp='',dv='',gd='',nm='',lb='';
   l.racks.forEach(r=>{
-    const R=(x,y,f,ex)=>`<rect x="${x}" y="${y}" width="${r.w}" height="${r.h}" rx="4" fill="${f}"${ex||''}/>`;
+    const q=r.tk?Math.min(r.w,r.h)/2:4;
+    const R=(x,y,f,ex)=>`<rect x="${x}" y="${y}" width="${r.w}" height="${r.h}" rx="${q}" fill="${f}"${ex||''}/>`;
     sh+=R(r.x+3,r.y+5,'#0f172a');
     eB+=R(r.x+3,r.y+4,'#51668a');
     eA+=R(r.x+1.5,r.y+2,'#6f84a3');
@@ -9448,110 +9618,92 @@ function mpRacksSVG(l,isHi,hiW){
         if(v){const y=r.y+i*r.h/r.s;dv+=`<line x1="${r.x}" y1="${y}" x2="${r.x+r.w}" y2="${y}"/>`}
         else{const x=r.x+i*r.w/r.s;dv+=`<line x1="${x}" y1="${r.y}" x2="${x}" y2="${r.y+r.h}"/>`}}}
     if(r.gd){
-      gd+=`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="4" fill="url(#mpGp)"/>`+
-          `<rect x="${r.x+4}" y="${r.y+4}" width="${Math.max(1,r.w-8)}" height="${Math.max(1,r.h-8)}" rx="3" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="1.6" stroke-dasharray="5 3"/>`;
-      const fz=Math.max(8,Math.min(18,r.w/2.6,r.h/2.6));
-      gd+=`<text x="${r.x+7}" y="${r.y+7+fz*.85}" font-size="${fz}">🏭</text>`;
+      gd+=`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="${q}" fill="url(#mpGp)"/>`+
+          `<rect x="${r.x+4}" y="${r.y+4}" width="${Math.max(1,r.w-8)}" height="${Math.max(1,r.h-8)}" rx="${r.tk?Math.max(1,q-4):3}" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="1.6" stroke-dasharray="5 3"/>`;
+      if(!r.tk){const fz=Math.max(8,Math.min(18,r.w/2.6,r.h/2.6));
+        gd+=`<text x="${r.x+7}" y="${r.y+7+fz*.85}" font-size="${fz}">🏭</text>`}
     }
     if(r.sn!==0)for(let s=1;s<=r.s;s++){const b=mpBinPt(r,s);
       nm+=`<text x="${b[0]}" y="${b[1]+3.5}" text-anchor="middle" font-size="9.5" font-weight="800" font-family="monospace" fill="#1e293b" stroke="rgba(214,225,239,.9)" stroke-width="2.6" paint-order="stroke" stroke-linejoin="round">${String(s).padStart(2,'0')}</text>`}
+    if(hideL&&r.n===hideL)return;
     const p=mpLbl(r);
-    lb+=`<text x="${p[0]}" y="${p[1]}" text-anchor="${p[2]}" font-size="${r.fs||14}" font-weight="800" fill="#1e293b" stroke="#e9eef5" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" transform="${p[3]}">${esc(String(r.n).toUpperCase())}</text>`;
+    lb+=`<text x="${p[0]}" y="${p[1]}" text-anchor="${p[2]}" font-size="${r.fs||14}" font-weight="800" fill="#1e293b" stroke="#e9eef5" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" transform="${p[3]}">${esc(String(r.dn||r.n).toUpperCase())}</text>`;
   });
   return `<g filter="url(#mpBl)" opacity=".3">${sh}</g>${eB}${eA}${tp}`+
     `<g stroke="rgba(30,41,59,.6)" stroke-width="1.3" stroke-linecap="round">${dv}</g>`+gd+nm+lb;
 }
 
+
+
 function mpDraw(){
-  mq('mpChips').style.display='none';
-  if(MP_MULTI)return mpDrawMulti();
-  const l=mpLoad();
-  if(!l){mq('mpSvg').innerHTML='';MP.pin=null;mq('mpSub').textContent='Map save nahi hai, ✏️ se banao ya import karo';return}
-  const loc=currentItem&&currentItem.location?String(currentItem.location).trim():'';
-  const hit=loc?mpParse(l,loc):null;
-  mq('mpLoc').textContent=loc||'STORE MAP';
-  mq('mpSub').textContent=hit?(hit.q.gd?hit.q.n:'Rack '+hit.q.n+' · column '+String(hit.c).padStart(2,'0'))+(hit.b?' · bin '+String(hit.b).padStart(2,'0'):'')+' · SAP '+currentItem.sap:(loc?'Ye location map me nahi mila':'Item ko location assign nahi hai');
-  let x1=l.entry.x-15,y1=l.entry.y-15,x2=l.entry.x+15,y2=l.entry.y+30;
-  l.racks.forEach(r=>{x1=Math.min(x1,r.x);y1=Math.min(y1,r.y-30);x2=Math.max(x2,r.x+r.w);y2=Math.max(y2,r.y+r.h)});
-  l.aisles.forEach(a=>{const hw=(a[4]||26)/2;x1=Math.min(x1,a[0]-hw,a[2]-hw);y1=Math.min(y1,a[1]-hw,a[3]-hw);x2=Math.max(x2,a[0]+hw,a[2]+hw);y2=Math.max(y2,a[1]+hw,a[3]+hw)});
-  const md=mq('mpBack').firstElementChild;
-  md.style.setProperty('max-width','600px','important');
-  md.style.setProperty('max-height','none','important');
-  const fullH=Math.round(window.innerHeight*0.98);
-  md.style.setProperty('height',fullH+'px','important');
-  md.style.setProperty('width',Math.min(600,window.innerWidth)+'px','important');
-  const zw=mq('mpZ').clientWidth||1;
-  const hdr=md.offsetHeight-(mq('mpZ').clientHeight||0);
-  const needH=Math.ceil((y2-y1)*(zw-4)/(x2-x1))+6;
-  md.style.setProperty('height',Math.min(fullH,hdr+needH+70)+'px','important');
-  const zh=mq('mpZ').clientHeight||1;
-  let s=Math.max((x2-x1)/zw,(y2-y1)/zh);
-  x1-=2*s;x2+=2*s;y2+=2*s;
-  s=Math.max((x2-x1)/zw,(y2-y1)/zh);
-  const bw=zw*s,bh=zh*s;
-  MP.base={x:x1,y:y2-bh,w:bw,h:bh};
-  let h='';
-  h+='<g filter="url(#mpDs)">';
-l.aisles.forEach(a=>h+=`<line x1="${a[0]}" y1="${a[1]}" x2="${a[2]}" y2="${a[3]}" stroke="#e9eef5" stroke-width="${a[4]||26}"/>`);
-h+='</g>';
-  h+=mpRacksSVG(l,r=>hit&&hit.q===r,3);
-  h+=`<circle cx="${l.entry.x}" cy="${l.entry.y}" r="12" fill="#059669"/><text x="${l.entry.x}" y="${l.entry.y+28}" text-anchor="middle" font-size="11" fill="#64748b">ENTRY</text>`;
-  MP.pin=null;
-  if(hit){
-    const r=hit.q,c=hit.c,k=r.r?r.s-c+1:c,v=r.o?r.o==='v':r.h>=r.w;
-    const hx=v?r.x:r.x+(k-1)*r.w/r.s,hy=v?r.y+(k-1)*r.h/r.s:r.y,hw=v?r.w:r.w/r.s,hh=v?r.h/r.s:r.h,pp=mpBinPt(r,c);
-    MP.pin=pp;
-    let tgt=pp;
-    if(r.gd){
-      let best=null,bd=1e18;
-      mpWalk(l).forEach(([x,y])=>{
-        const px=Math.max(r.x,Math.min(x,r.x+r.w)),py=Math.max(r.y,Math.min(y,r.y+r.h)),d=(x-px)**2+(y-py)**2;
-        if(d<bd){bd=d;best=[x,y]}
-      });
-      if(best)tgt=best;
-    }
-    const rt=mpRoute(l,tgt);MP.rt=rt;
-    if(rt){h+=`<path d="M${rt.pts.map(p=>p.join(' ')).join(' L')} L${pp[0]} ${pp[1]}" fill="none" stroke="#2563eb" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8"><animate attributeName="stroke-dashoffset" from="0" to="-36" dur="1s" repeatCount="indefinite"/></path>`}
-    h+=`<rect x="${hx}" y="${hy}" width="${hw}" height="${hh}" fill="#2563eb" fill-opacity=".3" stroke="#1d4ed8" stroke-width="2"/>`;
-    h+=`<circle cx="${pp[0]}" cy="${pp[1]}" r="10" fill="#dc2626" fill-opacity=".5"><animate attributeName="r" values="8;28" dur="1.2s" repeatCount="indefinite"/><animate attributeName="fill-opacity" values=".6;0" dur="1.2s" repeatCount="indefinite"/></circle><circle cx="${pp[0]}" cy="${pp[1]}" r="8" fill="#dc2626" stroke="#fff" stroke-width="3"/>`;
-    if(r.gd){const nm=esc(String(r.n).toUpperCase()),fs=13,w=nm.length*fs*0.62+20,cy=pp[1]-34;
-      h+=`<rect x="${pp[0]-w/2}" y="${cy-11}" width="${w}" height="22" rx="11" fill="#1e293b"/><text x="${pp[0]}" y="${cy+4.5}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="#fff">${nm}</text>`;}
-    if(!r.gd){const n=mpBins(r,c),ch=20,gp=3,tot=n*(ch+gp)-gp+34,B=MP.base,
-      cl=(a,lo,hi)=>Math.max(lo,Math.min(a,hi)),cw=Math.max(84,mpCode(r,c,1).length*6.6+16);
-     let x0,y0;
-     if(v){x0=r.x+r.w+10+cw<=B.x+B.w-4?r.x+r.w+10:r.x-10-cw;y0=cl(pp[1]-tot/2,B.y+4,B.y+B.h-tot-4)}
-     else{x0=cl(pp[0]-cw/2,B.x+4,B.x+B.w-cw-4);y0=r.y+r.h+10+tot<=B.y+B.h-4?r.y+r.h+10:r.y-10-tot}
-     h+=`<rect x="${x0}" y="${y0}" width="${cw}" height="16" rx="8" fill="#1e3a8a"/><text x="${x0+cw/2}" y="${y0+11.5}" text-anchor="middle" font-size="11" font-weight="900" fill="#e2e8f0">RACK ${esc(String(r.n).toUpperCase())}</text><rect x="${x0}" y="${y0+18}" width="${cw}" height="14" rx="7" fill="#f59e0b"/><text x="${x0+cw/2}" y="${y0+28.5}" text-anchor="middle" font-size="10.5" font-weight="900" fill="#fff">COLUMN-${String(c).padStart(2,'0')}</text>`;
-     for(let j=1;j<=n;j++){const cd=mpCode(r,c,j),y=y0+34+(j-1)*(ch+gp),on=j===hit.b;
-       h+=`<rect x="${x0}" y="${y}" width="${cw}" height="${ch}" rx="10" fill="${on?'#2563eb':'#fff'}" stroke="${on?'#1d4ed8':'#2563eb'}" stroke-width="${on?2.5:1.5}"/><text x="${x0+cw/2}" y="${y+14}" text-anchor="middle" font-size="10.5" font-weight="700" font-family="monospace" fill="${on?'#fff':'#1e293b'}">${cd}</text>`}}
+ MP.RB=MP.FB=null;
+ mq('mpChips').style.display='none';
+ if(MP_MULTI)return mpDrawMulti();
+ cancelAnimationFrame(mpRaf);
+ const l=mpLoad(),W=mpWalk(l);
+ const loc=currentItem&&currentItem.location?String(currentItem.location).trim():'';
+ const hit=loc?mpParse(l,loc):null;
+ mq('mpLoc').textContent=loc||'STORE MAP';
+ mq('mpSub').textContent=hit?(hit.q.gd?hit.q.n:'Rack '+hit.q.n+' · column '+String(hit.c).padStart(2,'0'))+(hit.b?' · bin '+String(hit.b).padStart(2,'0'):'')+' · SAP '+currentItem.sap:(loc?'Ye location map me nahi mila':'Item ko location assign nahi hai');
+ const B=mpFrame(l),BX=MP.box;
+ MP.pin=null;MP.pins=null;MP.rt=null;
+ let rt=null,pp=null,PR=10,V=B;
+ if(hit){
+  const r=hit.q;let t=mpBinPt(r,hit.c);pp=t;
+  if(r.gd){let best=null,bd=1e18;W.forEach(([x,y])=>{const px=Math.max(r.x,Math.min(x,r.x+r.w)),py=Math.max(r.y,Math.min(y,r.y+r.h)),d=(x-px)**2+(y-py)**2;if(d<bd){bd=d;best=[x,y]}});
+   if(best){t=best;pp=[Math.max(r.x,Math.min(best[0],r.x+r.w)),Math.max(r.y,Math.min(best[1],r.y+r.h))]}}
+  if(r.tk)pp=[r.x+r.w/2,r.y+r.h/2];
+  if(r.ff){const fx=r.x+r.w/2,fy=r.y+r.h/2;let bb=null,bd=1e18;W.forEach(([x,y])=>{const d=(x-fx)**2+(y-fy)**2;if(d<bd){bd=d;bb=[x,y]}});if(bb)t=bb;pp=[fx,fy]}
+  rt=mpRoute(l,t);MP.rt=rt;MP.pin=pp;
+  let b=[Math.min(l.entry.x,pp[0]),Math.min(l.entry.y,pp[1]),Math.max(l.entry.x,pp[0]),Math.max(l.entry.y,pp[1])];
+  if(rt)rt.pts.forEach(p=>{b=[Math.min(b[0],p[0]),Math.min(b[1],p[1]),Math.max(b[2],p[0]),Math.max(b[3],p[1])]});
+  const cx=r.gd?r.x+r.w/2:pp[0],cy=r.gd?r.y+r.h/2:pp[1],
+   hx=Math.max(cx-b[0],b[2]-cx,r.gd?r.w/2+40:110),hy=Math.max(cy-b[1],b[3]-cy,r.gd?r.h/2+40:150);
+  b=[cx-hx,cy-hy,cx+hx,cy+hy];
+  MP.RB=b;MP.FB=r.gd?[r.x-30,r.y-30,r.x+r.w+30,r.y+r.h+30]:[pp[0]-75,pp[1]-75,pp[0]+75,pp[1]+75];
+  V=mpBox(b,70,260);PR=Math.max(8,V.w/50);
+ }
+ let s='<g filter="url(#mpDs)">';
+ l.aisles.forEach(a=>s+=`<line x1="${a[0]}" y1="${a[1]}" x2="${a[2]}" y2="${a[3]}" stroke="#e9eef5" stroke-width="${a[4]||26}"/>`);
+ s+='</g>'+mpRacksSVG(l,rr=>hit&&hit.q===rr,3,hit&&hit.q.ff?hit.q.base:'');
+ s+=`<circle cx="${l.entry.x}" cy="${l.entry.y}" r="12" fill="#059669"/><text x="${l.entry.x}" y="${l.entry.y+28}" text-anchor="middle" font-size="11" fill="#64748b">ENTRY</text>`;
+ if(hit){
+  const r=hit.q,c=hit.c,k=r.r?r.s-c+1:c,v=r.o?r.o==='v':r.h>=r.w;
+  if(r.ff)s+=`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="5" fill="#f59e0b" stroke="#b45309" stroke-width="2"/><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="5" fill="url(#mpGp)"/><rect x="${r.x+4}" y="${r.y+4}" width="${Math.max(1,r.w-8)}" height="${Math.max(1,r.h-8)}" rx="3" fill="none" stroke="rgba(0,0,0,.4)" stroke-width="1.6" stroke-dasharray="5 3"/>`;
+  if(rt)s+=`<path id="mpPath" d="M${rt.pts.map(p=>p.join(' ')).join(' L')} L${pp[0]} ${pp[1]}" fill="none" stroke="#2563eb" stroke-width="${Math.max(4,PR/2.2)}" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8"><animate attributeName="stroke-dashoffset" from="0" to="-36" dur="1s" repeatCount="indefinite"/></path>`;
+  if(!r.gd){const hx=v?r.x:r.x+(k-1)*r.w/r.s,hy=v?r.y+(k-1)*r.h/r.s:r.y,hw=v?r.w:r.w/r.s,hh=v?r.h/r.s:r.h;
+   s+=`<rect x="${hx}" y="${hy}" width="${hw}" height="${hh}" fill="#2563eb" fill-opacity=".3" stroke="#1d4ed8" stroke-width="2"/>`}
+  s+=`<circle cx="${pp[0]}" cy="${pp[1]}" r="${PR}" fill="#dc2626" fill-opacity=".5"><animate attributeName="r" values="${PR};${PR*3}" dur="1.2s" repeatCount="indefinite"/><animate attributeName="fill-opacity" values=".6;0" dur="1.2s" repeatCount="indefinite"/></circle><circle cx="${pp[0]}" cy="${pp[1]}" r="${PR*.8}" fill="#dc2626" stroke="#fff" stroke-width="3"/>`;
+  if(r.gd){const p=mpLbl(r);
+   s+=`<text x="${p[0]}" y="${p[1]}" text-anchor="${p[2]}" font-size="${r.fs||14}" font-weight="800" fill="#1e293b" stroke="#e9eef5" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" transform="${p[3]}">${esc(String(r.dn||r.n).toUpperCase())}</text>`}
+  else{
+   const n=mpBins(r,c),ch=20,gp=3,tot=n*(ch+gp)-gp,cl=(a,lo,hi)=>Math.max(lo,Math.min(a,hi)),cw=Math.max(84,mpCode(r,c,1).length*6.6+16);let x0,y0;
+   if(v){x0=r.x+r.w+10+cw<=BX[2]-4?r.x+r.w+10:r.x-10-cw;y0=cl(pp[1]-tot/2,BX[1]+4,BX[3]-tot-4)}
+   else{x0=cl(pp[0]-cw/2,BX[0]+4,BX[2]-cw-4);y0=r.y+r.h+10+tot<=BX[3]-4?r.y+r.h+10:r.y-10-tot}
+   for(let j=1;j<=n;j++){const y=y0+(j-1)*(ch+gp),on=j===hit.b,ex=on?2:0;
+    if(on)s+=`<rect x="${x0-ex-2}" y="${y-ex-2}" width="${cw+(ex+2)*2}" height="${ch+(ex+2)*2}" rx="13" fill="#2563eb" fill-opacity=".18"/>`;
+    s+=`<rect x="${x0-ex}" y="${y-ex}" width="${cw+ex*2}" height="${ch+ex*2}" rx="${10+ex/2}" fill="${on?'#2563eb':'#fff'}" stroke="${on?'#1d4ed8':'#2563eb'}" stroke-width="${on?3:1.5}"/><text x="${x0+cw/2}" y="${y+(on?15:14)}" text-anchor="middle" font-size="${on?13:10.5}" font-weight="${on?800:700}" font-family="monospace" fill="${on?'#fff':'#1e293b'}">${mpCode(r,c,j)}</text>`}
+   const pad=Math.max(6,PR*.9),bp=mpBinPt(r,c);
+   s+=`<rect x="${bp[0]-pad*1.5}" y="${bp[1]-pad}" width="${pad*3}" height="${pad*2}" rx="${pad}" fill="#dc2626" stroke="#fff" stroke-width="2"/><text x="${bp[0]}" y="${bp[1]+pad*.4}" text-anchor="middle" font-size="${pad*1.3}" font-weight="900" fill="#fff">${String(c).padStart(2,'0')}</text>`;
   }
-  mq('mpSvg').innerHTML=MP_DEFS+h;
-  const B=MP.base;
-  if(hit&&MP.pin){
-    const q=hit.q;
-    let a,b,c,d;
-    if(!q.gd||String(q.n).trim().toUpperCase()==='UREA GODOWN NO.1'){
-      a=l.entry.x-15;b=l.entry.y-15;c=l.entry.x+15;d=l.entry.y+30;
-      l.racks.forEach(k=>{
-        if(k.gd&&String(k.n).trim().toUpperCase()!=='UREA GODOWN NO.1')return;
-        a=Math.min(a,k.x);b=Math.min(b,k.y-30);c=Math.max(c,k.x+k.w);d=Math.max(d,k.y+k.h);
-      });
-    }else{
-      a=Math.min(q.x,l.entry.x-15);b=Math.min(q.y-20,l.entry.y-15);
-      c=Math.max(q.x+q.w,l.entry.x+15);d=Math.max(q.y+q.h,l.entry.y+30);
-      if(MP.rt)MP.rt.pts.forEach(p=>{a=Math.min(a,p[0]);b=Math.min(b,p[1]);c=Math.max(c,p[0]);d=Math.max(d,p[1])});
-    }
-    const pad=30;a-=pad;b-=pad;c+=pad;d+=pad;
-    let w=c-a,h2=d-b;
-    if(w/h2>B.w/B.h)h2=w*B.h/B.w;else w=h2*B.w/B.h;
-    w=Math.min(w,B.w);h2=Math.min(h2,B.h);
-    const cx=(a+c)/2,cy=(b+d)/2;
-    mpSet(Math.max(B.x,Math.min(B.x+B.w-w,cx-w/2)),Math.max(B.y,Math.min(B.y+B.h-h2,cy-h2/2)),w,h2);  }else mpSet(B.x,B.y,B.w,B.h);
-  if(hit&&MP.pin)mq('mpFoc').onclick();
+ }
+ mpSet(B.x,B.y,B.w,B.h);
+ mq('mpSvg').innerHTML=MP_DEFS+s;
+ if(!hit)return;
+ mpApply(V,true);
+ const pa=mq('mpSvg').querySelector('#mpPath');if(!pa)return;
+ const me=document.createElementNS(mpSvgNS,'circle');
+ [['r',PR*.8],['fill','#2563eb'],['stroke','#fff'],['stroke-width',3]].forEach(([a,b])=>me.setAttribute(a,b));
+ mq('mpSvg').appendChild(me);
+ const Ln=pa.getTotalLength(),T=Math.max(2500,Ln*14);let t0=performance.now();
+ const tick=n=>{if(!me.isConnected||!mq('mpBack').classList.contains('open'))return;
+  const k=Math.min(1,(n-t0)/T),p=pa.getPointAtLength(Ln*k);me.setAttribute('cx',p.x);me.setAttribute('cy',p.y);
+  if(k<1)mpRaf=requestAnimationFrame(tick);else setTimeout(()=>{t0=performance.now();mpRaf=requestAnimationFrame(tick)},2000)};
+ mpRaf=requestAnimationFrame(tick);
 }
 
 function openMap(){if(!currentItem)return;mq('mpBack').classList.add('open');document.body.style.overflow='hidden';mpDraw()}
-function closeMap(){
+function closeMap(){cancelAnimationFrame(mpRaf);mpStop();
   mq('mpBack').classList.remove('open');
   document.body.style.overflow=mq('scannerOverlay').classList.contains('open')?'hidden':'';
   const multi=MP_MULTI;
@@ -9581,32 +9733,34 @@ async function mpShare(){
   window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank');
   showToast('Image saved. Attach it in WhatsApp','blue');
 }
-mq('mpIn').onclick=()=>mpZoom(1.5);
-mq('mpOut').onclick=()=>mpZoom(1/1.5);
-mq('mpRst').onclick=()=>{const B=MP.base;mpSet(B.x,B.y,B.w,B.h)};
-mq('mpFoc').onclick=()=>{if(MP_MULTI&&MP.pins&&MP.pins.length){MP.pin=MP.pins[mpFi%MP.pins.length];mpFi++}if(!MP.pin)return;const B=MP.base,w=B.w/3,h=w*B.h/B.w;
-  mpSet(Math.max(B.x,Math.min(B.x+B.w-w,MP.pin[0]-w/2)),Math.max(B.y,Math.min(B.y+B.h-h,MP.pin[1]-h/2)),w,h)};
+
+
+
+
+const mpc=f=>{const b=mpTV||MP.vb;mpZoom(f,b.x+b.w/2,b.y+b.h/2,true)};
+mq('mpIn').onclick=()=>mpc(1.7);
+mq('mpOut').onclick=()=>mpc(1/1.7);
+mq('mpRst').onclick=()=>mpApply(MP.base,true);
+mq('mpRt').onclick=()=>{if(MP.RB)mpFit(MP.RB,70,260,true);else mpApply(MP.base,true)};
+mq('mpFoc').onclick=()=>{
+ if(MP_MULTI&&MP.pins&&MP.pins.length){const p=MP.pins[mpFi++%MP.pins.length];mpFit([p[0]-75,p[1]-75,p[0]+75,p[1]+75],0,0,true);return}
+ if(MP.FB)mpFit(MP.FB,0,0,true)};
 
 const mz=mq('mpZ');
-mz.addEventListener('wheel',e=>{e.preventDefault();const p=mpPt(e.clientX,e.clientY);mpZoom(e.deltaY<0?1.2:1/1.2,p.x,p.y)},{passive:false});
-mz.addEventListener('pointerdown',e=>{if(e.target.closest('.mpz-b'))return;MP.pts[e.pointerId]={x:e.clientX,y:e.clientY};mz.setPointerCapture(e.pointerId);
+mz.addEventListener('wheel',e=>{e.preventDefault();mpStop();const p=mpPt(e.clientX,e.clientY);mpZoom(e.deltaY<0?1.2:1/1.2,p.x,p.y)},{passive:false});
+mz.addEventListener('pointerdown',e=>{if(e.target.closest('.mpz-b'))return;mpStop();MP.pts[e.pointerId]={x:e.clientX,y:e.clientY};mz.setPointerCapture(e.pointerId);
   const k=Object.keys(MP.pts);if(k.length===2){const a=MP.pts[k[0]],b=MP.pts[k[1]];MP.d0=Math.hypot(a.x-b.x,a.y-b.y)}});
 mz.addEventListener('pointermove',e=>{const q=MP.pts[e.pointerId];if(!q)return;const k=Object.keys(MP.pts);
   if(k.length===2){MP.pts[e.pointerId]={x:e.clientX,y:e.clientY};const a=MP.pts[k[0]],b=MP.pts[k[1]],d=Math.hypot(a.x-b.x,a.y-b.y);
     if(MP.d0&&Math.abs(d-MP.d0)>3){const c=mpPt((a.x+b.x)/2,(a.y+b.y)/2);mpZoom(d/MP.d0,c.x,c.y);MP.d0=d}return}
-  const sc=mq('mpSvg').getScreenCTM().a,v=MP.vb,B=MP.base;MP.pts[e.pointerId]={x:e.clientX,y:e.clientY};
-  mpSet(Math.max(B.x,Math.min(B.x+B.w-v.w,v.x-(e.clientX-q.x)/sc)),Math.max(B.y,Math.min(B.y+B.h-v.h,v.y-(e.clientY-q.y)/sc)),v.w,v.h)});
+  const sc=MP.vb.w/(mq('mpSvg').clientWidth||1),v=MP.vb;MP.pts[e.pointerId]={x:e.clientX,y:e.clientY};
+  mpSet(v.x-(e.clientX-q.x)*sc,v.y-(e.clientY-q.y)*sc,v.w,v.h)});
+
 ['pointerup','pointercancel'].forEach(t=>mz.addEventListener(t,e=>{delete MP.pts[e.pointerId];MP.d0=0}));
 
 // ── double tap = zoom in / zoom out (phone gallery jaisa) ──
-function mpTo(x,y,w,h){
-  const a={...MP.vb},t0=performance.now();
-  (function f(n){
-    const k=Math.min(1,(n-t0)/220),e=1-Math.pow(1-k,3);
-    mpSet(a.x+(x-a.x)*e,a.y+(y-a.y)*e,a.w+(w-a.w)*e,a.h+(h-a.h)*e);
-    if(k<1)requestAnimationFrame(f);
-  })(t0);
-}
+const mpTo=(x,y,w,h)=>mpAnim({x,y,w,h},220);
+
 (function(){
   let t0=0,lx=0,ly=0,sx=0,sy=0,moved=false,multi=false;
   mz.addEventListener('pointerdown',e=>{
@@ -9658,8 +9812,8 @@ mq('mpChips').addEventListener('click',e=>{
   MP_SEL=MP_SEL===i?-1:i;
   mpDraw();
   if(MP_SEL>=0&&MP.pins&&MP.pins[MP_SEL]){
-    const B=MP.base,w=B.w/3,h=w*B.h/B.w,pp=MP.pins[MP_SEL];
-    mpSet(Math.max(B.x,Math.min(B.x+B.w-w,pp[0]-w/2)),Math.max(B.y,Math.min(B.y+B.h-h,pp[1]-h/2)),w,h);
+    const pp=MP.pins[MP_SEL];
+    mpFit([pp[0]-75,pp[1]-75,pp[0]+75,pp[1]+75],0,0,true);
   }
 });
 
@@ -9722,26 +9876,8 @@ function mpDrawMulti(){
   ch.style.display='flex';
   ch.innerHTML='<button type="button" class="mpc" data-o="1"><span>'+(MP_ORD==='best'?'Best order':'Scan order')+'</span></button>'+
     ord.map((p,k)=>'<button type="button" class="mpc'+(k===MP_SEL?' on':'')+'" data-i="'+k+'"><i>'+(k+1)+'</i><span>'+esc(p.items[0].name)+(p.items.length>1?' +'+(p.items.length-1):'')+'</span></button>').join('');
-
-  let x1=l.entry.x-15,y1=l.entry.y-15,x2=l.entry.x+15,y2=l.entry.y+30;
-  l.racks.forEach(r=>{x1=Math.min(x1,r.x);y1=Math.min(y1,r.y-30);x2=Math.max(x2,r.x+r.w);y2=Math.max(y2,r.y+r.h)});
-  l.aisles.forEach(a=>{const hw=(a[4]||26)/2;x1=Math.min(x1,a[0]-hw,a[2]-hw);y1=Math.min(y1,a[1]-hw,a[3]-hw);x2=Math.max(x2,a[0]+hw,a[2]+hw);y2=Math.max(y2,a[1]+hw,a[3]+hw)});
-  const md=mq('mpBack').firstElementChild;
-  md.style.setProperty('max-width','600px','important');
-  md.style.setProperty('max-height','none','important');
-  const fullH=Math.round(window.innerHeight*0.98);
-  md.style.setProperty('height',fullH+'px','important');
-  md.style.setProperty('width',Math.min(600,window.innerWidth)+'px','important');
-  const zw=mq('mpZ').clientWidth||1;
-  const hdr=md.offsetHeight-(mq('mpZ').clientHeight||0);
-  const needH=Math.ceil((y2-y1)*(zw-4)/(x2-x1))+6;
-  md.style.setProperty('height',Math.min(fullH,hdr+needH+70)+'px','important');
-  const zh=mq('mpZ').clientHeight||1;
-  let s=Math.max((x2-x1)/zw,(y2-y1)/zh);
-  x1-=2*s;x2+=2*s;y2+=2*s;
-  s=Math.max((x2-x1)/zw,(y2-y1)/zh);
-  const bw=zw*s,bh=zh*s,B={x:x1,y:y2-bh,w:bw,h:bh};
-  MP.base=B;
+  cancelAnimationFrame(mpRaf);
+  const B=mpFrame(l);
 
   let a=l.entry.x-15,b=l.entry.y-15,c=l.entry.x+15,d=l.entry.y+30;
   ord.forEach(p=>{const q=p.h.q;a=Math.min(a,q.x);b=Math.min(b,q.y-20);c=Math.max(c,q.x+q.w);d=Math.max(d,q.y+q.h)});
@@ -9788,7 +9924,7 @@ h+='</g>';
   }
   mq('mpSvg').innerHTML=MP_DEFS+h;
   const cx=(a+c)/2,cy=(b+d)/2;
-  mpSet(Math.max(B.x,Math.min(B.x+B.w-vw,cx-vw/2)),Math.max(B.y,Math.min(B.y+B.h-vh,cy-vh/2)),vw,vh);
+  mpSet(B.x,B.y,B.w,B.h);mpApply({x:cx-vw/2,y:cy-vh/2,w:vw,h:vh},true);
 }
 
 // ═══════════ MAP EDITOR (settings se khulta hai) ═══════════
@@ -9886,7 +10022,7 @@ function validate(l){const e=[],w=mpWalk(l);
   if(!n)bad(`Rack #${i+1}: naam khali hai`);else if(n in seen)bad(`Rack naam "${n}" do baar use hua`);
   seen[n]=1;
   if(r.gd){let best=null,bd=1e18;w.forEach(([x,y])=>{const px=Math.max(r.x,Math.min(x,r.x+r.w)),py=Math.max(r.y,Math.min(y,r.y+r.h)),d=(x-px)**2+(y-py)**2;if(d<bd){bd=d;best=[x,y]}});
-   if(!best||Math.sqrt(bd)*M>6)bad(`Godown ${n} ke paas aisle nahi (${best?(Math.sqrt(bd)*M).toFixed(1):'-'} m door). Aisle paas banao`);
+   if(!best||Math.sqrt(bd)*M>(r.tk?8:6))bad(`Godown ${n} ke paas aisle nahi (${best?(Math.sqrt(bd)*M).toFixed(1):'-'} m door). Aisle paas banao`);
    else if(pv&&!(best[0]+','+best[1] in pv))bad(`Godown ${n} entry se juda nahi hai. Aisles me gap hai, endpoints milao`);
    return}
   if(!(r.s>=1&&r.s<=999))return bad(`Rack ${n}: sections 1 se 999 ke beech hone chahiye`);
