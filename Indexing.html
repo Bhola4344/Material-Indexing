@@ -2646,17 +2646,12 @@ body.loading .upload-zone { opacity: 0.45; }
 .im-chips .im-c.g.act{background:var(--green);border-color:var(--green);color:#fff}
 .im-chips .im-c.a.act{background:var(--amber);border-color:var(--amber);color:#fff}
 .im-lw + .nr-sg{margin-top:10px}
-.loc-hint{font-size:11px;color:var(--muted);text-align:center;margin:-6px 0 12px}
 #locBox{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
 #locBox.press{transform:scale(.97)}
 .mpz{flex:1;min-height:0;position:relative;background:#f8fafc;touch-action:none;cursor:grab;overflow:hidden}
 .mpz>svg{position:absolute;inset:0;width:100%;height:100%;user-select:none}
 .mpz-b{position:absolute;right:10px;top:10px;display:flex;flex-direction:row-reverse;gap:6px}
 .mpz-b button{width:40px;height:40px;border-radius:10px;border:1px solid var(--border);background:var(--surface);font-size:18px;font-weight:700;color:var(--text);cursor:pointer;padding:0}
-.mpi{flex:1;overflow-y:auto;padding:4px 14px 14px}
-.mpi textarea{width:100%;height:170px;border:2px solid var(--border);border-radius:10px;background:var(--surface2);color:var(--text);font:11px ui-monospace,monospace;padding:8px;outline:0}
-.mpi .row{display:flex;gap:8px;margin-top:8px}
-.mpi .row button{flex:1}
 
 /* scanner → map button */
 #scanBulkBar{gap:6px}
@@ -9384,9 +9379,7 @@ function mpLoad(){
   }
   return MAP_DEF;
 }
-function mpSave(txt){
-  try{let j=JSON.parse(txt);if(j&&j.layout)j=j.layout;if(!mpOk(j))throw 0;mpStore(MAP_KEY,j);return true}catch(e){return false}
-}
+
 // geometry (map editor wala hi)
 function mpWalk(l){const w=new Map(),add=(x,y)=>w.set(x+','+y,[x,y]);
   l.aisles.forEach(([a,b,c,d])=>{a=Math.round(a);b=Math.round(b);c=Math.round(c);d=Math.round(d);
@@ -9434,6 +9427,41 @@ function mpZoom(f,cx,cy){const B=MP.base,v=MP.vb,w=Math.min(B.w,Math.max(B.w/10,
   const x=cx-(cx-v.x)/v.w*w,y=cy-(cy-v.y)/v.h*h;
   mpSet(Math.max(B.x,Math.min(B.x+B.w-w,x)),Math.max(B.y,Math.min(B.y+B.h-h,y)),w,h)}
 
+const MP_DEFS='<defs>'+
+ '<linearGradient id="mpRk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#aebfd8"/><stop offset="1" stop-color="#869cbb"/></linearGradient>'+
+ '<linearGradient id="mpGd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5cc4b3"/><stop offset="1" stop-color="#2b8f80"/></linearGradient>'+
+ '<pattern id="mpGp" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="10" stroke="rgba(0,0,0,.16)" stroke-width="4"/></pattern>'+
+ '<filter id="mpBl" filterUnits="userSpaceOnUse" x="-2000" y="-2000" width="5000" height="5000"><feGaussianBlur stdDeviation="2.5"/></filter>'+
+ '<filter id="mpDs" filterUnits="userSpaceOnUse" x="-2000" y="-2000" width="5000" height="5000"><feDropShadow dx="0" dy="1" stdDeviation="1" flood-color="#0f172a" flood-opacity=".22"/></filter>'+
+ '</defs><rect x="-3000" y="-3000" width="7000" height="7000" fill="#d6e1ef"/>';
+
+function mpRacksSVG(l,isHi,hiW){
+  let sh='',eB='',eA='',tp='',dv='',gd='',nm='',lb='';
+  l.racks.forEach(r=>{
+    const R=(x,y,f,ex)=>`<rect x="${x}" y="${y}" width="${r.w}" height="${r.h}" rx="4" fill="${f}"${ex||''}/>`;
+    sh+=R(r.x+3,r.y+5,'#0f172a');
+    eB+=R(r.x+3,r.y+4,'#51668a');
+    eA+=R(r.x+1.5,r.y+2,'#6f84a3');
+    tp+=R(r.x,r.y,r.gd?'url(#mpGd)':'url(#mpRk)',isHi(r)?` stroke="#2563eb" stroke-width="${hiW}"`:'');
+    if(!r.gd&&r.s>1){const v=r.o?r.o==='v':r.h>=r.w;
+      for(let i=1;i<r.s;i++){
+        if(v){const y=r.y+i*r.h/r.s;dv+=`<line x1="${r.x}" y1="${y}" x2="${r.x+r.w}" y2="${y}"/>`}
+        else{const x=r.x+i*r.w/r.s;dv+=`<line x1="${x}" y1="${r.y}" x2="${x}" y2="${r.y+r.h}"/>`}}}
+    if(r.gd){
+      gd+=`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="4" fill="url(#mpGp)"/>`+
+          `<rect x="${r.x+4}" y="${r.y+4}" width="${Math.max(1,r.w-8)}" height="${Math.max(1,r.h-8)}" rx="3" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="1.6" stroke-dasharray="5 3"/>`;
+      const fz=Math.max(8,Math.min(18,r.w/2.6,r.h/2.6));
+      gd+=`<text x="${r.x+7}" y="${r.y+7+fz*.85}" font-size="${fz}">🏭</text>`;
+    }
+    if(r.sn!==0)for(let s=1;s<=r.s;s++){const b=mpBinPt(r,s);
+      nm+=`<text x="${b[0]}" y="${b[1]+3.5}" text-anchor="middle" font-size="9.5" font-weight="800" font-family="monospace" fill="#1e293b" stroke="rgba(214,225,239,.9)" stroke-width="2.6" paint-order="stroke" stroke-linejoin="round">${String(s).padStart(2,'0')}</text>`}
+    const p=mpLbl(r);
+    lb+=`<text x="${p[0]}" y="${p[1]}" text-anchor="${p[2]}" font-size="${r.fs||14}" font-weight="800" fill="#1e293b" stroke="#e9eef5" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round" transform="${p[3]}">${esc(String(r.n).toUpperCase())}</text>`;
+  });
+  return `<g filter="url(#mpBl)" opacity=".3">${sh}</g>${eB}${eA}${tp}`+
+    `<g stroke="rgba(30,41,59,.6)" stroke-width="1.3" stroke-linecap="round">${dv}</g>`+gd+nm+lb;
+}
+
 function mpDraw(){
   mq('mpChips').style.display='none';
   if(MP_MULTI)return mpDrawMulti();
@@ -9453,21 +9481,20 @@ function mpDraw(){
   md.style.setProperty('height',fullH+'px','important');
   md.style.setProperty('width',Math.min(600,window.innerWidth)+'px','important');
   const zw=mq('mpZ').clientWidth||1;
-  const hdr=md.offsetHeight-(mq('mpZ').clientHeight||0);              // header ki height
-  const needH=Math.ceil((y2-y1)*(zw-4)/(x2-x1))+6;                    // width ke hisaab se map ki asli height
+  const hdr=md.offsetHeight-(mq('mpZ').clientHeight||0);
+  const needH=Math.ceil((y2-y1)*(zw-4)/(x2-x1))+6;
   md.style.setProperty('height',Math.min(fullH,hdr+needH+70)+'px','important');
   const zh=mq('mpZ').clientHeight||1;
-  let s=Math.max((x2-x1)/zw,(y2-y1)/zh);      // 1 screen px = s map units
-  x1-=2*s;x2+=2*s;y2+=2*s;                    // left, right, bottom me 2px gap
+  let s=Math.max((x2-x1)/zw,(y2-y1)/zh);
+  x1-=2*s;x2+=2*s;y2+=2*s;
   s=Math.max((x2-x1)/zw,(y2-y1)/zh);
   const bw=zw*s,bh=zh*s;
-  MP.base={x:x1,y:y2-bh,w:bw,h:bh};           // left/bottom fix
+  MP.base={x:x1,y:y2-bh,w:bw,h:bh};
   let h='';
-  l.aisles.forEach(a=>h+=`<line x1="${a[0]}" y1="${a[1]}" x2="${a[2]}" y2="${a[3]}" stroke="#fff" stroke-width="${a[4]||26}"/>`);
-  l.racks.forEach(r=>{
-    h+=`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="4" fill="${r.gd?'#fde68a':'#cbd5e1'}"${hit&&hit.q===r?' stroke="#2563eb" stroke-width="3"':''}/>`;
-    if(r.sn!==0)for(let s=1;s<=r.s;s++){const b=mpBinPt(r,s);h+=`<text x="${b[0]}" y="${b[1]+3}" text-anchor="middle" font-size="9" font-family="monospace" fill="#64748b">${String(s).padStart(2,'0')}</text>`}
-    const p=mpLbl(r);h+=`<text x="${p[0]}" y="${p[1]}" text-anchor="${p[2]}" font-size="${r.fs||14}" font-weight="700" fill="#1e293b" transform="${p[3]}">${esc(String(r.n).toUpperCase())}</text>`});
+  h+='<g filter="url(#mpDs)">';
+l.aisles.forEach(a=>h+=`<line x1="${a[0]}" y1="${a[1]}" x2="${a[2]}" y2="${a[3]}" stroke="#e9eef5" stroke-width="${a[4]||26}"/>`);
+h+='</g>';
+  h+=mpRacksSVG(l,r=>hit&&hit.q===r,3);
   h+=`<circle cx="${l.entry.x}" cy="${l.entry.y}" r="12" fill="#059669"/><text x="${l.entry.x}" y="${l.entry.y+28}" text-anchor="middle" font-size="11" fill="#64748b">ENTRY</text>`;
   MP.pin=null;
   if(hit){
@@ -9475,7 +9502,7 @@ function mpDraw(){
     const hx=v?r.x:r.x+(k-1)*r.w/r.s,hy=v?r.y+(k-1)*r.h/r.s:r.y,hw=v?r.w:r.w/r.s,hh=v?r.h/r.s:r.h,pp=mpBinPt(r,c);
     MP.pin=pp;
     let tgt=pp;
-    if(r.gd){                                   // godown: center nahi, rectangle ke sabse paas ka aisle point
+    if(r.gd){
       let best=null,bd=1e18;
       mpWalk(l).forEach(([x,y])=>{
         const px=Math.max(r.x,Math.min(x,r.x+r.w)),py=Math.max(r.y,Math.min(y,r.y+r.h)),d=(x-px)**2+(y-py)**2;
@@ -9487,30 +9514,29 @@ function mpDraw(){
     if(rt){h+=`<path d="M${rt.pts.map(p=>p.join(' ')).join(' L')} L${pp[0]} ${pp[1]}" fill="none" stroke="#2563eb" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8"><animate attributeName="stroke-dashoffset" from="0" to="-36" dur="1s" repeatCount="indefinite"/></path>`}
     h+=`<rect x="${hx}" y="${hy}" width="${hw}" height="${hh}" fill="#2563eb" fill-opacity=".3" stroke="#1d4ed8" stroke-width="2"/>`;
     h+=`<circle cx="${pp[0]}" cy="${pp[1]}" r="10" fill="#dc2626" fill-opacity=".5"><animate attributeName="r" values="8;28" dur="1.2s" repeatCount="indefinite"/><animate attributeName="fill-opacity" values=".6;0" dur="1.2s" repeatCount="indefinite"/></circle><circle cx="${pp[0]}" cy="${pp[1]}" r="8" fill="#dc2626" stroke="#fff" stroke-width="3"/>`;
-    // COL popup + bins list, material wala bin highlight
-    if(!r.gd){const n=mpBins(r,c),ch=20,gp=3,tot=n*(ch+gp)-gp+16,B=MP.base,
+    if(r.gd){const nm=esc(String(r.n).toUpperCase()),fs=13,w=nm.length*fs*0.62+20,cy=pp[1]-34;
+      h+=`<rect x="${pp[0]-w/2}" y="${cy-11}" width="${w}" height="22" rx="11" fill="#1e293b"/><text x="${pp[0]}" y="${cy+4.5}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="#fff">${nm}</text>`;}
+    if(!r.gd){const n=mpBins(r,c),ch=20,gp=3,tot=n*(ch+gp)-gp+34,B=MP.base,
       cl=(a,lo,hi)=>Math.max(lo,Math.min(a,hi)),cw=Math.max(84,mpCode(r,c,1).length*6.6+16);
      let x0,y0;
      if(v){x0=r.x+r.w+10+cw<=B.x+B.w-4?r.x+r.w+10:r.x-10-cw;y0=cl(pp[1]-tot/2,B.y+4,B.y+B.h-tot-4)}
      else{x0=cl(pp[0]-cw/2,B.x+4,B.x+B.w-cw-4);y0=r.y+r.h+10+tot<=B.y+B.h-4?r.y+r.h+10:r.y-10-tot}
-     h+=`<rect x="${x0}" y="${y0}" width="${cw}" height="14" rx="7" fill="#f59e0b"/><text x="${x0+cw/2}" y="${y0+10.5}" text-anchor="middle" font-size="10.5" font-weight="900" fill="#fff">COLUMN-${String(c).padStart(2,'0')}</text>`;
-     for(let j=1;j<=n;j++){const cd=mpCode(r,c,j),y=y0+16+(j-1)*(ch+gp),on=j===hit.b;
+     h+=`<rect x="${x0}" y="${y0}" width="${cw}" height="16" rx="8" fill="#1e3a8a"/><text x="${x0+cw/2}" y="${y0+11.5}" text-anchor="middle" font-size="11" font-weight="900" fill="#e2e8f0">RACK ${esc(String(r.n).toUpperCase())}</text><rect x="${x0}" y="${y0+18}" width="${cw}" height="14" rx="7" fill="#f59e0b"/><text x="${x0+cw/2}" y="${y0+28.5}" text-anchor="middle" font-size="10.5" font-weight="900" fill="#fff">COLUMN-${String(c).padStart(2,'0')}</text>`;
+     for(let j=1;j<=n;j++){const cd=mpCode(r,c,j),y=y0+34+(j-1)*(ch+gp),on=j===hit.b;
        h+=`<rect x="${x0}" y="${y}" width="${cw}" height="${ch}" rx="10" fill="${on?'#2563eb':'#fff'}" stroke="${on?'#1d4ed8':'#2563eb'}" stroke-width="${on?2.5:1.5}"/><text x="${x0+cw/2}" y="${y+14}" text-anchor="middle" font-size="10.5" font-weight="700" font-family="monospace" fill="${on?'#fff':'#1e293b'}">${cd}</text>`}}
   }
-  mq('mpSvg').innerHTML=h;
+  mq('mpSvg').innerHTML=MP_DEFS+h;
   const B=MP.base;
   if(hit&&MP.pin){
     const q=hit.q;
     let a,b,c,d;
     if(!q.gd||String(q.n).trim().toUpperCase()==='UREA GODOWN NO.1'){
-      // store area: entry + racks + urea godown
       a=l.entry.x-15;b=l.entry.y-15;c=l.entry.x+15;d=l.entry.y+30;
       l.racks.forEach(k=>{
         if(k.gd&&String(k.n).trim().toUpperCase()!=='UREA GODOWN NO.1')return;
         a=Math.min(a,k.x);b=Math.min(b,k.y-30);c=Math.max(c,k.x+k.w);d=Math.max(d,k.y+k.h);
       });
     }else{
-      // bahar ka godown: sirf entry + route + wo godown (baaki godowns frame se bahar)
       a=Math.min(q.x,l.entry.x-15);b=Math.min(q.y-20,l.entry.y-15);
       c=Math.max(q.x+q.w,l.entry.x+15);d=Math.max(q.y+q.h,l.entry.y+30);
       if(MP.rt)MP.rt.pts.forEach(p=>{a=Math.min(a,p[0]);b=Math.min(b,p[1]);c=Math.max(c,p[0]);d=Math.max(d,p[1])});
@@ -9521,8 +9547,9 @@ function mpDraw(){
     w=Math.min(w,B.w);h2=Math.min(h2,B.h);
     const cx=(a+c)/2,cy=(b+d)/2;
     mpSet(Math.max(B.x,Math.min(B.x+B.w-w,cx-w/2)),Math.max(B.y,Math.min(B.y+B.h-h2,cy-h2/2)),w,h2);  }else mpSet(B.x,B.y,B.w,B.h);
-  if(hit&&MP.pin)mq('mpFoc').onclick();   // seedha location par zoom
+  if(hit&&MP.pin)mq('mpFoc').onclick();
 }
+
 function openMap(){if(!currentItem)return;mq('mpBack').classList.add('open');document.body.style.overflow='hidden';mpDraw()}
 function closeMap(){
   mq('mpBack').classList.remove('open');
@@ -9647,11 +9674,10 @@ function mpDrawMulti(){
     const r=h.q,pp=mpBinPt(r,h.c);
     let tgt=pp;
     if(r.gd){let best=null,bd=1e18;w.forEach(([x,y])=>{const px=Math.max(r.x,Math.min(x,r.x+r.w)),py=Math.max(r.y,Math.min(y,r.y+r.h)),d=(x-px)**2+(y-py)**2;if(d<bd){bd=d;best=[x,y]}});if(best)tgt=best}
-        const p={items:[it],h,pp,tgt,sn:mpSnap(w,tgt[0],tgt[1]),bins:new Set([h.b])};
+    const p={items:[it],h,pp,tgt,sn:mpSnap(w,tgt[0],tgt[1]),bins:new Set([h.b])};
     grp[key]=p;pins.push(p);
   });
 
-  // route: entry se har pin tak
   const kf=n=>n.x+','+n.y;
   const nodes=[mpSnap(w,l.entry.x,l.entry.y)].concat(pins.map(p=>p.sn));
   const T=nodes.map(n=>n?mpBfsD(w,kf(n)):null);
@@ -9692,13 +9718,11 @@ function mpDrawMulti(){
   mq('mpLoc').textContent='SCANNED ITEMS';
   mq('mpSub').textContent=ord.length+' location'+(ord.length===1?'':'s')+(total?' · ~'+Math.round(total*0.1)+' m':'')+(skip?' · '+skip+' not on map':'');
 
-  // chips
   const ch=mq('mpChips');
   ch.style.display='flex';
   ch.innerHTML='<button type="button" class="mpc" data-o="1"><span>'+(MP_ORD==='best'?'Best order':'Scan order')+'</span></button>'+
     ord.map((p,k)=>'<button type="button" class="mpc'+(k===MP_SEL?' on':'')+'" data-i="'+k+'"><i>'+(k+1)+'</i><span>'+esc(p.items[0].name)+(p.items.length>1?' +'+(p.items.length-1):'')+'</span></button>').join('');
 
-  // modal size + base (mpDraw jaisa hi)
   let x1=l.entry.x-15,y1=l.entry.y-15,x2=l.entry.x+15,y2=l.entry.y+30;
   l.racks.forEach(r=>{x1=Math.min(x1,r.x);y1=Math.min(y1,r.y-30);x2=Math.max(x2,r.x+r.w);y2=Math.max(y2,r.y+r.h)});
   l.aisles.forEach(a=>{const hw=(a[4]||26)/2;x1=Math.min(x1,a[0]-hw,a[2]-hw);y1=Math.min(y1,a[1]-hw,a[3]-hw);x2=Math.max(x2,a[0]+hw,a[2]+hw);y2=Math.max(y2,a[1]+hw,a[3]+hw)});
@@ -9719,7 +9743,6 @@ function mpDrawMulti(){
   const bw=zw*s,bh=zh*s,B={x:x1,y:y2-bh,w:bw,h:bh};
   MP.base=B;
 
-  // pins + route ka area (view)
   let a=l.entry.x-15,b=l.entry.y-15,c=l.entry.x+15,d=l.entry.y+30;
   ord.forEach(p=>{const q=p.h.q;a=Math.min(a,q.x);b=Math.min(b,q.y-20);c=Math.max(c,q.x+q.w);d=Math.max(d,q.y+q.h)});
   sp.forEach(p=>{a=Math.min(a,p[0]);b=Math.min(b,p[1]);c=Math.max(c,p[0]);d=Math.max(d,p[1])});
@@ -9727,17 +9750,13 @@ function mpDrawMulti(){
   let vw=c-a,vh=d-b;
   if(vw/vh>B.w/B.h)vh=vw*B.h/B.w;else vw=vh*B.w/B.h;
   vw=Math.min(vw,B.w);vh=Math.min(vh,B.h);
-  const pr=Math.max(9,vw/38);   // pin ka size view ke hisaab se
+  const pr=Math.max(9,vw/38);
 
-  // drawing
   let h='';
-  l.aisles.forEach(q=>h+=`<line x1="${q[0]}" y1="${q[1]}" x2="${q[2]}" y2="${q[3]}" stroke="#fff" stroke-width="${q[4]||26}"/>`);
-  l.racks.forEach(r=>{
-    const on=ord.some(p=>p.h.q===r);
-    h+=`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="4" fill="${r.gd?'#fde68a':'#cbd5e1'}"${on?' stroke="#2563eb" stroke-width="2"':''}/>`;
-    if(r.sn!==0)for(let k=1;k<=r.s;k++){const q=mpBinPt(r,k);h+=`<text x="${q[0]}" y="${q[1]+3}" text-anchor="middle" font-size="9" font-family="monospace" fill="#64748b">${String(k).padStart(2,'0')}</text>`}
-    const q=mpLbl(r);h+=`<text x="${q[0]}" y="${q[1]}" text-anchor="${q[2]}" font-size="${r.fs||14}" font-weight="700" fill="#1e293b" transform="${q[3]}">${esc(String(r.n).toUpperCase())}</text>`;
-  });
+  h+='<g filter="url(#mpDs)">';
+l.aisles.forEach(q=>h+=`<line x1="${q[0]}" y1="${q[1]}" x2="${q[2]}" y2="${q[3]}" stroke="#e9eef5" stroke-width="${q[4]||26}"/>`);
+h+='</g>';
+  h+=mpRacksSVG(l,r=>ord.some(p=>p.h.q===r),2);
   h+=`<circle cx="${l.entry.x}" cy="${l.entry.y}" r="12" fill="#059669"/><text x="${l.entry.x}" y="${l.entry.y+28}" text-anchor="middle" font-size="11" fill="#64748b">ENTRY</text>`;
   if(sp.length>1)h+=`<path d="M${sp.map(q=>q.join(' ')).join(' L')}" fill="none" stroke="#2563eb" stroke-width="${Math.max(4,pr/2.2)}" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8"><animate attributeName="stroke-dashoffset" from="0" to="-36" dur="1s" repeatCount="indefinite"/></path>`;
   ord.forEach(p=>{
@@ -9752,22 +9771,22 @@ function mpDrawMulti(){
   if(MP_SEL>=0&&ord[MP_SEL]){
     const p=ord[MP_SEL],r=p.h.q,c=p.h.c,pp=p.pp;
     if(!r.gd){
-      const v=r.o?r.o==='v':r.h>=r.w,n=mpBins(r,c),ch=20,gp=3,tot=n*(ch+gp)-gp+16,
+      const v=r.o?r.o==='v':r.h>=r.w,n=mpBins(r,c),ch=20,gp=3,tot=n*(ch+gp)-gp+34,
         cl=(a,lo,hi)=>Math.max(lo,Math.min(a,hi)),cw=Math.max(84,mpCode(r,c,1).length*6.6+16);
       let x0,y0;
       if(v){x0=r.x+r.w+10+cw<=B.x+B.w-4?r.x+r.w+10:r.x-10-cw;y0=cl(pp[1]-tot/2,B.y+4,B.y+B.h-tot-4)}
       else{x0=cl(pp[0]-cw/2,B.x+4,B.x+B.w-cw-4);y0=r.y+r.h+10+tot<=B.y+B.h-4?r.y+r.h+10:r.y-10-tot}
-      h+=`<rect x="${x0}" y="${y0}" width="${cw}" height="14" rx="7" fill="#f59e0b"/><text x="${x0+cw/2}" y="${y0+10.5}" text-anchor="middle" font-size="10.5" font-weight="900" fill="#fff">COLUMN-${String(c).padStart(2,'0')}</text>`;
+      h+=`<rect x="${x0}" y="${y0}" width="${cw}" height="16" rx="8" fill="#1e3a8a"/><text x="${x0+cw/2}" y="${y0+11.5}" text-anchor="middle" font-size="11" font-weight="900" fill="#e2e8f0">RACK ${esc(String(r.n).toUpperCase())}</text><rect x="${x0}" y="${y0+18}" width="${cw}" height="14" rx="7" fill="#f59e0b"/><text x="${x0+cw/2}" y="${y0+28.5}" text-anchor="middle" font-size="10.5" font-weight="900" fill="#fff">COLUMN-${String(c).padStart(2,'0')}</text>`;
       for(let j=1;j<=n;j++){
-        const cd=mpCode(r,c,j),y=y0+16+(j-1)*(ch+gp),on=p.bins.has(j);
+        const cd=mpCode(r,c,j),y=y0+34+(j-1)*(ch+gp),on=p.bins.has(j);
         h+=`<rect x="${x0}" y="${y}" width="${cw}" height="${ch}" rx="10" fill="${on?'#2563eb':'#fff'}" stroke="${on?'#1d4ed8':'#2563eb'}" stroke-width="${on?2.5:1.5}"/><text x="${x0+cw/2}" y="${y+14}" text-anchor="middle" font-size="10.5" font-weight="700" font-family="monospace" fill="${on?'#fff':'#1e293b'}">${cd}</text>`;
       }
     }else{
-      const t=String(p.items[0].location||'').toUpperCase(),fs=pr*1.05,lw=t.length*fs*0.62+16;
+      const t=String(r.n).toUpperCase(),fs=pr*1.05,lw=t.length*fs*0.62+16;
       h+=`<rect x="${pp[0]-lw/2}" y="${pp[1]-pr*1.3-fs-14}" width="${lw}" height="${fs+10}" rx="${(fs+10)/2}" fill="#1e293b"/><text x="${pp[0]}" y="${pp[1]-pr*1.3-8}" text-anchor="middle" font-size="${fs}" font-weight="700" font-family="monospace" fill="#fff">${esc(t)}</text>`;
     }
   }
-  mq('mpSvg').innerHTML=h;
+  mq('mpSvg').innerHTML=MP_DEFS+h;
   const cx=(a+c)/2,cy=(b+d)/2;
   mpSet(Math.max(B.x,Math.min(B.x+B.w-vw,cx-vw/2)),Math.max(B.y,Math.min(B.y+B.h-vh,cy-vh/2)),vw,vh);
 }
@@ -9840,7 +9859,7 @@ document.body.insertAdjacentHTML('beforeend',
 <div id="meLkm" class="lkm hide">🔒 Map locked hai. Rack/aisle badal ya hata nahi sakte. Edit karne ke liye upar <b>Unlock</b> dabao (2 baar).</div>
 </div><div class="c"><svg id="meSvg" viewBox="-450 -250 1450 1450"></svg></div></div></div>`);
 
-const $=id=>document.getElementById(id),svg=$('meSvg'),NS='http://www.w3.org/2000/svg',W=1000,H=600,M=.1;let G=5;
+const $=id=>document.getElementById(id),svg=$('meSvg'),NS='http://www.w3.org/2000/svg',M=.1;let G=5;
 const E=lmEsc,clone=o=>JSON.parse(JSON.stringify(o)),sn=v=>G?Math.round(v/G)*G:Math.round(v);
 const R=(n,x)=>({n,x,y:100,w:40,h:400,s:8,r:0,fl:'GF',bn:3});
 const DEF={entry:{x:40,y:540},aisles:[[150,60,150,540],[330,60,330,540],[510,60,510,540],[690,60,690,540],[870,60,870,540],[40,540,870,540],[150,60,870,60]],racks:[R('0001',88),R('0002',220),R('0003',400),R('0004',580),R('0005',760),R('0006',900)]};
@@ -9879,9 +9898,6 @@ function validate(l){const e=[],w=mpWalk(l);
   else if(gap)bad(`Rack ${n} entry se juda nahi hai. Aisles me gap hai, endpoints milao`)});
  return e}
 
-function lblPos(r){const cx=r.x+r.w/2,cy=r.y+r.h/2,p=r.lp||'top',f=r.fs||14;
- const b=p==='bottom'?[cx,r.y+r.h+f+2,'middle']:p==='left'?[r.x-6,cy+4,'end']:p==='right'?[r.x+r.w+6,cy+4,'start']:p==='center'?[cx,cy+f/3,'middle']:[cx,r.y-6,'middle'];
- return[b[0]+(r.lx||0),b[1]+(r.ly||0),b[2]]}
 let EDBOX=null,GX0=-450,GY0=-250,GX1=1000,GY1=1200;
 function boxOf(l,pad){let a=l.entry.x-15,b=l.entry.y-15,c=l.entry.x+15,d=l.entry.y+35;
  l.racks.forEach(r=>{a=Math.min(a,r.x);b=Math.min(b,r.y-20);c=Math.max(c,r.x+r.w);d=Math.max(d,r.y+r.h+20)});
