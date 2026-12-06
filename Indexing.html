@@ -9712,16 +9712,30 @@ function closeMap(){cancelAnimationFrame(mpRaf);mpStop();
   mpWasScan=false;
 }
 
+
 async function mpShare(){
-  const s=mq('mpSvg'),v=s.viewBox.baseVal,k=2,w=1200*k,h=Math.round(w*v.height/v.width),c=s.cloneNode(true);
-  c.setAttribute('xmlns','http://www.w3.org/2000/svg');c.setAttribute('width',w);c.setAttribute('height',h);c.setAttribute('font-family','Arial');
+  const s=mq('mpSvg');
+  // screen nahi, sirf map ka bana hua hissa crop karo
+  let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9;
+  [...s.children].forEach(el=>{
+    if(el.tagName==='defs'||el.getAttribute('width')==='7000'||!el.getBBox)return;
+    const r=el.getBBox();if(!r.width&&!r.height)return;
+    x1=Math.min(x1,r.x);y1=Math.min(y1,r.y);x2=Math.max(x2,r.x+r.width);y2=Math.max(y2,r.y+r.height)});
+  const pad=16,vx=x1-pad,vy=y1-pad,vw=x2-x1+pad*2,vh=y2-y1+pad*2;
+  const LONG=4096,sc=LONG/Math.max(vw,vh),w=Math.round(vw*sc),h=Math.round(vh*sc);
+  const c=s.cloneNode(true);
+  c.setAttribute('xmlns','http://www.w3.org/2000/svg');c.setAttribute('viewBox',vx+' '+vy+' '+vw+' '+vh);
+  c.setAttribute('width',w);c.setAttribute('height',h);c.setAttribute('font-family','Arial');
+  c.querySelectorAll('[filter]').forEach(el=>el.removeAttribute('filter'));   // blur hatao
+  c.querySelectorAll('animate').forEach(el=>el.remove());
+  c.querySelectorAll(':scope>circle[fill="#2563eb"]').forEach(el=>el.remove()); // chalta hua dot
   const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(c));
   await img.decode();
-  const cv=document.createElement('canvas'),x=cv.getContext('2d'),top=100*k;cv.width=w;cv.height=h+top;
+  const k=w/1200,top=Math.round(100*k);
+  const cv=document.createElement('canvas'),x=cv.getContext('2d');cv.width=w;cv.height=h+top;
   x.fillStyle='#f8fafc';x.fillRect(0,0,w,h+top);
-  x.imageSmoothingQuality='high';
-  x.fillStyle='#000';x.font='bold '+(36*k)+'px Arial';x.fillText(mq('mpLoc').textContent,24*k,46*k,w-48*k);
-  x.font=(24*k)+'px Arial';x.fillText(mq('mpSub').textContent,24*k,82*k,w-48*k);
+  x.fillStyle='#000';x.font='bold '+(44*k)+'px Arial';x.fillText(mq('mpLoc').textContent,24*k,48*k,w-48*k);
+  x.font=(28*k)+'px Arial';x.fillText(mq('mpSub').textContent,24*k,86*k,w-48*k);
   x.drawImage(img,0,top,w,h);
   const blob=await new Promise(r=>cv.toBlob(r,'image/png'));
   const file=new File([blob],'location_map.png',{type:'image/png'});
