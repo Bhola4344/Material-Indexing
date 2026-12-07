@@ -2648,7 +2648,7 @@ body.loading .upload-zone { opacity: 0.45; }
 .im-lw + .nr-sg{margin-top:10px}
 #locBox{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
 #locBox.press{transform:scale(.97)}
-.mpz{flex:1;min-height:0;position:relative;background:#f8fafc;touch-action:none;cursor:grab;overflow:hidden}
+.mpz{flex:1;min-height:0;position:relative;background:#f8fafc;touch-action:none;cursor:default;overflow:hidden}
 .mpz>svg{position:absolute;inset:0;width:100%;height:100%;user-select:none}
 .mpz-b{position:absolute;right:10px;top:10px;display:flex;flex-direction:row-reverse;gap:6px}
 .mpz-b button{width:40px;height:40px;border-radius:10px;border:1px solid var(--border);background:var(--surface);font-size:18px;font-weight:700;color:var(--text);cursor:pointer;padding:0}
@@ -2669,6 +2669,22 @@ body.loading .upload-zone { opacity: 0.45; }
 .mpc i{width:24px;height:24px;border-radius:50%;background:#dc2626;color:#fff;font:700 12px 'JetBrains Mono',monospace;font-style:normal;display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .mpc span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mpc.on{border-color:var(--accent);background:rgba(37,99,235,.08)}
+#mpEm.on{background:#16a34a;color:#fff;border-color:#16a34a}
+#mpEmn{position:absolute;left:10px;top:10px;z-index:6;display:none;padding:5px 11px;border-radius:20px;background:var(--surface);color:#15803d;border:1px solid var(--border);font:700 11px 'Inter',sans-serif;box-shadow:0 4px 12px rgba(15,23,42,.18);pointer-events:none}
+#mpSheet{position:absolute;left:0;top:0;bottom:0;width:46%;min-width:150px;max-width:260px;z-index:20;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;background:var(--surface);border-radius:0 14px 14px 0;padding:8px;box-shadow:6px 0 22px rgba(15,23,42,.28);display:none}
+#mpSheet::-webkit-scrollbar{display:none}
+#mpSheet.on{display:block}
+.mps-h{display:flex;align-items:center;justify-content:space-between;gap:6px;font:800 11px 'JetBrains Mono',monospace;color:var(--accent);background:rgba(37,99,235,.12);padding:5px 7px;border-radius:8px;margin-top:8px;word-break:break-all}
+.mps-h:first-child{margin-top:0}
+.mps-h.em{background:rgba(5,150,105,.15);color:var(--green)}
+.mps-h b{font:800 10px 'Inter',sans-serif;white-space:nowrap}
+.mps-r{padding:6px 2px;cursor:pointer}
+.mps-r+.mps-r{border-top:1px dashed var(--border)}
+.mps-r:active{background:var(--surface2)}
+.mps-n{font:650 11.5px 'Inter',sans-serif;line-height:1.3;word-break:break-word}
+.mps-m{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:3px 6px;margin-top:3px}
+.mps-s{font:700 10.5px 'JetBrains Mono',monospace;color:var(--muted)}
+.mps-q{font:800 10.5px 'JetBrains Mono',monospace;padding:2px 8px;border-radius:20px;background:rgba(5,150,105,.18);color:var(--green);white-space:nowrap}
 /* scanner bar: NO LOCATION pill + Map button (same height, half-transparent) */
 #scanBulkBar .bulk-pill.n,
 .scan-map-btn{
@@ -9492,7 +9508,7 @@ const mq=id=>document.getElementById(id);
 const mpOk=j=>j&&j.entry&&Array.isArray(j.aisles)&&Array.isArray(j.racks)&&j.racks.length;
 // AppScript ke time sirf ye 2 functions badlenge
 let MP_MEM=null;
-const MAP_DEF={"entry":{"x":135,"y":20},"aisles":[[135,15,135,620,null],[125,50,965,50,null],[955,35,955,400,null],[125,135,965,135,null],[120,305,965,305,null],[395,390,965,390,null],[125,265,445,265,70],[125,190,295,190,90],[125,95,295,95,70],[50,15,50,610,28],[40,245,140,245,460],[40,610,140,610,20],[420,295,420,400,50],[125,470,315,470,16],[185,485,315,485,null],[385,305,385,345,null],[160,305,160,345,null],[80,-135,135,20,null],[-130,-135,90,-135,null],[-130,-145,-130,155,null],[-135,-75,-85,-75,null],[-165,145,-120,145,null],[-20,-55,110,-55,null],[-10,645,-10,-65,null],[-100,635,0,635,null],[-90,850,-90,625,null],[-100,840,140,840,null],[-15,800,-15,850,null],[130,820,130,850,null],[85,835,85,875,null],[300,470,300,495,null],[-90,800,-280,800,26],[-268,810,-268,-145,26],[-280,-135,-130,-135,26],[-268,640,-206,640,26],[-268,300,-330,300,26],[65,-135,1070,-135,null],[1060,-145,1060,670,null],[1000,660,1070,660,null],[280,220,960,220,21]],"racks":[{"n":"0001","x":300,"y":10,"w":665,"h":25,"s":18,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1,"bm":{"1":6,"2":6,"3":6,"4":6,"5":6,"6":6,"7":6,"8":6,"9":6,"10":6,"11":6,"12":6,"13":6,"14":6,"15":7,"16":7,"17":7,"18":7}},{"n":"0011","x":969,"y":29,"w":25,"h":375,"s":11,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":6,"lk":1},{"n":"0002","x":298,"y":65,"w":640,"h":25,"s":18,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":6,"lk":1},{"n":"0003","x":298,"y":95,"w":640,"h":25,"s":18,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0010","x":396,"y":406,"w":570,"h":25,"s":4,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":4,"lk":1},{"n":"0004","x":300,"y":150,"w":640,"h":25,"s":25,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1,"bm":{"1":6,"2":6,"3":6,"4":6,"13":6,"14":6,"15":6,"16":6,"17":6,"18":6}},{"n":"0005","x":300,"y":180,"w":640,"h":25,"s":12,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1,"bm":{"1":6,"2":6,"3":6,"4":6,"8":4,"9":4,"10":4,"11":4,"12":4}},{"n":"0006","x":449,"y":234,"w":490,"h":25,"s":18,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":6,"lk":1,"bm":{"1":5,"2":5,"3":5,"4":5,"5":5,"6":5,"7":5,"8":5,"9":5,"10":5,"11":5,"12":5,"13":5,"14":5,"15":5,"16":7,"17":7,"18":7}},{"n":"0007","x":448,"y":263,"w":490,"h":25,"s":18,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":6,"lk":1,"bm":{"1":5,"2":5,"3":5,"4":5,"5":5,"6":5,"7":5,"8":5,"9":5,"10":5,"11":5,"12":5,"13":5,"14":5,"15":5,"16":7,"17":7,"18":7}},{"n":"0008","x":447,"y":322,"w":490,"h":25,"s":19,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0009","x":446,"y":351,"w":490,"h":25,"s":19,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0015","x":10,"y":15,"w":25,"h":605,"s":7,"r":0,"fs":10,"lp":"right","lx":0,"ly":0,"bn":4,"lk":1,"bm":{"1":5,"2":5}},{"n":"0014","x":65,"y":485,"w":25,"h":85,"s":4,"r":0,"fs":10,"lp":"top","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0013","x":94,"y":484,"w":25,"h":115,"s":6,"r":0,"fs":10,"lp":"top","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0012","x":148,"y":483,"w":25,"h":135,"s":7,"r":0,"fs":10,"lp":"top","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0023","x":177,"y":322,"w":190,"h":25,"s":5,"r":0,"fs":10,"lp":"top","lx":0,"ly":0,"bn":2},{"n":"0016","x":186,"y":441,"w":130,"h":20,"s":1,"r":0,"fs":10,"lp":"bottom","lx":0,"ly":0,"bn":5,"lk":0},{"n":"OLD STORE NO.1","x":-85,"y":-110,"w":50,"h":115,"s":1,"r":0,"fs":12,"lp":"center","lx":-1,"ly":1,"sn":0,"gd":1,"va":-90},{"n":"SANDING BELT STORE","x":-210,"y":85,"w":45,"h":125,"s":1,"r":0,"fs":10,"lp":"center","lx":0,"ly":1,"sn":0,"gd":1,"va":-90},{"n":"CHEMICAL GODOWN NO.1","x":-50,"y":660,"w":50,"h":135,"s":1,"r":0,"fs":10,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1,"va":-90},{"n":"CHEMICAL GODOWN NO.2","x":105,"y":775,"w":150,"h":45,"s":1,"r":0,"fs":10,"lp":"center","lx":1,"ly":1,"sn":0,"gd":1},{"n":"TFH GODOWN","x":-50,"y":880,"w":485,"h":70,"s":1,"r":0,"fs":14,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1},{"n":"UREA GODOWN NO.1","x":180,"y":495,"w":810,"h":120,"s":1,"r":0,"fs":14,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1},{"n":"FORMALDEHYDE TANK NO.1","dn":"F-1","x":-250,"y":728,"w":40,"h":40,"s":1,"r":0,"fs":11,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1,"tk":1},{"n":"FORMALDEHYDE TANK NO.2","dn":"F-2","x":-250,"y":680,"w":40,"h":40,"s":1,"r":0,"fs":11,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1,"tk":1},{"n":"FORMALDEHYDE TANK NO.3","dn":"F-3","x":-202,"y":680,"w":40,"h":40,"s":1,"r":0,"fs":11,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1,"tk":1},{"n":"FORMALDEHYDE TANK NO.4","dn":"F-4","x":-202,"y":728,"w":40,"h":40,"s":1,"r":0,"fs":11,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1,"tk":1},{"n":"DEG TANK NO.1","dn":"DEG","x":-218,"y":712,"w":24,"h":24,"s":1,"r":0,"fs":9,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1,"tk":1},{"n":"FORMALDEHYDE TANK NO.5","dn":"F-5","x":-226,"y":620,"w":40,"h":40,"s":1,"r":0,"fs":11,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1,"tk":1},{"n":"DIESEL PUMP","x":-370,"y":278,"w":60,"h":45,"s":1,"r":0,"fs":11,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1},{"n":"CYLINDER GODOWN","x":995,"y":495,"w":45,"h":55,"s":1,"r":0,"fs":14,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1},{"n":"PIPE AREA","x":995,"y":555,"w":45,"h":85,"s":1,"r":0,"fs":14,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1}],"tkv":12};
+const MAP_DEF={"entry":{"x":135,"y":20},"aisles":[[135,15,135,620,null],[125,50,965,50,null],[955,35,955,400,null],[125,135,965,135,null],[120,305,965,305,null],[395,390,965,390,null],[125,265,445,265,70],[125,190,295,190,90],[125,95,295,95,70],[50,15,50,610,28],[40,245,140,245,460],[40,610,140,610,20],[420,295,420,400,50],[125,470,315,470,16],[185,485,315,485,null],[385,305,385,345,null],[160,305,160,345,null],[80,-135,135,20,null],[-130,-135,90,-135,null],[-130,-145,-130,155,null],[-135,-75,-85,-75,null],[-165,145,-120,145,null],[-20,-55,110,-55,null],[-10,645,-10,-65,null],[-100,635,0,635,null],[-90,850,-90,625,null],[-100,840,140,840,null],[-15,800,-15,850,null],[130,820,130,850,null],[85,835,85,875,null],[300,470,300,495,null],[-90,800,-280,800,26],[-268,810,-268,-145,26],[-280,-135,-130,-135,26],[-268,640,-206,640,26],[-268,300,-330,300,26],[65,-135,1070,-135,null],[1060,-145,1060,670,null],[1000,660,1070,660,null],[280,220,960,220,21]],"racks":[{"n":"0001","x":300,"y":10,"w":665,"h":25,"s":18,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1,"bm":{"1":6,"2":6,"3":6,"4":6,"5":6,"6":6,"7":6,"8":6,"9":6,"10":6,"11":6,"12":6,"13":6,"14":6,"15":7,"16":7,"17":7,"18":7}},{"n":"0011","x":969,"y":29,"w":25,"h":375,"s":11,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":6,"lk":1},{"n":"0002","x":298,"y":65,"w":640,"h":25,"s":18,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":6,"lk":1},{"n":"0003","x":298,"y":95,"w":640,"h":25,"s":18,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0010","x":396,"y":406,"w":570,"h":25,"s":4,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":4,"lk":1},{"n":"0004","x":300,"y":150,"w":640,"h":25,"s":25,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1,"bm":{"1":6,"2":6,"3":6,"4":6,"13":6,"14":6,"15":6,"16":6,"17":6,"18":6}},{"n":"0005","x":300,"y":180,"w":640,"h":25,"s":12,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1,"bm":{"1":6,"2":6,"3":6,"4":6,"8":4,"9":4,"10":4,"11":4,"12":4}},{"n":"0006","x":449,"y":234,"w":490,"h":25,"s":18,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":6,"lk":1,"bm":{"1":5,"2":5,"3":5,"4":5,"5":5,"6":5,"7":5,"8":5,"9":5,"10":5,"11":5,"12":5,"13":5,"14":5,"15":5,"16":7,"17":7,"18":7}},{"n":"0007","x":448,"y":263,"w":490,"h":25,"s":18,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":6,"lk":1,"bm":{"1":5,"2":5,"3":5,"4":5,"5":5,"6":5,"7":5,"8":5,"9":5,"10":5,"11":5,"12":5,"13":5,"14":5,"15":5,"16":7,"17":7,"18":7}},{"n":"0008","x":447,"y":322,"w":490,"h":25,"s":19,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0009","x":446,"y":351,"w":490,"h":25,"s":19,"r":0,"fs":10,"lp":"left","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0015","x":10,"y":15,"w":25,"h":605,"s":7,"r":0,"fs":10,"lp":"right","lx":0,"ly":0,"bn":4,"lk":1,"bm":{"1":5,"2":5}},{"n":"0014","x":65,"y":485,"w":25,"h":85,"s":4,"r":0,"fs":10,"lp":"top","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0013","x":94,"y":484,"w":25,"h":115,"s":6,"r":0,"fs":10,"lp":"top","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0012","x":148,"y":483,"w":25,"h":135,"s":7,"r":0,"fs":10,"lp":"top","lx":0,"ly":0,"bn":5,"lk":1},{"n":"0023","x":177,"y":322,"w":190,"h":25,"s":5,"r":1,"fs":10,"lp":"top","lx":0,"ly":0,"bn":2},{"n":"0016","x":186,"y":441,"w":130,"h":20,"s":1,"r":0,"fs":10,"lp":"bottom","lx":0,"ly":0,"bn":5,"lk":0},{"n":"OLD STORE NO.1","x":-85,"y":-110,"w":50,"h":115,"s":1,"r":0,"fs":12,"lp":"center","lx":-1,"ly":1,"sn":0,"gd":1,"va":-90},{"n":"SANDING BELT STORE","x":-210,"y":85,"w":45,"h":125,"s":1,"r":0,"fs":10,"lp":"center","lx":0,"ly":1,"sn":0,"gd":1,"va":-90},{"n":"CHEMICAL GODOWN NO.1","x":-50,"y":660,"w":50,"h":135,"s":1,"r":0,"fs":10,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1,"va":-90},{"n":"CHEMICAL GODOWN NO.2","x":105,"y":775,"w":150,"h":45,"s":1,"r":0,"fs":10,"lp":"center","lx":1,"ly":1,"sn":0,"gd":1},{"n":"TFH GODOWN","x":-50,"y":880,"w":485,"h":70,"s":1,"r":0,"fs":14,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1},{"n":"UREA GODOWN NO.1","x":180,"y":495,"w":810,"h":120,"s":1,"r":0,"fs":14,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1},{"n":"FORMALDEHYDE TANK NO.1","dn":"F-1","x":-250,"y":728,"w":40,"h":40,"s":1,"r":0,"fs":11,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1,"tk":1},{"n":"FORMALDEHYDE TANK NO.2","dn":"F-2","x":-250,"y":680,"w":40,"h":40,"s":1,"r":0,"fs":11,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1,"tk":1},{"n":"FORMALDEHYDE TANK NO.3","dn":"F-3","x":-202,"y":680,"w":40,"h":40,"s":1,"r":0,"fs":11,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1,"tk":1},{"n":"FORMALDEHYDE TANK NO.4","dn":"F-4","x":-202,"y":728,"w":40,"h":40,"s":1,"r":0,"fs":11,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1,"tk":1},{"n":"DEG TANK NO.1","dn":"DEG","x":-218,"y":712,"w":24,"h":24,"s":1,"r":0,"fs":9,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1,"tk":1},{"n":"FORMALDEHYDE TANK NO.5","dn":"F-5","x":-226,"y":620,"w":40,"h":40,"s":1,"r":0,"fs":11,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1,"tk":1},{"n":"DIESEL PUMP","x":-370,"y":278,"w":60,"h":45,"s":1,"r":0,"fs":11,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1},{"n":"CYLINDER GODOWN","x":995,"y":495,"w":45,"h":55,"s":1,"r":0,"fs":14,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1},{"n":"PIPE AREA","x":995,"y":555,"w":45,"h":85,"s":1,"r":0,"fs":14,"lp":"center","lx":0,"ly":0,"sn":0,"gd":1}],"tkv":12};
 const MAP_DEFV="2026-12-05b";
 try{if(localStorage.getItem('storeMapDefVer')!==MAP_DEFV){
  localStorage.removeItem(MAP_KEY);localStorage.removeItem('storeMapDraftV3');
@@ -9688,7 +9704,7 @@ function mpDraw(){
   }
  }
  mpSet(B.x,B.y,B.w,B.h);
- mq('mpSvg').innerHTML=MP_DEFS+s;
+ mq('mpSvg').innerHTML=MP_DEFS+s;mpOv();
  if(!hit)return;
  mpApply(V,true);
  const pa=mq('mpSvg').querySelector('#mpPath');if(!pa)return;
@@ -9703,7 +9719,7 @@ function mpDraw(){
 }
 
 function openMap(){if(!currentItem)return;mq('mpBack').classList.add('open');document.body.style.overflow='hidden';mpDraw()}
-function closeMap(){cancelAnimationFrame(mpRaf);mpStop();
+function closeMap(){mxClose();cancelAnimationFrame(mpRaf);mpStop();
   mq('mpBack').classList.remove('open');
   document.body.style.overflow=mq('scannerOverlay').classList.contains('open')?'hidden':'';
   const multi=MP_MULTI;
@@ -9936,7 +9952,7 @@ h+='</g>';
       h+=`<rect x="${pp[0]-lw/2}" y="${pp[1]-pr*1.3-fs-14}" width="${lw}" height="${fs+10}" rx="${(fs+10)/2}" fill="#1e293b"/><text x="${pp[0]}" y="${pp[1]-pr*1.3-8}" text-anchor="middle" font-size="${fs}" font-weight="700" font-family="monospace" fill="#fff">${esc(t)}</text>`;
     }
   }
-  mq('mpSvg').innerHTML=MP_DEFS+h;
+  mq('mpSvg').innerHTML=MP_DEFS+h;mpOv();
   const cx=(a+c)/2,cy=(b+d)/2;
   mpSet(B.x,B.y,B.w,B.h);mpApply({x:cx-vw/2,y:cy-vh/2,w:vw,h:vh},true);
 }
@@ -10208,6 +10224,122 @@ function closeEd(){isOpen=false;$('meBack').classList.remove('open');
  if(mq('mpBack').classList.contains('open'))mpDraw()}
 $('meX').onclick=()=>{if(dirty&&!LOCK&&!confirm('Unsaved changes hain (draft save rahega). Band karein?'))return;closeEd()};
 })();
+
+// ═══ MAP: empty bins + cell tap ═══
+const mxZ=mq('mpZ'),mxS=mq('mpSvg'),mxNS='http://www.w3.org/2000/svg';
+mq('mpFoc').insertAdjacentHTML('beforebegin','<button id="mpEm" aria-label="Khali cells">🟩</button>');
+mxZ.insertAdjacentHTML('beforeend','<span id="mpEmn"></span><div id="mpSheet"></div>');
+const mxSH=mq('mpSheet');
+['pointerdown','pointerup','pointermove','wheel'].forEach(t=>mxSH.addEventListener(t,e=>e.stopPropagation()));
+let mxEM=false,mxTAP=null,mxSHI=[],mxIDX={},mxTP=null;
+const mxHas=i=>parseFloat(i.curr_stock)>0;
+
+function mxBuild(){
+  mxIDX={};const l=mpLoad();
+  itemMaster.forEach(it=>{
+    const loc=String(it.location||'').trim();if(!loc)return;
+    const h=mpParse(l,loc);if(!h)return;
+    const k=h.q.n+'|'+h.c;(mxIDX[k]=mxIDX[k]||[]).push({it,b:h.b});
+  });
+}
+const mxItems=(r,c)=>mxIDX[r.n+'|'+c]||[];
+function mxRect(r,c){
+  if(r.gd)return{x:r.x,y:r.y,w:r.w,h:r.h};
+  const v=r.o?r.o==='v':r.h>=r.w,k=r.r?r.s-c+1:c;
+  return v?{x:r.x,y:r.y+(k-1)*r.h/r.s,w:r.w,h:r.h/r.s}:{x:r.x+(k-1)*r.w/r.s,y:r.y,w:r.w/r.s,h:r.h};
+}
+function mxState(r,c){
+  const n=mpBins(r,c),li=mxItems(r,c).filter(o=>mxHas(o.it)),
+    used=new Set(li.filter(o=>o.b>=1&&o.b<=n).map(o=>o.b));
+  let extra=li.filter(o=>!(o.b>=1&&o.b<=n)).length;const f=[];
+  for(let b=1;b<=n;b++){let u=used.has(b);if(!u&&extra>0){u=true;extra--}f.push(u)}
+  return f;
+}
+function mxPaint(){
+  ['mpEmg','mpTapG'].forEach(id=>{const o=mq(id);if(o)o.remove()});
+  const chip=mq('mpEmn');
+  if(!mq('mpBack').classList.contains('open')||!itemMaster.length){chip.style.display='none';return}
+  const l=mpLoad(),anchor=mxS.querySelector('circle');
+  if(mxEM){
+    let h='',eb=0,tb=0;
+    l.racks.forEach(r=>{
+      if(r.gd)return;
+      const v=r.o?r.o==='v':r.h>=r.w;
+      for(let c=1;c<=r.s;c++){
+        const f=mxState(r,c),n=f.length,e=f.filter(u=>!u).length,q=mxRect(r,c);eb+=e;tb+=n;
+        if(e>0){const all=e===n;
+          h+=`<rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" fill="${all?'#22c55e':'#f59e0b'}" fill-opacity="${all?.5:.35}" stroke="${all?'#15803d':'#b45309'}" stroke-width=".8"/>`}
+        f.forEach((u,j)=>{
+          const m=2,t=4,sw=((v?q.h:q.w)-m*2)/n,
+            sx=v?q.x+q.w-t-2:q.x+m+j*sw+.5,sy=v?q.y+m+j*sw+.5:q.y+q.h-t-2,
+            w=v?t:sw-1,hh=v?sw-1:t;
+          h+=`<rect x="${sx}" y="${sy}" width="${Math.max(.5,w)}" height="${Math.max(.5,hh)}" rx="1" fill="${u?'#334155':'#22c55e'}" fill-opacity="${u?.75:1}"/>`});
+      }
+    });
+    const g=document.createElementNS(mxNS,'g');g.id='mpEmg';g.style.pointerEvents='none';g.innerHTML=h;
+    anchor?mxS.insertBefore(g,anchor):mxS.appendChild(g);
+    chip.textContent='🟩 Empty bins: '+eb+' / '+tb;chip.style.display='block';
+  }else chip.style.display='none';
+  if(mxTAP){
+    const q=mxRect(mxTAP.r,mxTAP.c),g=document.createElementNS(mxNS,'g');
+    g.id='mpTapG';g.style.pointerEvents='none';
+    g.innerHTML=`<rect x="${q.x-1.5}" y="${q.y-1.5}" width="${q.w+3}" height="${q.h+3}" rx="4" fill="#2563eb" fill-opacity=".22" stroke="#1d4ed8" stroke-width="3"/>`;
+    mxS.appendChild(g);
+  }
+}
+// mpDraw / mpDrawMulti ke baad yahi chalta hai
+function mpOv(){mxTAP=null;mxSH.classList.remove('on');mxBuild();mxPaint()}
+function mxClose(){mxTAP=null;mxSH.classList.remove('on');const o=mq('mpTapG');if(o)o.remove()}
+
+function mxHit(p){
+  const l=mpLoad(),pad=MP.vb.w/(mxS.clientWidth||1)*14;let best=null,bd=1e9;
+  l.racks.forEach(r=>{
+    const dx=Math.max(r.x-p.x,0,p.x-(r.x+r.w)),dy=Math.max(r.y-p.y,0,p.y-(r.y+r.h)),d=Math.hypot(dx,dy);
+    if(d<=pad&&d<bd){bd=d;best=r}
+  });
+  if(!best)return null;const r=best;if(r.gd)return{r,c:1};
+  const v=r.o?r.o==='v':r.h>=r.w,t=v?(p.y-r.y)/r.h:(p.x-r.x)/r.w,k=Math.min(r.s,Math.max(1,Math.floor(t*r.s)+1));
+  return{r,c:r.r?r.s-k+1:k};
+}
+function mxOpen(h){
+  const r=h.r,c=h.c,st=mxItems(r,c).filter(o=>mxHas(o.it));mxSHI=[];
+  const row=o=>{mxSHI.push(o.it);const u=o.it.uom||o.it.unit||'';
+    return `<div class="mps-r" data-k="${mxSHI.length-1}"><div class="mps-n">${lmEsc(o.it.name)}</div><div class="mps-m"><span class="mps-s">${lmEsc(o.it.sap)}</span><span class="mps-q">STK- ${lmEsc((o.it.curr_stock+' '+u).trim())}</span></div></div>`};
+  const hd=(t,e)=>`<div class="mps-h${e?' em':''}"><span>${lmEsc(t)}</span>${e?'<b>Empty</b>':''}</div>`;
+  let html='';
+  if(r.gd)html+=hd(r.n,!st.length)+st.map(row).join('');
+  else{
+    const n=mpBins(r,c);
+    for(let b=1;b<=n;b++){const li=st.filter(o=>o.b===b);html+=hd(mpCode(r,c,b),!li.length)+li.map(row).join('')}
+    const nb=st.filter(o=>!(o.b>=1&&o.b<=n));
+    if(nb.length)html+=hd(mpCode(r,c,0).slice(0,-2))+nb.map(row).join('');
+  }
+  mxSH.innerHTML=html;mxSH.classList.add('on');mxSH.scrollTop=0;
+}
+// item par tap = normal card me kholo
+mxSH.addEventListener('click',e=>{
+  const r=e.target.closest('.mps-r');if(!r)return;
+  const it=mxSHI[+r.dataset.k];if(!it)return;
+  closeMap();if(html5QrCode)closeScanner();
+  ddItems=[it];pickItem(0);
+});
+// tap detect
+mxZ.addEventListener('pointerdown',e=>{
+  if(e.target.closest('.mpz-b,#mpSheet'))return;
+  if(Object.keys(MP.pts).length>1){if(mxTP)mxTP.m=true;return}
+  mxTP={x:e.clientX,y:e.clientY,t:performance.now(),m:false};
+});
+mxZ.addEventListener('pointerup',e=>{
+  const t=mxTP;mxTP=null;
+  if(!t||t.m||e.target.closest('.mpz-b,#mpSheet'))return;
+  if(Math.hypot(e.clientX-t.x,e.clientY-t.y)>=8||performance.now()-t.t>500)return;
+  if(!itemMaster.length)return;
+  mxBuild();
+  const h=mxHit(mpPt(e.clientX,e.clientY));
+  if(!h){mxClose();return}
+  mxTAP=h;mxOpen(h);mxPaint();
+});
+mq('mpEm').onclick=()=>{mxEM=!mxEM;mq('mpEm').classList.toggle('on',mxEM);mxBuild();mxPaint()};
 
 renderStats();
 if (currentItem && !addItemMode) renderItem();
