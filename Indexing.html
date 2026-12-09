@@ -3,8 +3,8 @@
 
 <head>
   <meta charset="UTF-8">
-<script>
-  if (!sessionStorage.getItem('loggedIn')) {
+<script>if (!sessionStorage.getItem('loggedIn')) {
+    if (location.hash.indexOf('#gp=') === 0) { try { localStorage.setItem('gpPending', location.hash.slice(4)); } catch (e) {} }
     document.documentElement.style.display = 'none';
     window.stop();
     window.location.replace('index.html');
@@ -2711,7 +2711,7 @@ body.loading .upload-zone { opacity: 0.45; }
 #gpOv .gp-lb{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 4px 10px rgba(37,99,235,.28);display:flex;align-items:center;justify-content:center;font-size:14px}
 #gpOv .gp-tt{flex:1;font-size:15px;font-weight:700;letter-spacing:-.3px}
 #gpOv .gp-tt span{color:var(--accent)}
-#gpOv .gp-cnt{display:flex;flex-direction:column;padding:4px 9px;border-radius:7px;background:var(--surface2);border:1px solid rgba(37,99,235,.25)}
+#gpOv .gp-cnt{display:flex;flex-direction:column;align-items:center;text-align:center;padding:4px 9px;border-radius:7px;background:var(--surface2);border:1px solid rgba(37,99,235,.25)}
 #gpOv .gp-cnt b{font:700 14px 'JetBrains Mono',monospace;color:var(--accent);line-height:1.1}
 #gpOv .gp-cnt small{font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;color:var(--muted);line-height:1.1}
 #gpOv .gp-cl{width:34px;height:34px;padding:0;border-radius:10px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-size:16px;cursor:pointer}
@@ -2719,6 +2719,7 @@ body.loading .upload-zone { opacity: 0.45; }
 #gpOv .gp-bd{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:0 12px 12px;-webkit-overflow-scrolling:touch}
 #gpOv .gp-bd{scrollbar-width:none;-ms-overflow-style:none}
 #gpOv .gp-bd::-webkit-scrollbar{display:none;width:0;height:0}
+#gpOv .gp-fix{position:sticky;top:0;z-index:5;display:flex;flex-direction:column;gap:10px;margin:0 -12px;padding:0 12px 10px;background:var(--surface)}
 
 /* inputs / selects */
 #gpOv input,#gpOv select{margin:0;height:40px;padding:0 10px;border:1.5px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);font:500 13px 'Inter',sans-serif;outline:none;min-width:0}
@@ -2786,8 +2787,7 @@ body.loading .upload-zone { opacity: 0.45; }
 #gpOv .gp-md{flex:1 1 auto;min-width:0;display:grid;grid-template-columns:repeat(3,auto);gap:2px;padding:3px;height:44px;background:var(--surface2);border:1px solid var(--border);border-radius:12px}
 #gpOv .gp-md button{height:100%;padding:0 8px;border:0;border-radius:9px;background:transparent;color:var(--muted);font:700 11.5px 'Inter',sans-serif;white-space:nowrap;cursor:pointer;transition:background .2s,color .2s}
 #gpOv .gp-md button.on{background:var(--accent);color:#fff;box-shadow:0 2px 8px rgba(37,99,235,.28)}
-#gpOv .gp-rs{flex:0 0 44px;width:44px;height:44px;padding:0;border-radius:12px;border:1.5px solid var(--border);background:var(--surface2);color:var(--muted);display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
-#gpOv .gp-rs svg{width:18px;height:18px}
+#gpOv .gp-rs{flex:0 0 auto;height:44px;padding:0 14px;border-radius:12px;border:1.5px solid var(--border);background:var(--surface2);color:var(--muted);font:700 12.5px 'Inter',sans-serif;white-space:nowrap;display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #gpOv .gp-rs:active{transform:scale(.94)}
 #gpOv .gp-go{flex:0 0 auto;height:44px;padding:0 16px;border:0;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font:700 13.5px 'Inter',sans-serif;white-space:nowrap;box-shadow:0 6px 16px rgba(37,99,235,.28);cursor:pointer}
 #gpOv .gp-go:active{transform:scale(.97)}
@@ -2804,6 +2804,7 @@ body.loading .upload-zone { opacity: 0.45; }
   #gpOv .gp-ft{gap:5px}
   #gpOv .gp-f label{font-size:9px}
 }
+.signature{align-items:flex-end}.qr{width:24mm;height:24mm}
 </style>
 </head>
 
@@ -10461,41 +10462,44 @@ if (currentItem && !addItemMode) renderItem();
     </div>
 
     <div class="gp-bd">
-      <!-- Person + Route + Date --><div class="gp-top">
-  <div class="gp-pw">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-    <input class="gp-pn" placeholder="Person name" aria-label="Person name" autocomplete="off">
-  </div>
-  <div class="gp-r1">
-    <div class="gp-f">
-      <label>From</label>
-      <select class="gp-s" aria-label="From"><option>N001</option><option>N004</option><option>N007</option></select>
-    </div>
-    <button type="button" class="gp-sw" aria-label="Swap">⇄</button>
-    <div class="gp-f">
-      <label>To</label>
-      <select class="gp-s" aria-label="To"><option>N004</option><option>N001</option><option>N007</option></select>
-    </div>
-        <div class="gp-f">
-      <label>Date</label>
-      <div class="gp-dw">
-<span id="gpDtTxt"></span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-        
-	<input class="gp-dt" id="gpDt" type="date" aria-label="Date">
-      </div>
-    </div>
-  </div>
-</div>
+           <div class="gp-fix">
 
-      <div class="gp-sr">
-        <span>🔍</span>
-        <input placeholder="Search SAP code or Desc..." aria-label="Search item">
-        <button type="button" aria-label="Scan">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linefcap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
-        </button>
-      </div>
+        <!-- Person + Route + Date -->
+        <div class="gp-top">
+          <div class="gp-pw">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <input class="gp-pn" placeholder="Person name" aria-label="Person name" autocomplete="off">
+          </div>
+          <div class="gp-r1">
+            <div class="gp-f">
+              <label>From</label>
+              <select class="gp-s" aria-label="From"><option>N001</option><option>N004</option><option>N007</option></select>
+            </div>
+            <button type="button" class="gp-sw" aria-label="Swap">⇄</button>
+            <div class="gp-f">
+              <label>To</label>
+              <select class="gp-s" aria-label="To"><option>N004</option><option>N001</option><option>N007</option></select>
+            </div>
+            <div class="gp-f">
+              <label>Date</label>
+              <div class="gp-dw">
+                <span id="gpDtTxt"></span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                <input class="gp-dt" id="gpDt" type="date" aria-label="Date">
+              </div>
+            </div>
+          </div>
+        </div>
 
+        <div class="gp-sr">
+          <span>🔍</span>
+          <input placeholder="Search SAP code or Desc..." aria-label="Search item">
+          <button type="button" aria-label="Scan">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+          </button>
+        </div>
+
+      </div>
       <!-- Item 1 -->
       <div class="gp-it">
         <div class="gp-a">
@@ -10531,10 +10535,7 @@ if (currentItem && !addItemMode) renderItem();
       </div>
     </div>
 <div class="gp-ft">
-  <div class="gp-md"><button type="button" class="on">Dono</button><button type="button">Transfer</button><button type="button">Gate Pass</button></div>
-  <button type="button" class="gp-rs" aria-label="Reset">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><polyline points="3 4 3 10 9 10"/></svg>
-  </button>
+  <div class="gp-md"><button type="button" class="on">Dono</button><button type="button">Transfer</button><button type="button">Gate Pass</button></div><button type="button" class="gp-rs">Reset</button>
   <button type="button" class="gp-go">🖨️ Submit</button>
 </div>
     </div>
@@ -10563,6 +10564,246 @@ if (currentItem && !addItemMode) renderItem();
   box.addEventListener('dblclick', paint);
   paint();
 
+})();
+
+/* ═══ GATE PASS logic (sirf localStorage, kahin save nahi) ═══ */
+(function(){
+const O=document.getElementById('gpOv'),$=s=>O.querySelector(s),K='gpState',LOCS=['N001','N004','N007'];
+const pn=$('.gp-pn'),[FR,TO]=O.querySelectorAll('.gp-s'),DT=$('#gpDt'),Q=$('.gp-sr input'),SC=$('.gp-sr button'),
+  BD=$('.gp-bd'),CNT=$('.gp-cnt b'),MD=[...O.querySelectorAll('.gp-md button')];
+O.querySelectorAll('.gp-it').forEach(e=>e.remove());
+const L=document.createElement('div');L.style.display='contents';BD.appendChild(L);
+
+let S={p:'',f:FR.value,t:TO.value,m:0,it:[]},gpScan=false;
+try{const j=JSON.parse(localStorage.getItem(K));if(j&&Array.isArray(j.it))S=j}catch(e){}
+pn.value=S.p;FR.value=S.f;TO.value=S.t;
+
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+const master=s=>itemMaster.find(i=>String(i.sap).trim()===s);
+const opt=v=>LOCS.map(l=>`<option${l===v?' selected':''}>${l}</option>`).join('');
+const TRASH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
+
+/* ── list render ── */
+function row(x,i){
+  const it=master(x.s),loc=it&&it.location&&it.location.trim()?lmEsc(it.location):'—',st=it?phStock(it):'';
+  return `<div class="gp-it" data-i="${i}"><div class="gp-a"><div class="gp-n">${lmEsc(x.n)}</div><button type="button" class="gp-d" data-a="d" aria-label="Delete">${TRASH}</button></div>
+  <div class="gp-c"><span class="gp-sap">${lmEsc(x.s)}</span><span class="gp-sp"></span>
+  <div class="gp-q"><button type="button" data-a="m">−</button><input value="${x.q}" inputmode="decimal"><button type="button" data-a="p">+</button></div>
+  <div class="gp-rt"><select data-a="f">${opt(x.f)}</select>→<select data-a="t">${opt(x.t)}</select></div></div>
+  <hr class="gp-ln"><div class="gp-tx"><span>📍 Loc <b>${loc}</b></span><span>📦 Stock <b>${st===''||st==null?0:lmEsc(st)}</b></span></div></div>`;
+}
+function R(scroll){
+  L.innerHTML=S.it.length?S.it.map(row).join(''):'<div class="dd-empty">Search ya scan karke item add karo</div>';
+  CNT.textContent=S.it.length;save();
+  if(scroll)BD.scrollTo({top:BD.scrollHeight,behavior:'smooth'});
+}
+function push(s,n){
+  const it=master(s);if(!it&&!n)return false;
+  const f=FR.value,t=TO.value,d=S.it.find(x=>x.s===s&&x.f===f&&x.t===t);
+  if(d)d.q=Math.round((+d.q+1)*1000)/1000;else S.it.push({s:it?String(it.sap).trim():s,n:it?it.name:n,q:1,f,t});
+  return true;
+}
+
+/* ── row events ── */
+L.addEventListener('click',e=>{
+  const b=e.target.closest('button'),r=e.target.closest('.gp-it');if(!b||!r)return;
+  const i=+r.dataset.i,x=S.it[i],a=b.dataset.a;
+  if(a==='d'){S.it.splice(i,1);R();return}
+  x.q=Math.max(1,Math.round((+x.q+(a==='p'?1:-1))*1000)/1000);r.querySelector('input').value=x.q;save();
+});
+L.addEventListener('input',e=>{const r=e.target.closest('.gp-it');if(r&&e.target.tagName==='INPUT'){S.it[+r.dataset.i].q=parseFloat(e.target.value)||0;save()}});
+L.addEventListener('change',e=>{const r=e.target.closest('.gp-it');if(r&&e.target.tagName==='SELECT'){S.it[+r.dataset.i][e.target.dataset.a]=e.target.value;save()}});
+
+/* ── top fields ── */
+const cap=s=>s.toLowerCase().replace(/(^|[\s-])([a-z])/g,(m,a,b)=>a+b.toUpperCase());
+pn.addEventListener('input',()=>{
+  const pos=pn.selectionStart,v=cap(pn.value);
+  if(v!==pn.value){pn.value=v;try{pn.setSelectionRange(pos,pos)}catch(e){}}
+  S.p=pn.value;save();
+});
+FR.addEventListener('change',()=>{S.f=FR.value;save()});
+TO.addEventListener('change',()=>{S.t=TO.value;save()});
+$('.gp-sw').onclick=()=>{const a=FR.value;FR.value=TO.value;TO.value=a;S.f=FR.value;S.t=TO.value;save()};
+const paintMd=()=>MD.forEach((b,i)=>b.classList.toggle('on',i===S.m));
+MD.forEach((b,i)=>b.onclick=()=>{S.m=i;save();paintMd()});
+$('.gp-rs').onclick=()=>{
+  if(!S.it.length&&!S.p)return;
+  if(!confirm('Poori list hata dein?'))return;
+  S={p:'',f:FR.value,t:TO.value,m:0,it:[]};pn.value='';paintMd();R();
+};
+
+/* ── search (main search jaisa) ── */
+const D=document.createElement('div');
+D.style.cssText='position:fixed;z-index:9500;display:none;max-height:45vh;overflow-y:auto;background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:0 12px 40px rgba(15,23,42,.18);touch-action:pan-y;overscroll-behavior:contain';
+document.body.appendChild(D);
+let res=[];
+function find(v){
+  const q=v.toLowerCase().trim(),qn=q.replace(/[-\s]/g,''),np=/^\d+$/.test(v)?padSAP(v).toLowerCase():null,w=q.split(/\s+/).filter(Boolean);
+  const sc=i=>{const n=i.name.toLowerCase();return n===q?3:n.startsWith(q)?2:n.includes(q)?1:0};
+  return itemMaster.filter(i=>{
+    const s=String(i.sap).toLowerCase(),n=i.name.toLowerCase();
+    return s.includes(q)||(np&&s.includes(np))||n.includes(q)||n.replace(/[-\s]/g,'').includes(qn)||(w.length>1&&w.every(x=>n.includes(x)));
+  }).sort((a,b)=>sc(b)-sc(a)).slice(0,25);
+}
+function show(){
+  const v=Q.value.trim();if(!v){D.style.display='none';return}
+  res=find(v);
+  D.innerHTML=res.length?res.map((i,k)=>{const hl=i.location&&i.location.trim(),hs=lmHasStock(i);
+    return `<div class="dd-item" data-k="${k}"><div style="flex:1;min-width:0"><div class="dd-name">${highlight(i.name,v)}</div><div class="dd-sap-row"><span class="dd-sap">${highlight(String(i.sap),v)}</span><span class="dd-stock-badge ${hs?'has':'no'}">${hs?'📦 '+lmEsc(i.curr_stock):'No Stock'}</span></div></div><span class="dd-loc-badge ${hl?'has':'no'}">${hl?'📍 '+lmEsc(i.location):'No Loc'}</span></div>`}).join('')
+    :`<div class="dd-empty">${itemMaster.length?'No results':'Data load ho raha hai…'}</div>`;
+  const r=Q.getBoundingClientRect();
+  D.style.width=r.width+'px';D.style.left=r.left+'px';D.style.top=(r.bottom+6)+'px';D.style.display='block';
+}
+function pickRes(k){
+  const i=res[k];if(!i)return;
+  push(String(i.sap).trim());Q.value='';D.style.display='none';R(true);
+}
+Q.addEventListener('input',show);
+Q.addEventListener('focus',show);
+Q.addEventListener('blur',()=>setTimeout(()=>D.style.display='none',200));
+Q.addEventListener('keydown',e=>{if(e.key==='Enter'&&D.style.display==='block'){e.preventDefault();pickRes(0)}});
+D.addEventListener('mousedown',e=>e.preventDefault());
+D.addEventListener('click',e=>{const r=e.target.closest('.dd-item');if(r)pickRes(+r.dataset.k)});
+window.addEventListener('resize',()=>D.style.display='none');
+
+/* ── scanner (single + bulk) ── */
+const ALL=document.createElement('button');
+ALL.type='button';ALL.className='scan-map-btn';ALL.textContent='➕ Add all';ALL.style.display='none';
+document.getElementById('scanBulkBar').insertBefore(ALL,document.querySelector('#scanBulkBar .bulk-tg'));
+
+function addAny(v){
+  v=String(v||'').trim();if(!v)return;
+  const d=v.replace(/\D/g,''),sap=/^\d{9,10}$/.test(d)?padSAP(d):'';
+  const it=(sap&&master(sap))||(!sap&&find(v)[0]);
+  if(!it){showToast('Item master me nahi mila: '+v,'amber');return}
+  push(String(it.sap).trim());R(true);showToast('Added: '+it.name,'green');
+}
+const _fill=window.fillNotifSearchField;
+window.fillNotifSearchField=function(v){return gpScan?addAny(v):_fill.apply(this,arguments)};
+
+SC.onclick=()=>{
+  gpScan=true;openScanner('notifSearchBox');
+  if(!html5QrCode)gpScan=false;else ALL.style.display='inline-flex';
+};
+/* bulk list: row tap = add karo, scanner khula rahe */
+document.getElementById('scanCandidatesList').addEventListener('click',e=>{
+  if(!gpScan)return;
+  const r=e.target.closest('.cand-row');if(!r)return;
+  e.stopPropagation();
+  if(r._c&&r._c.sap&&push(r._c.sap)){R(true);r.style.opacity='.4'}
+},true);
+ALL.onclick=()=>{
+  const a=scanListItems.filter(c=>c.sap);
+  a.forEach(c=>push(c.sap));R(true);
+  closeScanner();showToast(a.length+' items add hue','green');
+};
+const _cs=window.closeScanner;
+window.closeScanner=function(){ALL.style.display='none';setTimeout(()=>gpScan=false,0);return _cs.apply(this,arguments)};
+
+/* ── print (internal transfer wala layout) ── */
+const H='<tr><th>S.N</th><th>SAP CODE</th><th>DESCRIPTION</th><th>REQUIRED QTY</th><th>UNIT</th></tr>';
+const HD='<h2>BALAJI ACTION BUILDWELL PVT. LTD.</h2><div style="text-align:center;font-size:12px">C-34 &amp; 34A, Phase III, Eldeco Sidcul Industrial Park, Sitarganj, Udham Singh Nagar.</div>';
+function trows(r){return r.map((x,i)=>{const it=master(x.s);return `<tr><td align=center>${i+1}</td><td align=center>${lmEsc(x.s)}</td><td align=center>${lmEsc(x.n)}</td><td align=center>${x.q}</td><td align=center>${lmEsc(it&&it.uom||'EA')}</td></tr>`}).join('')}
+function pages(h){
+  let o='',i=0,p=0;
+  while(i<h.length){
+    const c=p?'page next-page':'page',a=h[i];
+    if(a.big){o+=`<div class="${c}"><div class="half full-half">${a.h}</div></div>`;i++}
+    else{const b=h[i+1];
+      if(b&&!b.big){o+=`<div class="${c}"><div class="half">${a.h}</div><div class="half">${b.h}</div></div>`;i+=2}
+      else{o+=`<div class="${c}"><div class="half">${a.h}</div></div>`;i++}}
+    p++;
+  }
+  return o;
+}
+
+function qrImg(k){
+  const enc=[encodeURIComponent(S.p.trim()),DT.value||'',k.f,k.t,k.r.map(x=>x.s+'*'+x.q).join('_')].join('~');
+  const url=location.origin+location.pathname+'#gp='+enc;
+  const box=document.createElement('div');
+  try{new QRCode(box,{text:url,width:240,height:240,correctLevel:QRCode.CorrectLevel.L})}catch(e){return ''}
+  const c=box.querySelector('canvas');
+  return c?`<img class="qr" src="${c.toDataURL('image/png')}">`:'';
+}
+
+function doPrint(){
+  if(!S.it.length)return showToast('Pehle item add karo','red');
+  if(S.m!==1&&!S.p.trim()){showToast('Gate Pass ke liye Person Name daalo','red');pn.focus();return}
+  for(const x of S.it){
+    if(!(+x.q>0))return showToast('Qty sahi daalo: '+x.n,'red');
+    if(x.f===x.t)return showToast('From aur To same hai: '+x.n,'red');
+  }
+  const date=(DT.value||'').split('-').reverse().join('/'),name=lmEsc(S.p.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()));
+  const g={};S.it.forEach(x=>(g[x.f+'>'+x.t]=g[x.f+'>'+x.t]||{f:x.f,t:x.t,r:[]}).r.push(x));
+  let halves=[];
+  Object.values(g).forEach(k=>{
+    const rows=trows(k.r),big=k.r.length>8;
+const qr=qrImg(k);
+    const T={big,h:`${HD}<h3>INTERNAL TRANSFER</h3><p>( From : ${k.f} &rarr; To : ${k.t} )<span style="float:right">Date : ${date}</span></p><table>${H}${rows}</table><div class="signature"><div>Required By</div><div>Issued By</div><div>Received By</div>${qr}</div>`};
+    const G={big,h:`${HD}<div style="text-align:center"><h3>GATE PASS</h3>( From : ${k.f} &rarr; To : ${k.t} )</div><p style="line-height:1.8">Please Allow Mr. : <b>${name}</b><span style="float:right">Date : ${date}</span></p><table>${H}${rows}</table><div class="signature"><div>Prepared By</div><div>Approved By</div><div>Security</div></div>`};
+    halves=halves.concat(S.m===1?[T]:S.m===2?[G,G]:[T,G,G]);
+  });
+  const w=window.open('','','width=900,height=650');
+  if(!w){showToast('Popup block hai — popups allow karo','amber');return}
+  w.document.write(`<html><head><title>Gate Pass</title><style>
+@page{margin:8mm 10mm;size:A4}body{font-family:Arial;padding:5px}
+h2{text-align:center;margin-bottom:3px;font-weight:300;letter-spacing:.5px}h3{text-align:center;margin-bottom:3px;font-weight:500}
+table{width:100%;border-collapse:collapse;margin-top:10px}th,td{border:1px solid #000;padding:6px;font-size:13px}th{background:#eee}
+.signature{margin-top:40px;display:flex;justify-content:space-between}
+.page{display:flex;flex-direction:column;height:270mm}.half{height:50%;box-sizing:border-box}.half+.half{padding-top:10mm}
+.half.full-half{height:100%}.next-page{page-break-before:always}
+@media print{.half{break-inside:avoid}tr{break-inside:avoid}}
+</style></head><body>${pages(halves)}</body></html>`);
+  w.document.close();w.focus();setTimeout(()=>w.print(),300);
+}
+$('.gp-go').onclick=doPrint;
+
+/* ── QR se form fill ── */
+const GP_SWAP=false;   // true = From/To ulta bharo
+window.gpApply=function(raw){
+  const a=String(raw).split('~');
+  if(a.length<5){showToast('QR galat hai','red');return}
+  let nm='';try{nm=decodeURIComponent(a[0])}catch(e){nm=a[0]}
+  let f=LOCS.includes(a[2])?a[2]:FR.value,t=LOCS.includes(a[3])?a[3]:TO.value;
+  if(GP_SWAP){const x=f;f=t;t=x}
+  const it=[];let miss=0;
+  a[4].split('_').forEach(z=>{
+    const p=z.split('*'),m=master(p[0]);
+    if(!m){miss++;return}
+    it.push({s:String(m.sap).trim(),n:m.name,q:parseFloat(p[1])||1,f,t});
+  });
+  S={p:nm,f,t,m:S.m,it};
+  pn.value=nm;FR.value=f;TO.value=t;
+  if(/^\d{4}-\d{2}-\d{2}$/.test(a[1])){DT.value=a[1];DT.dispatchEvent(new Event('change'))}
+  paintMd();R();O.classList.add('show');
+  showToast(it.length+' items fill hue'+(miss?' · '+miss+' master me nahi mile':''),miss?'amber':'green');
+};
+
+/* mobile camera / link se aaya hash */
+function intake(){
+  let q=null;const h=location.hash;
+  if(h.indexOf('#gp=')===0)q=h.slice(4);
+  try{const p=localStorage.getItem('gpPending');if(p){if(!q)q=p;localStorage.removeItem('gpPending')}}catch(e){}
+  if(!q)return;
+  history.replaceState(null,'',location.pathname+location.search);
+  let n=0;(function w(){
+    if(dataReady)window.gpApply(q);
+    else if(n++<60)setTimeout(w,300);
+    else showToast('Data load nahi hua, QR dobara scan karo','red');
+  })();
+}
+window.addEventListener('hashchange',intake);
+intake();
+
+/* app ke andar ke scanner se QR scan */
+const _osd=window.onScanDecoded;
+window.onScanDecoded=function(t){
+  const i=String(t).indexOf('#gp=');
+  if(i>-1&&html5QrCode){scanFeedback();closeScanner();window.gpApply(String(t).slice(i+4));return}
+  return _osd.apply(this,arguments);
+};
+
+paintMd();R();
 })();
 </script>
 </body>
