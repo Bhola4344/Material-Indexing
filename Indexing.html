@@ -2701,6 +2701,105 @@ body.loading .upload-zone { opacity: 0.45; }
   background:rgba(37,99,235,.28);color:#bfdbfe;
   border:1px solid rgba(96,165,250,.5);
 }
+
+/* ═══ GATE PASS ═══ */
+#gpOv{position:fixed;inset:0;z-index:9000;display:none;align-items:stretch;justify-content:center;padding:10px 0 0;background:rgba(15,23,42,.55)}
+#gpOv.show{display:flex}
+#gpOv *{box-sizing:border-box}
+#gpOv .gp-box{width:100%;max-width:600px;height:100%;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-bottom:0;border-radius:14px 14px 0 0;box-shadow:0 -8px 30px rgba(15,23,42,.25);overflow:hidden;font-size:13px}
+#gpOv .gp-h{display:flex;align-items:center;gap:9px;padding:14px 14px 10px;flex-shrink:0}
+#gpOv .gp-lb{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 4px 10px rgba(37,99,235,.28);display:flex;align-items:center;justify-content:center;font-size:14px}
+#gpOv .gp-tt{flex:1;font-size:15px;font-weight:700;letter-spacing:-.3px}
+#gpOv .gp-tt span{color:var(--accent)}
+#gpOv .gp-cnt{display:flex;flex-direction:column;padding:4px 9px;border-radius:7px;background:var(--surface2);border:1px solid rgba(37,99,235,.25)}
+#gpOv .gp-cnt b{font:700 14px 'JetBrains Mono',monospace;color:var(--accent);line-height:1.1}
+#gpOv .gp-cnt small{font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;color:var(--muted);line-height:1.1}
+#gpOv .gp-cl{width:34px;height:34px;padding:0;border-radius:10px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-size:16px;cursor:pointer}
+
+#gpOv .gp-bd{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:0 12px 12px;-webkit-overflow-scrolling:touch}
+#gpOv .gp-bd{scrollbar-width:none;-ms-overflow-style:none}
+#gpOv .gp-bd::-webkit-scrollbar{display:none;width:0;height:0}
+
+/* inputs / selects */
+#gpOv input,#gpOv select{margin:0;height:40px;padding:0 10px;border:1.5px solid var(--border);border-radius:10px;background:var(--surface);color:var(--text);font:500 13px 'Inter',sans-serif;outline:none;min-width:0}
+#gpOv input:focus,#gpOv select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(37,99,235,.1)}
+#gpOv input::placeholder{color:var(--muted);font-weight:500}
+
+/* top card: person + route + date */
+#gpOv .gp-top{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--border);border-radius:14px;background:var(--surface2)}
+/* person name + icon */
+#gpOv .gp-pw{position:relative}
+#gpOv .gp-pw svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:var(--accent);pointer-events:none}
+#gpOv .gp-pn{width:100%;font-size:14px;font-weight:600;padding:0 12px 0 38px}
+
+/* From / To / Date with labels */
+#gpOv .gp-r1{display:grid;grid-template-columns:minmax(0,1fr) 34px minmax(0,1fr) 124px;align-items:end;gap:6px}
+#gpOv .gp-f{display:flex;flex-direction:column;gap:4px;min-width:0}
+#gpOv .gp-f label{font-size:9.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);padding-left:4px}
+#gpOv .gp-sw{margin-bottom:3px}
+#gpOv .gp-s{width:100%;padding:0 6px;text-align:center;text-align-last:center;font:700 12.5px 'JetBrains Mono',monospace;letter-spacing:.2px;color:var(--accent);background:rgba(37,99,235,.06);border-color:rgba(37,99,235,.35);-webkit-appearance:none;appearance:none;cursor:pointer}
+#gpOv .gp-sw{width:34px;height:34px;padding:0;border:1px solid var(--border);border-radius:50%;background:var(--surface);color:var(--accent);font-size:15px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .2s}
+#gpOv .gp-sw:active{transform:rotate(180deg) scale(.92)}
+#gpOv .gp-dt{width:100%;padding:0 6px;font:600 12px 'Inter',sans-serif;text-align:center}
+
+/* search */
+#gpOv .gp-sr{position:relative}
+#gpOv .gp-sr>span{position:absolute;left:13px;top:50%;transform:translateY(-50%);font-size:16px;pointer-events:none}
+#gpOv .gp-sr input{width:100%;height:46px;padding:0 46px 0 40px;border:2px solid var(--border);border-radius:14px;font-size:15px}
+#gpOv .gp-sr input:focus{box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+#gpOv .gp-sr button{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:30px;height:30px;padding:0;border:0;background:none;color:var(--accent);cursor:pointer;display:flex;align-items:center;justify-content:center}
+#gpOv .gp-sr button svg{width:19px;height:19px}
+
+/* item */
+#gpOv .gp-it{display:flex;flex-direction:column;gap:9px;padding:12px;border:1px solid var(--border);border-radius:14px;background:var(--surface);box-shadow:var(--card-shadow)}
+#gpOv .gp-a{display:flex;align-items:flex-start;gap:8px}
+#gpOv .gp-n{flex:1;min-width:0;font-size:13px;font-weight:600;line-height:1.4;word-break:break-word}
+#gpOv .gp-d{width:30px;height:30px;padding:0;border-radius:8px;border:1px solid rgba(220,38,38,.3);background:rgba(220,38,38,.06);color:var(--red);cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent;transition:transform .12s,background .15s}
+#gpOv .gp-d:active{transform:scale(.92);background:rgba(220,38,38,.16)}
+#gpOv .gp-d svg{width:15px;height:15px}
+#gpOv .gp-c{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#gpOv .gp-sap{flex-shrink:0;padding:5px 10px;border-radius:20px;background:rgba(8,145,178,.08);border:1.5px solid rgba(8,145,178,.4);color:var(--accent2);font:600 11px/1 'JetBrains Mono',monospace}
+#gpOv .gp-sp{flex:1;min-width:0}
+
+/* qty */
+#gpOv .gp-q{display:flex;align-items:center;gap:3px;flex-shrink:0;background:var(--surface2);border:1px solid var(--border);border-radius:24px;padding:2px}
+#gpOv .gp-q button{width:30px;height:30px;padding:0;border-radius:50%;border:0;background:var(--surface);box-shadow:0 1px 3px rgba(15,23,42,.14);color:var(--text);font-size:17px;font-weight:700;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#gpOv .gp-q button:active{transform:scale(.9)}
+#gpOv .gp-q input{width:42px;height:30px;padding:0;border:0;background:transparent;border-radius:0;text-align:center;font:700 14px 'JetBrains Mono',monospace}
+#gpOv .gp-q input:focus{box-shadow:none}
+
+/* item from -> to */
+#gpOv .gp-rt{display:flex;align-items:center;gap:4px;flex-shrink:0;color:var(--muted);font-size:13px}
+#gpOv .gp-rt select{width:62px;height:34px;padding:0 4px;text-align:center;text-align-last:center;border-radius:9px;border:1.5px solid rgba(37,99,235,.35);background:rgba(37,99,235,.06);color:var(--accent);font:700 12px 'JetBrains Mono',monospace;-webkit-appearance:none;appearance:none}
+
+/* loc / stock text */
+#gpOv .gp-ln{border:0;border-top:1.5px dashed var(--border);margin:0}
+#gpOv .gp-tx{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted);font-weight:600}
+#gpOv .gp-tx b{font:600 11.5px 'JetBrains Mono',monospace;color:var(--text);margin-left:3px}
+
+/* footer: ek hi row */
+#gpOv .gp-ft{display:flex;align-items:center;gap:6px;padding:10px 12px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--border);background:var(--surface);box-shadow:0 -6px 18px rgba(15,23,42,.06);flex-shrink:0}
+#gpOv .gp-md{flex:1 1 auto;min-width:0;display:grid;grid-template-columns:repeat(3,auto);gap:2px;padding:3px;height:44px;background:var(--surface2);border:1px solid var(--border);border-radius:12px}
+#gpOv .gp-md button{height:100%;padding:0 8px;border:0;border-radius:9px;background:transparent;color:var(--muted);font:700 11.5px 'Inter',sans-serif;white-space:nowrap;cursor:pointer;transition:background .2s,color .2s}
+#gpOv .gp-md button.on{background:var(--accent);color:#fff;box-shadow:0 2px 8px rgba(37,99,235,.28)}
+#gpOv .gp-rs{flex:0 0 44px;width:44px;height:44px;padding:0;border-radius:12px;border:1.5px solid var(--border);background:var(--surface2);color:var(--muted);display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#gpOv .gp-rs svg{width:18px;height:18px}
+#gpOv .gp-rs:active{transform:scale(.94)}
+#gpOv .gp-go{flex:0 0 auto;height:44px;padding:0 16px;border:0;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font:700 13.5px 'Inter',sans-serif;white-space:nowrap;box-shadow:0 6px 16px rgba(37,99,235,.28);cursor:pointer}
+#gpOv .gp-go:active{transform:scale(.97)}
+
+/* chhote phone */
+@media(max-width:380px){
+  #gpOv .gp-r1{grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr) 108px;gap:4px}
+  #gpOv .gp-s{font-size:12px;padding:0 2px}
+  #gpOv .gp-dt{font-size:11px;padding:0 2px}
+  #gpOv .gp-rt select{width:54px}
+  #gpOv .gp-q input{width:36px}
+  #gpOv .gp-md button{padding:0 5px;font-size:10.5px}
+  #gpOv .gp-go{padding:0 12px;font-size:13px}
+  #gpOv .gp-ft{gap:5px}
+  #gpOv .gp-f label{font-size:9px}
+}
 </style>
 </head>
 
@@ -10344,6 +10443,107 @@ mq('mpEm').onclick=()=>{mxEM=!mxEM;mq('mpEm').classList.toggle('on',mxEM);mxBuil
 renderStats();
 if (currentItem && !addItemMode) renderItem();
   </script>
+
+
+
+
+<div id="gpOv">
+  <div class="gp-box">
+    <div class="gp-h">
+      <div class="gp-lb">🚚</div>
+      <div class="gp-tt">GATE <span>PASS</span></div>
+      <div class="gp-cnt"><b>2</b><small>Items</small></div>
+      <button type="button" class="gp-cl" id="gpClose" aria-label="Close">✕</button>
+    </div>
+
+    <div class="gp-bd">
+      <!-- Person + Route + Date --><div class="gp-top">
+  <div class="gp-pw">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+    <input class="gp-pn" placeholder="Person name" aria-label="Person name" autocomplete="off">
+  </div>
+  <div class="gp-r1">
+    <div class="gp-f">
+      <label>From</label>
+      <select class="gp-s" aria-label="From"><option>N001</option><option>N004</option><option>N007</option></select>
+    </div>
+    <button type="button" class="gp-sw" aria-label="Swap">⇄</button>
+    <div class="gp-f">
+      <label>To</label>
+      <select class="gp-s" aria-label="To"><option>N004</option><option>N001</option><option>N007</option></select>
+    </div>
+    <div class="gp-f">
+      <label>Date</label>
+      <input class="gp-dt" type="date" aria-label="Date">
+    </div>
+  </div>
+</div>
+
+      <div class="gp-sr">
+        <span>🔍</span>
+        <input placeholder="Search SAP code or Desc..." aria-label="Search item">
+        <button type="button" aria-label="Scan">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+        </button>
+      </div>
+
+      <!-- Item 1 -->
+      <div class="gp-it">
+        <div class="gp-a">
+          <div class="gp-n">BEARING 6205 2RS SKF DEEP GROOVE</div>
+          <button type="button" class="gp-d" aria-label="Delete item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+          </button>
+        </div>
+        <div class="gp-c">
+          <span class="gp-sap">1000000001</span><span class="gp-sp"></span>
+          <div class="gp-q"><button type="button" aria-label="Minus">−</button><input value="4" inputmode="numeric" aria-label="Qty"><button type="button" aria-label="Plus">+</button></div>
+          <div class="gp-rt"><select aria-label="Item from"><option>N001</option><option>N004</option><option>N007</option></select>→<select aria-label="Item to"><option>N004</option><option>N001</option><option>N007</option></select></div>
+        </div>
+        <hr class="gp-ln">
+        <div class="gp-tx"><span>📍 Loc <b>A-01-02</b></span><span>📦 Stock <b>24</b></span></div>
+      </div>
+
+      <!-- Item 2 -->
+      <div class="gp-it">
+        <div class="gp-a">
+          <div class="gp-n">V-BELT B-52</div>
+          <button type="button" class="gp-d" aria-label="Delete item">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+          </button>
+        </div>
+        <div class="gp-c">
+          <span class="gp-sap">1000000002</span><span class="gp-sp"></span>
+          <div class="gp-q"><button type="button" aria-label="Minus">−</button><input value="2" inputmode="numeric" aria-label="Qty"><button type="button" aria-label="Plus">+</button></div>
+          <div class="gp-rt"><select aria-label="Item from"><option>N007</option><option>N001</option><option>N004</option></select>→<select aria-label="Item to"><option>N004</option><option>N001</option><option>N007</option></select></div>
+        </div>
+        <hr class="gp-ln">
+        <div class="gp-tx"><span>📍 Loc <b>B-03-01</b></span><span>📦 Stock <b>9</b></span></div>
+      </div>
+    </div>
+<div class="gp-ft">
+  <div class="gp-md"><button type="button" class="on">Dono</button><button type="button">Transfer</button><button type="button">Gate Pass</button></div>
+  <button type="button" class="gp-rs" aria-label="Reset">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><polyline points="3 4 3 10 9 10"/></svg>
+  </button>
+  <button type="button" class="gp-go">🖨️ Submit</button>
+</div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* sirf kholna / band karna */
+(function () {
+  const ov = document.getElementById('gpOv'), box = document.getElementById('searchBox');
+  const open = () => { if (!box.value) { box.blur(); ov.classList.add('show'); } };
+  let t;
+  box.addEventListener('dblclick', open);
+  box.addEventListener('touchstart', () => t = setTimeout(open, 550), { passive: true });
+  ['touchend', 'touchmove', 'touchcancel'].forEach(e => box.addEventListener(e, () => clearTimeout(t), { passive: true }));
+  document.getElementById('gpClose').onclick = () => ov.classList.remove('show');
+})();
+</script>
 </body>
 
 </html>
