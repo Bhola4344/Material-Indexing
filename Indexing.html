@@ -2740,7 +2740,11 @@ body.loading .upload-zone { opacity: 0.45; }
 #gpOv .gp-s{width:100%;padding:0 6px;text-align:center;text-align-last:center;font:700 12.5px 'JetBrains Mono',monospace;letter-spacing:.2px;color:var(--accent);background:rgba(37,99,235,.06);border-color:rgba(37,99,235,.35);-webkit-appearance:none;appearance:none;cursor:pointer}
 #gpOv .gp-sw{width:34px;height:34px;padding:0;border:1px solid var(--border);border-radius:50%;background:var(--surface);color:var(--accent);font-size:15px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .2s}
 #gpOv .gp-sw:active{transform:rotate(180deg) scale(.92)}
-#gpOv .gp-dt{width:100%;padding:0 6px;font:600 12px 'Inter',sans-serif;text-align:center}
+#gpOv .gp-dw{position:relative;height:40px;border:1.5px solid rgba(37,99,235,.35);border-radius:10px;background:rgba(37,99,235,.06);display:flex;align-items:center;justify-content:center;gap:5px;color:var(--accent);font:700 12px 'JetBrains Mono',monospace;white-space:nowrap;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#gpOv .gp-dw:active{background:rgba(37,99,235,.14)}
+#gpOv .gp-dw svg{width:13px;height:13px;flex-shrink:0}
+#gpOv .gp-dt{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
+#gpOv .gp-dt::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
 
 /* search */
 #gpOv .gp-sr{position:relative}
@@ -10472,9 +10476,14 @@ if (currentItem && !addItemMode) renderItem();
       <label>To</label>
       <select class="gp-s" aria-label="To"><option>N004</option><option>N001</option><option>N007</option></select>
     </div>
-    <div class="gp-f">
+        <div class="gp-f">
       <label>Date</label>
-      <input class="gp-dt" type="date" aria-label="Date">
+      <div class="gp-dw">
+<span id="gpDtTxt"></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        
+	<input class="gp-dt" id="gpDt" type="date" aria-label="Date">
+      </div>
     </div>
   </div>
 </div>
@@ -10483,7 +10492,7 @@ if (currentItem && !addItemMode) renderItem();
         <span>🔍</span>
         <input placeholder="Search SAP code or Desc..." aria-label="Search item">
         <button type="button" aria-label="Scan">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linefcap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg>
         </button>
       </div>
 
@@ -10542,6 +10551,18 @@ if (currentItem && !addItemMode) renderItem();
   box.addEventListener('touchstart', () => t = setTimeout(open, 550), { passive: true });
   ['touchend', 'touchmove', 'touchcancel'].forEach(e => box.addEventListener(e, () => clearTimeout(t), { passive: true }));
   document.getElementById('gpClose').onclick = () => ov.classList.remove('show');
+  const dt = document.getElementById('gpDt'), dtx = document.getElementById('gpDtTxt');
+  const pad = n => String(n).padStart(2, '0');
+  const today = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+  const paint = () => {
+    if (!dt.value) dt.value = today();
+    const [y, m, d] = dt.value.split('-');
+    dtx.textContent = d + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m - 1] + ' ' + y;
+  };
+  dt.addEventListener('change', paint);
+  box.addEventListener('dblclick', paint);
+  paint();
+
 })();
 </script>
 </body>
