@@ -10603,11 +10603,12 @@ try{const j=JSON.parse(localStorage.getItem(K));if(j&&Array.isArray(j.it))S=j}ca
 pn.value=S.p;FR.value=S.f;TO.value=S.t;
 
 let remote=false,pushT=null;
+const pushNow=()=>{clearTimeout(pushT);gpPush('J'+JSON.stringify({p:S.p,f:S.f,t:S.t,m:S.m,d:DT.value,it:S.it,sc:S.sc?1:0,x:document.getElementById('gpSwapT').checked?1:0}))};
 const save=()=>{
   try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}
   if(remote)return;                       // desktop se aaya data wapas na bhejo
   clearTimeout(pushT);
-  pushT=setTimeout(()=>gpPush('J'+JSON.stringify({p:S.p,f:S.f,t:S.t,m:S.m,d:DT.value,it:S.it})),1200);
+  pushT=setTimeout(pushNow,250);
 };
 const master=s=>itemMaster.find(i=>String(i.sap).trim()===s);
 const opt=v=>LOCS.map(l=>`<option${l===v?' selected':''}>${l}</option>`).join('');
@@ -10807,23 +10808,23 @@ const swT=document.getElementById('gpSwapT');
 swT.checked=swapOn();
 swT.addEventListener('change',()=>{
   try{localStorage.setItem('gpSwap',swT.checked?'1':'0')}catch(e){}
-  if(!S.sc||!S.it.length)return;      // sirf scan se aayi list par
   S.it.forEach(x=>{const a=x.f;x.f=x.t;x.t=a});
   const a=FR.value;FR.value=TO.value;TO.value=a;S.f=FR.value;S.t=TO.value;
   R();
   showToast(swT.checked?'Exchanged ✓':'Exchange undone ✓','green');
 });
 window.gpApply=function(raw){
-  if(String(raw).charAt(0)==='J'){
+  if(String(raw).slice(0,2)==='J{'){
     let j;try{j=JSON.parse(String(raw).slice(1))}catch(e){return}
     const was=S.it.length;
     remote=true;
-    S={p:j.p||'',f:j.f||FR.value,t:j.t||TO.value,m:j.m||0,it:(j.it||[]).filter(x=>x&&x.s)};
+    S={p:j.p||'',f:j.f||FR.value,t:j.t||TO.value,m:j.m||0,it:(j.it||[]).filter(x=>x&&x.s),sc:j.sc?1:0};
+    if(j.x!==undefined){swT.checked=!!j.x;try{localStorage.setItem('gpSwap',j.x?'1':'0')}catch(e){}}
     pn.value=S.p;FR.value=S.f;TO.value=S.t;
     if(/^\d{4}-\d{2}-\d{2}$/.test(j.d||'')){DT.value=j.d;DT.dispatchEvent(new Event('change'))}
     paintMd();R();
     remote=false;
-    if(!was&&S.it.length)O.classList.add('show');   // pehli baar aaye to overlay khul jaye
+    if(S.it.length)O.classList.add('show');
     return;
   }
   const a=String(raw).split('~');
@@ -10840,7 +10841,7 @@ window.gpApply=function(raw){
   S={p:nm,f,t,m:S.m,it,sc:1};
   pn.value=nm;FR.value=f;TO.value=t;
   if(/^\d{4}-\d{2}-\d{2}$/.test(a[1])){DT.value=a[1];DT.dispatchEvent(new Event('change'))}
-  paintMd();R();O.classList.add('show');
+  paintMd();R();O.classList.add('show');pushNow();
   showToast(it.length+' items fill hue'+(miss?' · '+miss+' master me nahi mile':''),miss?'amber':'green');
 };
 
@@ -10852,7 +10853,7 @@ function intake(){
   if(!q)return;
   history.replaceState(null,'',location.pathname+location.search);
   let n=0;(function w(){
-    if(dataReady){gpPush(q);window.gpApply(q)}
+    if(dataReady){window.gpApply(q)}
     else if(n++<60)setTimeout(w,300);
     else showToast('Data load nahi hua, QR dobara scan karo','red');
   })();
@@ -10867,7 +10868,6 @@ window.onScanDecoded=function(t){
   if(i>-1&&html5QrCode){
     const raw=String(t).slice(i+4);
     scanFeedback();closeScanner();
-    gpPush(raw);            // same login ke dusre devices ke liye
     window.gpApply(raw);
     return;
   }
@@ -10904,7 +10904,7 @@ function gpPull() {
       if (!d || !d.data || !d.ts) return;
       if (d.u !== userName) return;
       if (d.ts <= gpLastSeen) return;
-      const live = String(d.data).charAt(0) === 'J';
+      const live = String(d.data).slice(0,2) === 'J{';
       // user abhi gate pass me type kar raha hai to beech me list mat badlo
       const a = document.activeElement;
       if (live && a && a.closest && a.closest('#gpOv') && /INPUT|SELECT/.test(a.tagName)) return;
@@ -10918,7 +10918,7 @@ function gpPull() {
     .catch(() => {})
     .finally(() => { gpPulling = false; });
 }
-setInterval(gpPull, 5000);
+setInterval(gpPull, 1500);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') gpPull(); });
 </script>
 </body>
