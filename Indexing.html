@@ -2801,7 +2801,7 @@ body.loading .upload-zone { opacity: 0.45; }
 
 /* chhote phone */
 @media(max-width:380px){
-  #gpOv .gp-r1{grid-template-columns:minmax(0,.8fr) 28px minmax(0,.8fr) 78px 112px;gap:4px}
+  
   #gpOv .gp-s{font-size:12px;padding:0 2px}
   #gpOv .gp-dt{font-size:11px;padding:0 2px}
   #gpOv .gp-rt select{width:54px}
@@ -2810,11 +2810,21 @@ body.loading .upload-zone { opacity: 0.45; }
   #gpOv .gp-go{padding:0 12px;font-size:13px}
   #gpOv .gp-ft{gap:5px}
   #gpOv .gp-f label{font-size:9px}
-  #gpOv .gp-tg .k{height:22px;border-radius:11px}
-  #gpOv .gp-tg .k::after{width:16px;height:16px}
-  #gpOv .gp-tg:has(input:checked) .k::after{left:calc(100% - 19px)}
-}
+  #gpOv .gp-r1{grid-template-columns:minmax(0,1fr) 26px minmax(0,1fr) 46px 98px;gap:3px}
+  #gpOv .gp-tg .k{width:30px;height:18px;border-radius:9px}
+  #gpOv .gp-tg .k::after{width:12px;height:12px;top:3px}
+  #gpOv .gp-tg:has(input:checked) .k::after{left:calc(100% - 15px)}
+  
+  }
 #gpOv .gp-rs.arm{background:var(--red);border-color:var(--red);color:#fff}
+#gpOv .gp-f label.gp-tg{padding:0}
+
+@media(max-width:480px){
+  #gpOv .gp-r1{grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr) 52px 104px;gap:4px}
+  #gpOv .gp-tg .k{width:34px;min-width:0;max-width:none;height:20px;border-radius:10px}
+  #gpOv .gp-tg .k::after{width:14px;height:14px;top:3px;left:3px}
+  #gpOv .gp-tg:has(input:checked) .k::after{left:calc(100% - 17px)}
+}
 </style>
 </head>
 
@@ -10592,7 +10602,13 @@ let S={p:'',f:FR.value,t:TO.value,m:0,it:[]},gpScan=false;
 try{const j=JSON.parse(localStorage.getItem(K));if(j&&Array.isArray(j.it))S=j}catch(e){}
 pn.value=S.p;FR.value=S.f;TO.value=S.t;
 
-const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+let remote=false,pushT=null;
+const save=()=>{
+  try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}
+  if(remote)return;                       // desktop se aaya data wapas na bhejo
+  clearTimeout(pushT);
+  pushT=setTimeout(()=>gpPush('J'+JSON.stringify({p:S.p,f:S.f,t:S.t,m:S.m,d:DT.value,it:S.it})),1200);
+};
 const master=s=>itemMaster.find(i=>String(i.sap).trim()===s);
 const opt=v=>LOCS.map(l=>`<option${l===v?' selected':''}>${l}</option>`).join('');
 const TRASH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
@@ -10635,6 +10651,7 @@ pn.addEventListener('input',()=>{
   if(v!==pn.value){pn.value=v;try{pn.setSelectionRange(pos,pos)}catch(e){}}
   S.p=pn.value;save();
 });
+DT.addEventListener('change',save);
 FR.addEventListener('change',()=>{S.f=FR.value;save()});
 TO.addEventListener('change',()=>{S.t=TO.value;save()});
 $('.gp-sw').onclick=()=>{const a=FR.value;FR.value=TO.value;TO.value=a;S.f=FR.value;S.t=TO.value;save()};
@@ -10797,6 +10814,18 @@ swT.addEventListener('change',()=>{
   showToast(swT.checked?'Exchanged ✓':'Exchange undone ✓','green');
 });
 window.gpApply=function(raw){
+  if(String(raw).charAt(0)==='J'){
+    let j;try{j=JSON.parse(String(raw).slice(1))}catch(e){return}
+    const was=S.it.length;
+    remote=true;
+    S={p:j.p||'',f:j.f||FR.value,t:j.t||TO.value,m:j.m||0,it:(j.it||[]).filter(x=>x&&x.s)};
+    pn.value=S.p;FR.value=S.f;TO.value=S.t;
+    if(/^\d{4}-\d{2}-\d{2}$/.test(j.d||'')){DT.value=j.d;DT.dispatchEvent(new Event('change'))}
+    paintMd();R();
+    remote=false;
+    if(!was&&S.it.length)O.classList.add('show');   // pehli baar aaye to overlay khul jaye
+    return;
+  }
   const a=String(raw).split('~');
   if(a.length<5){showToast('QR galat hai','red');return}
   let nm='';try{nm=decodeURIComponent(a[0])}catch(e){nm=a[0]}
@@ -10875,11 +10904,15 @@ function gpPull() {
       if (!d || !d.data || !d.ts) return;
       if (d.u !== userName) return;
       if (d.ts <= gpLastSeen) return;
+      const live = String(d.data).charAt(0) === 'J';
+      // user abhi gate pass me type kar raha hai to beech me list mat badlo
+      const a = document.activeElement;
+      if (live && a && a.closest && a.closest('#gpOv') && /INPUT|SELECT/.test(a.tagName)) return;
       gpLastSeen = d.ts;
       try { localStorage.setItem('gpLastSeen', String(d.ts)); } catch (e) {}
-      if (d.dev === GP_DEV) return;                 // jis device ne scan kiya wo skip
-      if (d.now - d.ts > 120000) return;            // 2 min se purana ignore
-      if (window.S_hasDraft && window.S_hasDraft() && !confirm('Naya Gate Pass QR aaya hai. Purani list replace karein?')) return;
+      if (d.dev === GP_DEV) return;                 // jis device ne bheja wo skip
+      if (d.now - d.ts > (live ? 3600000 : 120000)) return;   // live: 1 ghanta, QR: 2 min
+      if (!live && window.S_hasDraft && window.S_hasDraft() && !confirm('Naya Gate Pass QR aaya hai. Purani list replace karein?')) return;
       window.gpApply(d.data);
     })
     .catch(() => {})
