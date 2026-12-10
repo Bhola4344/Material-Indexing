@@ -3352,7 +3352,7 @@ body.loading .upload-zone { opacity: 0.45; }
 
    <script>
    if (!sessionStorage.getItem('loggedIn')) throw new Error('Not logged in');
-const API = "https://script.google.com/macros/s/AKfycbxyGcKVW7rr-Pty1willBdu98EgFpqTvkSByMW-6EdjGlU9lN6BpE21878mYMElBZ3Y/exec";
+const API = "https://script.google.com/macros/s/AKfycbyozLSvKaDiHmWxVq5k-4to4m4Gv79mKaHLyGx695EstzyiKv4fiKRpEzMAHE-2NIez/exec";
 const LOGIN_API = "https://script.google.com/macros/s/AKfycbyc_BkRKEin5Yo_F4ufq9g_pCl1pV0SVv2clc40LjvGADU1vFF2d_hQkDgVdMReP9ZCFw/exec";
 const PERMS = new Set(JSON.parse(sessionStorage.getItem('userPerms') || '[]'));
 const can = p => PERMS.has(p);
@@ -10790,7 +10790,7 @@ function intake(){
   if(!q)return;
   history.replaceState(null,'',location.pathname+location.search);
   let n=0;(function w(){
-    if(dataReady)window.gpApply(q);
+    if(dataReady){gpPush(q);window.gpApply(q)}
     else if(n++<60)setTimeout(w,300);
     else showToast('Data load nahi hua, QR dobara scan karo','red');
   })();
@@ -10802,12 +10802,58 @@ intake();
 const _osd=window.onScanDecoded;
 window.onScanDecoded=function(t){
   const i=String(t).indexOf('#gp=');
-  if(i>-1&&html5QrCode){scanFeedback();closeScanner();window.gpApply(String(t).slice(i+4));return}
+  if(i>-1&&html5QrCode){
+    const raw=String(t).slice(i+4);
+    scanFeedback();closeScanner();
+    gpPush(raw);            // same login ke dusre devices ke liye
+    window.gpApply(raw);
+    return;
+  }
   return _osd.apply(this,arguments);
 };
+window.S_hasDraft=()=>S.it.length>0;
 
 paintMd();R();
 })();
+
+/* ═══ GATE PASS: mobile scan → same login ke desktop par open ═══ */
+const GP_DEV = (() => {
+  let d = localStorage.getItem('gpDev');
+  if (!d) { d = Math.random().toString(36).slice(2, 10); try { localStorage.setItem('gpDev', d); } catch (e) {} }
+  return d;
+})();
+let gpLastSeen = Number(localStorage.getItem('gpLastSeen') || 0);
+let gpPulling = false;
+
+function gpPush(raw) {
+  if (userName === 'Guest') return;
+  fetch(API, {
+    method: 'POST',
+    body: JSON.stringify({ action: 'setGatePass', u: userName, dev: GP_DEV, data: raw })
+  }).catch(() => {});
+}
+
+function gpPull() {
+  if (gpPulling || userName === 'Guest' || document.visibilityState !== 'visible' || !dataReady) return;
+  gpPulling = true;
+  fetch(`${API}?action=getGatePass&u=${encodeURIComponent(userName)}`)
+    .then(r => r.json())
+    .then(d => {
+      if (!d || !d.data || !d.ts) return;
+      if (d.u !== userName) return;
+      if (d.ts <= gpLastSeen) return;
+      gpLastSeen = d.ts;
+      try { localStorage.setItem('gpLastSeen', String(d.ts)); } catch (e) {}
+      if (d.dev === GP_DEV) return;                 // jis device ne scan kiya wo skip
+      if (d.now - d.ts > 120000) return;            // 2 min se purana ignore
+      if (window.S_hasDraft && window.S_hasDraft() && !confirm('Naya Gate Pass QR aaya hai. Purani list replace karein?')) return;
+      window.gpApply(d.data);
+    })
+    .catch(() => {})
+    .finally(() => { gpPulling = false; });
+}
+setInterval(gpPull, 5000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') gpPull(); });
 </script>
 </body>
 
