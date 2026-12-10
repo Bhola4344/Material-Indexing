@@ -2737,11 +2737,11 @@ body.loading .upload-zone { opacity: 0.45; }
 #gpOv .gp-r1{display:grid;grid-template-columns:minmax(0,.8fr) 34px minmax(0,.8fr) 84px 126px;align-items:end;gap:6px}
 #gpOv .gp-tg{position:relative;display:flex;align-items:center;justify-content:center;height:40px;border:1.5px solid var(--border);border-radius:10px;background:var(--surface);cursor:pointer}
 #gpOv .gp-tg input{position:absolute;opacity:0;width:0;height:0;padding:0;border:0}
-#gpOv .gp-tg .k{position:relative;width:54px;height:26px;border-radius:13px;background:#cbd5e1;transition:background .2s}
-#gpOv .gp-tg .k::after{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+#gpOv .gp-tg .k{position:relative;width:calc(100% - 12px);max-width:54px;min-width:36px;height:26px;border-radius:13px;background:#cbd5e1;transition:background .2s}
+#gpOv .gp-tg .k::after{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s,transform .2s}
 #gpOv .gp-tg:has(input:checked){border-color:rgba(5,150,105,.45);background:rgba(5,150,105,.07)}
 #gpOv .gp-tg:has(input:checked) .k{background:var(--green)}
-#gpOv .gp-tg:has(input:checked) .k::after{transform:translateX(28px)}
+#gpOv .gp-tg:has(input:checked) .k::after{left:calc(100% - 23px)}
 #gpOv .gp-f{display:flex;flex-direction:column;gap:4px;min-width:0}
 #gpOv .gp-f label{font-size:9.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);padding-left:4px}
 #gpOv .gp-sw{margin-bottom:3px}
@@ -2810,6 +2810,9 @@ body.loading .upload-zone { opacity: 0.45; }
   #gpOv .gp-go{padding:0 12px;font-size:13px}
   #gpOv .gp-ft{gap:5px}
   #gpOv .gp-f label{font-size:9px}
+  #gpOv .gp-tg .k{height:22px;border-radius:11px}
+  #gpOv .gp-tg .k::after{width:16px;height:16px}
+  #gpOv .gp-tg:has(input:checked) .k::after{left:calc(100% - 19px)}
 }
 #gpOv .gp-rs.arm{background:var(--red);border-color:var(--red);color:#fff}
 </style>
