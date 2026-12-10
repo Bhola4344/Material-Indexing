@@ -2734,7 +2734,14 @@ body.loading .upload-zone { opacity: 0.45; }
 #gpOv .gp-pn{width:100%;font-size:14px;font-weight:600;padding:0 12px 0 38px}
 
 /* From / To / Date with labels */
-#gpOv .gp-r1{display:grid;grid-template-columns:minmax(0,1fr) 34px minmax(0,1fr) 124px;align-items:end;gap:6px}
+#gpOv .gp-r1{display:grid;grid-template-columns:minmax(0,.8fr) 34px minmax(0,.8fr) 84px 126px;align-items:end;gap:6px}
+#gpOv .gp-tg{position:relative;display:flex;align-items:center;justify-content:center;height:40px;border:1.5px solid var(--border);border-radius:10px;background:var(--surface);cursor:pointer}
+#gpOv .gp-tg input{position:absolute;opacity:0;width:0;height:0;padding:0;border:0}
+#gpOv .gp-tg .k{position:relative;width:54px;height:26px;border-radius:13px;background:#cbd5e1;transition:background .2s}
+#gpOv .gp-tg .k::after{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+#gpOv .gp-tg:has(input:checked){border-color:rgba(5,150,105,.45);background:rgba(5,150,105,.07)}
+#gpOv .gp-tg:has(input:checked) .k{background:var(--green)}
+#gpOv .gp-tg:has(input:checked) .k::after{transform:translateX(28px)}
 #gpOv .gp-f{display:flex;flex-direction:column;gap:4px;min-width:0}
 #gpOv .gp-f label{font-size:9.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);padding-left:4px}
 #gpOv .gp-sw{margin-bottom:3px}
@@ -2794,7 +2801,7 @@ body.loading .upload-zone { opacity: 0.45; }
 
 /* chhote phone */
 @media(max-width:380px){
-  #gpOv .gp-r1{grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr) 108px;gap:4px}
+  #gpOv .gp-r1{grid-template-columns:minmax(0,.8fr) 28px minmax(0,.8fr) 78px 112px;gap:4px}
   #gpOv .gp-s{font-size:12px;padding:0 2px}
   #gpOv .gp-dt{font-size:11px;padding:0 2px}
   #gpOv .gp-rt select{width:54px}
@@ -2804,6 +2811,7 @@ body.loading .upload-zone { opacity: 0.45; }
   #gpOv .gp-ft{gap:5px}
   #gpOv .gp-f label{font-size:9px}
 }
+#gpOv .gp-rs.arm{background:var(--red);border-color:var(--red);color:#fff}
 </style>
 </head>
 
@@ -10479,6 +10487,10 @@ if (currentItem && !addItemMode) renderItem();
               <label>To</label>
               <select class="gp-s" aria-label="To"><option>N004</option><option>N001</option><option>N007</option></select>
             </div>
+                        <div class="gp-f">
+              <label>Exch.</label>
+              <label class="gp-tg"><input type="checkbox" id="gpSwapT"><span class="k"></span></label>
+            </div>
             <div class="gp-f">
               <label>Date</label>
               <div class="gp-dw">
@@ -10625,10 +10637,18 @@ TO.addEventListener('change',()=>{S.t=TO.value;save()});
 $('.gp-sw').onclick=()=>{const a=FR.value;FR.value=TO.value;TO.value=a;S.f=FR.value;S.t=TO.value;save()};
 const paintMd=()=>MD.forEach((b,i)=>b.classList.toggle('on',i===S.m));
 MD.forEach((b,i)=>b.onclick=()=>{S.m=i;save();paintMd()});
-$('.gp-rs').onclick=()=>{
+const RS=$('.gp-rs');let rsT;
+const rsOff=()=>{clearTimeout(rsT);RS.classList.remove('arm');RS.textContent='Reset'};
+RS.onclick=()=>{
   if(!S.it.length&&!S.p)return;
-  if(!confirm('Poori list hata dein?'))return;
+  if(!RS.classList.contains('arm')){
+    RS.classList.add('arm');RS.textContent='Sure?';
+    rsT=setTimeout(rsOff,3000);
+    return;
+  }
+  rsOff();
   S={p:'',f:FR.value,t:TO.value,m:0,it:[]};pn.value='';paintMd();R();
+  showToast('List clear ho gayi ✓','green');
 };
 
 /* ── search (main search jaisa) ── */
@@ -10762,20 +10782,30 @@ table{width:100%;border-collapse:collapse;margin-top:10px}th,td{border:1px solid
 $('.gp-go').onclick=doPrint;
 
 /* ── QR se form fill ── */
-const GP_SWAP=false;   // true = From/To ulta bharo
+const swapOn=()=>localStorage.getItem('gpSwap')==='1';
+const swT=document.getElementById('gpSwapT');
+swT.checked=swapOn();
+swT.addEventListener('change',()=>{
+  try{localStorage.setItem('gpSwap',swT.checked?'1':'0')}catch(e){}
+  if(!S.sc||!S.it.length)return;      // sirf scan se aayi list par
+  S.it.forEach(x=>{const a=x.f;x.f=x.t;x.t=a});
+  const a=FR.value;FR.value=TO.value;TO.value=a;S.f=FR.value;S.t=TO.value;
+  R();
+  showToast(swT.checked?'Exchanged ✓':'Exchange undone ✓','green');
+});
 window.gpApply=function(raw){
   const a=String(raw).split('~');
   if(a.length<5){showToast('QR galat hai','red');return}
   let nm='';try{nm=decodeURIComponent(a[0])}catch(e){nm=a[0]}
   let f=LOCS.includes(a[2])?a[2]:FR.value,t=LOCS.includes(a[3])?a[3]:TO.value;
-  if(GP_SWAP){const x=f;f=t;t=x}
+  if(swapOn()){const x=f;f=t;t=x}
   const it=[];let miss=0;
   a[4].split('_').forEach(z=>{
     const p=z.split('*'),m=master(p[0]);
     if(!m){miss++;return}
     it.push({s:String(m.sap).trim(),n:m.name,q:parseFloat(p[1])||1,f,t});
   });
-  S={p:nm,f,t,m:S.m,it};
+  S={p:nm,f,t,m:S.m,it,sc:1};
   pn.value=nm;FR.value=f;TO.value=t;
   if(/^\d{4}-\d{2}-\d{2}$/.test(a[1])){DT.value=a[1];DT.dispatchEvent(new Event('change'))}
   paintMd();R();O.classList.add('show');
