@@ -2804,7 +2804,6 @@ body.loading .upload-zone { opacity: 0.45; }
   #gpOv .gp-ft{gap:5px}
   #gpOv .gp-f label{font-size:9px}
 }
-.signature{align-items:flex-end}.qr{width:24mm;height:24mm}
 </style>
 </head>
 
@@ -10739,7 +10738,7 @@ function doPrint(){
   Object.values(g).forEach(k=>{
     const rows=trows(k.r),big=k.r.length>8;
 const qr=qrImg(k);
-    const T={big,h:`${HD}<h3>INTERNAL TRANSFER</h3><p>( From : ${k.f} &rarr; To : ${k.t} )<span style="float:right">Date : ${date}</span></p><table>${H}${rows}</table><div class="signature"><div>Required By</div><div>Issued By</div><div>Received By</div>${qr}</div>`};
+    const T={big,h:`<div class="hdw">${qr}${HD}</div><h3>INTERNAL TRANSFER</h3><p>( From : ${k.f} &rarr; To : ${k.t} )<span style="float:right">Date : ${date}</span></p><table>${H}${rows}</table><div class="signature"><div>Required By</div><div>Issued By</div><div>Received By</div></div>`};
     const G={big,h:`${HD}<div style="text-align:center"><h3>GATE PASS</h3>( From : ${k.f} &rarr; To : ${k.t} )</div><p style="line-height:1.8">Please Allow Mr. : <b>${name}</b><span style="float:right">Date : ${date}</span></p><table>${H}${rows}</table><div class="signature"><div>Prepared By</div><div>Approved By</div><div>Security</div></div>`};
     halves=halves.concat(S.m===1?[T]:S.m===2?[G,G]:[T,G,G]);
   });
@@ -10752,6 +10751,10 @@ table{width:100%;border-collapse:collapse;margin-top:10px}th,td{border:1px solid
 .signature{margin-top:40px;display:flex;justify-content:space-between}
 .page{display:flex;flex-direction:column;height:270mm}.half{height:50%;box-sizing:border-box}.half+.half{padding-top:10mm}
 .half.full-half{height:100%}.next-page{page-break-before:always}
+.hdw{position:relative;padding:0 19mm}
+.hdw .qr{position:absolute;top:0;right:0;width:17mm;height:17mm}
+.hdw{position:relative}
+.hdw .qr{position:absolute;top:0;right:0;width:17mm;height:17mm}
 @media print{.half{break-inside:avoid}tr{break-inside:avoid}}
 </style></head><body>${pages(halves)}</body></html>`);
   w.document.close();w.focus();setTimeout(()=>w.print(),300);
