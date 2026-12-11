@@ -5651,7 +5651,7 @@ function updateBulkSummary() {
   if (!document.getElementById('scanBulkToggle').checked) { el.innerHTML = ''; return; }
   const saps = scanListItems.filter(c => c.sap);
   const noLoc = saps.filter(c => { const it = bulkFind(c.sap); return !(it && it.location && String(it.location).trim()); }).length;
-  el.innerHTML = noLoc ? `<span class="bulk-pill n">${noLoc} NO LOCATION</span>` : '';
+  el.innerHTML = noLoc ? `<span class="bulk-pill n">${noLoc} NO LOC</span>` : '';
 }
 function onBulkToggle(on) {
   try { localStorage.setItem('scanBulkOn', on ? '1' : '0'); } catch (e) {}
@@ -10571,19 +10571,29 @@ if (currentItem && !addItemMode) renderItem();
 (function () {
   const ov = document.getElementById('gpOv'), box = document.getElementById('searchBox');
   const open = () => { if (!box.value) { box.blur(); ov.classList.add('show'); } };
-  let t, x0 = 0, y0 = 0;
+   let t, x0 = 0, y0 = 0, fired = false;
   const cancel = () => clearTimeout(t);
   box.addEventListener('dblclick', open);
   box.addEventListener('touchstart', e => {
-    if (document.activeElement === box) return;   // keyboard khula ho to long press ignore
+    if (box.value) return;                         // text likha ho to long press ignore
+    fired = false;
     x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
-    t = setTimeout(open, 550);
+    t = setTimeout(() => {
+      fired = true;
+      try { navigator.vibrate && navigator.vibrate(30); } catch (x) {}
+      open();
+    }, 450);
   }, { passive: true });
   box.addEventListener('touchmove', e => {
     if (Math.hypot(e.touches[0].clientX - x0, e.touches[0].clientY - y0) > 10) cancel();
   }, { passive: true });
-  ['touchend', 'touchcancel'].forEach(e => box.addEventListener(e, cancel, { passive: true }));
-  box.addEventListener('contextmenu', cancel);
+  box.addEventListener('touchend', e => {
+    cancel();
+    if (fired) { e.preventDefault(); fired = false; }   // gate pass khulne ke baad keyboard na khule
+  }, { passive: false });
+  box.addEventListener('touchcancel', cancel, { passive: true });
+  box.addEventListener('contextmenu', e => { if (!box.value) e.preventDefault(); });
+
   document.getElementById('gpClose').onclick = () => ov.classList.remove('show');
   const dt = document.getElementById('gpDt'), dtx = document.getElementById('gpDtTxt');
   const pad = n => String(n).padStart(2, '0');
@@ -10867,6 +10877,23 @@ function qrImg(k){
   return c?`<img class="qr" src="${c.toDataURL('image/png')}">`:'';
 }
 
+function gpCopy(){
+  let t='';
+  S.it.forEach(x=>{
+    if(!x.s||!(+x.q>0))return;
+    t+=x.s+"\t"+x.q+"\t\t"+x.f+"\t\t\t\t\t\t\t"+"1100"+"\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t"+x.t+"\n";
+  });
+  if(!t)return;
+  const fb=()=>{
+    const a=document.createElement('textarea');
+    a.value=t;a.style.cssText='position:fixed;opacity:0';
+    document.body.appendChild(a);a.select();
+    try{document.execCommand('copy')}catch(e){}
+    a.remove();
+  };
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).catch(fb);
+  else fb();
+}
 function doPrint(){
   if(!S.it.length)return showToast('Pehle item add karo','red');
   if(S.m!==1&&!S.p.trim()){showToast('Gate Pass ke liye Person Name daalo','red');pn.focus();return}
@@ -10874,6 +10901,7 @@ function doPrint(){
     if(!(+x.q>0))return showToast('Qty sahi daalo: '+x.n,'red');
     if(x.f===x.t)return showToast('From aur To same hai: '+x.n,'red');
   }
+  gpCopy();
   const date=(DT.value||'').split('-').reverse().join('/'),name=lmEsc(S.p.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()));
   const g={};S.it.forEach(x=>(g[x.f+'>'+x.t]=g[x.f+'>'+x.t]||{f:x.f,t:x.t,r:[]}).r.push(x));
   let halves=[];
