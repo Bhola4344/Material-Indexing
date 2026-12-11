@@ -10750,9 +10750,12 @@ const CL=document.getElementById('scanCandidatesList');
 const gSel=new Set();   // selected sap codes
 
 function gpBar(){
-  const n=gSel.size;
-  ALL.textContent=n?'➕ Add ('+n+')':'Long press to select';
-  ALL.disabled=!n;
+  // list se hat chuke (prune hue) codes selection se nikaalo
+  [...gSel].forEach(s=>{ if(!scanListItems.some(c=>c.sap===s)) gSel.delete(s); });
+  const total=scanListItems.filter(c=>c.sap).length, n=gSel.size;
+  ALL.textContent=n?'➕ Add ('+n+')':total?'➕ Add all ('+total+')':'Scanning…';
+  ALL.disabled=!n&&!total;
+  gpRowPaint();
 }
 function gpRowPaint(){
   CL.querySelectorAll('.cand-row').forEach(r=>{
@@ -10810,13 +10813,24 @@ SC.onclick=()=>{
 })();
 
 ALL.onclick=()=>{
-  if(!gSel.size)return;
-  const a=[...gSel];
-  a.forEach(s=>push(s));
+  if(ALL.dataset.busy)return;
+  const all=scanListItems.filter(c=>c.sap).map(c=>c.sap);       // scan ke order me
+  const a=gSel.size?all.filter(s=>gSel.has(s)):all;             // select hai to sirf wahi, warna sab
+  if(!a.length)return;
+  ALL.dataset.busy='1';
+  let ok=0;
+  a.forEach(s=>{ if(push(s))ok++; });
   R(true);
   closeScanner();
-  showToast(a.length+' items add hue','green');
+  setTimeout(()=>delete ALL.dataset.busy,300);
+  showToast(ok+' items add hue'+(a.length-ok?' · '+(a.length-ok)+' master me nahi mile':''),ok?'green':'amber');
 };
+
+/* list badalte hi Add button ka text/count update */
+const _app=window.appendScanCandidates;
+window.appendScanCandidates=function(){const r=_app.apply(this,arguments);if(gpScan)gpBar();return r};
+const _prn=window.pruneScanRows;
+window.pruneScanRows=function(){const r=_prn.apply(this,arguments);if(gpScan)gpBar();return r};
 
 const _cs=window.closeScanner;
 window.closeScanner=function(){
