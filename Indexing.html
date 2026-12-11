@@ -10571,10 +10571,19 @@ if (currentItem && !addItemMode) renderItem();
 (function () {
   const ov = document.getElementById('gpOv'), box = document.getElementById('searchBox');
   const open = () => { if (!box.value) { box.blur(); ov.classList.add('show'); } };
-  let t;
+  let t, x0 = 0, y0 = 0;
+  const cancel = () => clearTimeout(t);
   box.addEventListener('dblclick', open);
-  box.addEventListener('touchstart', () => t = setTimeout(open, 550), { passive: true });
-  ['touchend', 'touchmove', 'touchcancel'].forEach(e => box.addEventListener(e, () => clearTimeout(t), { passive: true }));
+  box.addEventListener('touchstart', e => {
+    if (document.activeElement === box) return;   // keyboard khula ho to long press ignore
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+    t = setTimeout(open, 550);
+  }, { passive: true });
+  box.addEventListener('touchmove', e => {
+    if (Math.hypot(e.touches[0].clientX - x0, e.touches[0].clientY - y0) > 10) cancel();
+  }, { passive: true });
+  ['touchend', 'touchcancel'].forEach(e => box.addEventListener(e, cancel, { passive: true }));
+  box.addEventListener('contextmenu', cancel);
   document.getElementById('gpClose').onclick = () => ov.classList.remove('show');
   const dt = document.getElementById('gpDt'), dtx = document.getElementById('gpDtTxt');
   const pad = n => String(n).padStart(2, '0');
@@ -10653,9 +10662,23 @@ pn.addEventListener('input',()=>{
   S.p=pn.value;save();
 });
 DT.addEventListener('change',save);
-FR.addEventListener('change',()=>{S.f=FR.value;save()});
-TO.addEventListener('change',()=>{S.t=TO.value;save()});
-$('.gp-sw').onclick=()=>{const a=FR.value;FR.value=TO.value;TO.value=a;S.f=FR.value;S.t=TO.value;save()};
+/* upar From/To badle to list ke items bhi live badlo (sirf wahi jo purani top value par the) */
+function remapTop(oF,oT){
+  const F=FR.value,T=TO.value;
+  S.it.forEach(x=>{
+    if(x.f===oF)x.f=F;
+    if(x.t===oT)x.t=T;
+  });
+  S.f=F;S.t=T;
+  R();
+}
+FR.addEventListener('change',()=>remapTop(S.f,S.t));
+TO.addEventListener('change',()=>remapTop(S.f,S.t));
+$('.gp-sw').onclick=()=>{
+  const oF=S.f,oT=S.t,a=FR.value;
+  FR.value=TO.value;TO.value=a;
+  remapTop(oF,oT);
+};
 const paintMd=()=>MD.forEach((b,i)=>b.classList.toggle('on',i===S.m));
 MD.forEach((b,i)=>b.onclick=()=>{S.m=i;save();paintMd()});
 const RS=$('.gp-rs');let rsT;
@@ -10706,10 +10729,41 @@ D.addEventListener('mousedown',e=>e.preventDefault());
 D.addEventListener('click',e=>{const r=e.target.closest('.dd-item');if(r)pickRes(+r.dataset.k)});
 window.addEventListener('resize',()=>D.style.display='none');
 
-/* ── scanner (single + bulk) ── */
+/* ── scanner (single + bulk) : gate pass mode = sirf Add, long press se select ── */
 const ALL=document.createElement('button');
-ALL.type='button';ALL.className='scan-map-btn';ALL.textContent='➕ Add all';ALL.style.display='none';
+ALL.type='button';ALL.className='scan-map-btn gp-add';ALL.style.display='none';
 document.getElementById('scanBulkBar').insertBefore(ALL,document.querySelector('#scanBulkBar .bulk-tg'));
+
+/* gate pass scanner ke liye extra CSS */
+const gst=document.createElement('style');
+gst.textContent=`
+#scannerOverlay.gp-mode #scanBulkSum,
+#scannerOverlay.gp-mode .bulk-tg,
+#scannerOverlay.gp-mode #scanMapBtn{display:none!important}
+#scannerOverlay.gp-mode #scanCandidatesList .cand-meta,
+#scannerOverlay.gp-mode #scanCandidatesList .cand-stk{display:none!important}
+#scannerOverlay.gp-mode #scanCandidatesList .cand-sap{font-size:14px;font-weight:700;color:#fff}
+#scannerOverlay.gp-mode #scanCandidatesList .cand-ctx{display:block}
+#scannerOverlay.gp-mode .cand-row{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;border:1.5px solid rgba(255,255,255,.15)}
+#scannerOverlay.gp-mode .cand-row.gsel{background:rgba(37,99,235,.35);border-color:#60a5fa}
+#scannerOverlay.gp-mode .cand-row.gsel .cand-sap::before{content:'✓ ';color:#6ee7b7}
+#scannerOverlay.gp-mode .scan-map-btn.gp-add{display:inline-flex!important;height:36px;padding:0 16px;background:var(--green);border:0;color:#fff;font-size:13px}
+#scannerOverlay.gp-mode .scan-map-btn.gp-add:disabled{opacity:.45}`;
+document.head.appendChild(gst);
+const SO=document.getElementById('scannerOverlay');
+const CL=document.getElementById('scanCandidatesList');
+const gSel=new Set();   // selected sap codes
+
+function gpBar(){
+  const n=gSel.size;
+  ALL.textContent=n?'➕ Add ('+n+')':'Long press to select';
+  ALL.disabled=!n;
+}
+function gpRowPaint(){
+  CL.querySelectorAll('.cand-row').forEach(r=>{
+    r.classList.toggle('gsel',!!(r._c&&r._c.sap&&gSel.has(r._c.sap)));
+  });
+}
 
 function addAny(v){
   v=String(v||'').trim();if(!v)return;
@@ -10722,23 +10776,61 @@ const _fill=window.fillNotifSearchField;
 window.fillNotifSearchField=function(v){return gpScan?addAny(v):_fill.apply(this,arguments)};
 
 SC.onclick=()=>{
-  gpScan=true;openScanner('notifSearchBox');
-  if(!html5QrCode)gpScan=false;else ALL.style.display='inline-flex';
+  gpScan=true;gSel.clear();
+  openScanner('notifSearchBox');
+  if(!html5QrCode){gpScan=false;return}
+  SO.classList.add('gp-mode');
+  ALL.style.display='inline-flex';
+  gpBar();
 };
-/* bulk list: row tap = add karo, scanner khula rahe */
-document.getElementById('scanCandidatesList').addEventListener('click',e=>{
-  if(!gpScan)return;
-  const r=e.target.closest('.cand-row');if(!r)return;
-  e.stopPropagation();
-  if(r._c&&r._c.sap&&push(r._c.sap)){R(true);r.style.opacity='.4'}
-},true);
+
+/* long press = select / unselect  (select mode me tap bhi toggle karega) */
+(function(){
+  let timer=null,fired=false,x0=0,y0=0;
+  const rowOf=e=>gpScan?e.target.closest('.cand-row'):null;
+  const toggle=r=>{
+    const c=r&&r._c;if(!c||!c.sap)return;
+    if(gSel.has(c.sap))gSel.delete(c.sap);else gSel.add(c.sap);
+    gpRowPaint();gpBar();
+  };
+  CL.addEventListener('pointerdown',e=>{
+    const r=rowOf(e);if(!r)return;
+    fired=false;x0=e.clientX;y0=e.clientY;clearTimeout(timer);
+    timer=setTimeout(()=>{fired=true;try{navigator.vibrate&&navigator.vibrate(30)}catch(x){}toggle(r)},450);
+  });
+  CL.addEventListener('pointermove',e=>{
+    if(timer&&Math.hypot(e.clientX-x0,e.clientY-y0)>10){clearTimeout(timer);timer=null}
+  });
+  ['pointerup','pointercancel'].forEach(v=>CL.addEventListener(v,()=>{clearTimeout(timer);timer=null}));
+  CL.addEventListener('contextmenu',e=>{if(rowOf(e))e.preventDefault()});
+  /* capture: purana "row tap = select item / close scanner" yahan rok do */
+  CL.addEventListener('click',e=>{
+    if(!gpScan)return;
+    const r=e.target.closest('.cand-row');if(!r)return;
+    e.stopPropagation();e.preventDefault();
+    if(fired){fired=false;return}
+    if(gSel.size)toggle(r);          // select mode me tap = toggle
+    else showToast('Select karne ke liye row ko long press karo','blue');
+  },true);
+})();
+
 ALL.onclick=()=>{
-  const a=scanListItems.filter(c=>c.sap);
-  a.forEach(c=>push(c.sap));R(true);
-  closeScanner();showToast(a.length+' items add hue','green');
+  if(!gSel.size)return;
+  const a=[...gSel];
+  a.forEach(s=>push(s));
+  R(true);
+  closeScanner();
+  showToast(a.length+' items add hue','green');
 };
+
 const _cs=window.closeScanner;
-window.closeScanner=function(){ALL.style.display='none';setTimeout(()=>gpScan=false,0);return _cs.apply(this,arguments)};
+window.closeScanner=function(){
+  ALL.style.display='none';
+  SO.classList.remove('gp-mode');
+  gSel.clear();
+  setTimeout(()=>gpScan=false,0);
+  return _cs.apply(this,arguments);
+};
 
 /* ── print (internal transfer wala layout) ── */
 const H='<tr><th>S.N</th><th>SAP CODE</th><th>DESCRIPTION</th><th>REQUIRED QTY</th><th>UNIT</th></tr>';
