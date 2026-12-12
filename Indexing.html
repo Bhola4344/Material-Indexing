@@ -2858,6 +2858,8 @@ body.loading .upload-zone { opacity: 0.45; }
   #gpOv .gp-rs.arm{width:auto;padding:0 10px}
   #gpOv .gp-rs.arm .ic{display:none}
   #gpOv .gp-go{width:48px;padding:0;display:flex;align-items:center;justify-content:center}
+#gpOv .gp-cl.up{font-size:15px}
+#gpOv .gp-cl.up.has{border-color:rgba(5,150,105,.5);background:rgba(5,150,105,.08)}
 }
 </style>
 </head>
@@ -3407,7 +3409,7 @@ body.loading .upload-zone { opacity: 0.45; }
 
    <script>
    if (!sessionStorage.getItem('loggedIn')) throw new Error('Not logged in');
-const API = "https://script.google.com/macros/s/AKfycbyozLSvKaDiHmWxVq5k-4to4m4Gv79mKaHLyGx695EstzyiKv4fiKRpEzMAHE-2NIez/exec";
+const API = "https://script.google.com/macros/s/AKfycbxiIPE9YrtRAG8c1GvDwejwlhIEzy0d_tfe5pWn0hMOjnbcbTUdSC0W6c5y4p9Sc-Fx/exec";
 const LOGIN_API = "https://script.google.com/macros/s/AKfycbyc_BkRKEin5Yo_F4ufq9g_pCl1pV0SVv2clc40LjvGADU1vFF2d_hQkDgVdMReP9ZCFw/exec";
 const PERMS = new Set(JSON.parse(sessionStorage.getItem('userPerms') || '[]'));
 const can = p => PERMS.has(p);
@@ -10525,6 +10527,8 @@ if (currentItem && !addItemMode) renderItem();
     <div class="gp-h">
       <div class="gp-lb">🚚</div>
       <div class="gp-tt">GATE <span>PASS</span></div>
+      <button type="button" class="gp-cl up" id="gpUp" aria-label="Upload Excel">⬆️</button>
+      <input type="file" id="gpUpF" accept=".xlsx,.xls,.csv" style="display:none">
       <div class="gp-cnt"><b>2</b><small>Items</small></div>
       <button type="button" class="gp-cl" id="gpClose" aria-label="Close">✕</button>
     </div>
@@ -10683,6 +10687,57 @@ const save=()=>{
   pushT=setTimeout(pushNow,250);
 };
 const master=s=>itemMaster.find(i=>String(i.sap).trim()===s);
+/* ── Excel upload: SAP / Batch(Valuation) / UOM (sirf localStorage) ── */
+let GU={};
+const UB=$('#gpUp'),UF=$('#gpUpF');
+const uomOf=s=>(GU[s]&&GU[s][0])||'';
+const valOf=s=>(GU[s]&&GU[s][1])||'';
+const paintU=()=>{const n=Object.keys(GU).length;UB.classList.toggle('has',n>0);UB.title=n?n+' items loaded':'Upload Excel (SAP, Valuation, UOM)'};
+UB.onclick=()=>UF.click();
+UF.onchange=()=>{
+  const f=UF.files[0];UF.value='';if(!f)return;
+  const rd=new FileReader();
+  rd.onload=e=>{try{
+    const wb=XLSX.read(e.target.result,{type:'array'});
+    const d=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''});
+    const smp=d.slice(0,300),w=Math.max(0,...smp.map(r=>r.length));
+    const cv=(r,c)=>String(r[c]==null?'':r[c]).trim();
+    const dg=v=>v.replace(/\.0$/,'').replace(/\D/g,'');
+    const sd=v=>/^\d{6,10}$/.test(v.replace(/\.0$/,''));
+    const pick=(test,skip)=>{let bc=-1,bs=0.5;for(let c=0;c<w;c++){if(skip.includes(c))continue;let ok=0,t=0;smp.forEach(r=>{const v=cv(r,c);if(!v)return;t++;if(test(v))ok++});if(t&&ok/t>bs){bs=ok/t;bc=c}}return bc};
+    const known=new Set(itemMaster.map(i=>String(i.sap).trim()));
+    let s=pick(v=>sd(v)&&known.has(padSAP(dg(v))),[]);
+    if(s<0)s=pick(sd,[]);
+    if(s<0){showToast('SAP code column nahi mila','red');return}
+    const b=pick(v=>/^[A-Za-z][A-Za-z0-9]*-[A-Za-z0-9]+$/.test(v),[s]);
+    const u=pick(v=>/^[A-Za-z]{1,4}$/.test(v),[s,b]);
+    const m={};
+    d.forEach(r=>{
+      const g=cv(r,s).replace(/\.0$/,'');
+      if(!/^\d{6,10}$/.test(g))return;          // header ya kharab row skip
+      const k=padSAP(g),o=m[k]||['',''];
+      m[k]=[(u>-1&&cv(r,u).toUpperCase())||o[0],(b>-1&&cv(r,b).toUpperCase())||o[1]];
+    });
+    const n=Object.keys(m).length;
+    if(!n){showToast('File me valid SAP code nahi mila','red');return}
+    GU=m;paintU();
+    const L=c=>c>-1?String.fromCharCode(65+c%26):'-';
+    showToast('Sheet me save ho raha hai…','blue');
+    fetch(API,{method:'POST',body:JSON.stringify({action:'setUom',map:m})})
+      .then(r=>r.json()).then(d=>{if(d.status!=='ok')throw 0;showToast(n+' items ✓ SAP:'+L(s)+' Batch:'+L(b)+' UOM:'+L(u),'green')})
+      .catch(()=>showToast('Sheet me save nahi hua, file dobara upload karo','red'));
+  }catch(x){showToast('File read nahi hui','red')}};
+  rd.readAsArrayBuffer(f);
+};
+let uT=0;
+const loadU=()=>{
+  if(Date.now()-uT<60000)return;
+  uT=Date.now();
+  fetch(API+'?action=getUom').then(r=>r.json()).then(m=>{if(m&&!m.error){GU=m;paintU()}}).catch(()=>{uT=0});
+};
+paintU();
+new MutationObserver(()=>O.classList.contains('show')&&loadU()).observe(O,{attributes:true,attributeFilter:['class']});
+
 const opt=v=>LOCS.map(l=>`<option${l===v?' selected':''}>${l}</option>`).join('');
 const TRASH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
 
@@ -10907,7 +10962,7 @@ window.closeScanner=function(){
 /* ── print (internal transfer wala layout) ── */
 const H='<tr><th>S.N</th><th>SAP CODE</th><th>DESCRIPTION</th><th>REQUIRED QTY</th><th>UNIT</th></tr>';
 const HD='<h2>BALAJI ACTION BUILDWELL PVT. LTD.</h2><div style="text-align:center;font-size:12px">C-34 &amp; 34A, Phase III, Eldeco Sidcul Industrial Park, Sitarganj, Udham Singh Nagar.</div>';
-function trows(r){return r.map((x,i)=>{const it=master(x.s);return `<tr><td align=center>${i+1}</td><td align=center>${lmEsc(x.s)}</td><td align=center>${lmEsc(x.n)}</td><td align=center>${x.q}</td><td align=center>${lmEsc(it&&it.uom||'EA')}</td></tr>`}).join('')}
+function trows(r){return r.map((x,i)=>{const it=master(x.s);return `<tr><td align=center>${i+1}</td><td align=center>${lmEsc(x.s)}</td><td align=center>${lmEsc(x.n)}</td><td align=center>${x.q}</td><td align=center>${lmEsc(uomOf(x.s)||(it&&it.uom)||'EA')}</td></tr>`}).join('')}
 function pages(h){
   let o='',i=0,p=0;
   while(i<h.length){
@@ -10934,7 +10989,7 @@ function gpCopy(){
   let t='';
   S.it.forEach(x=>{
     if(!x.s||!(+x.q>0))return;
-    t+=x.s+"\t"+x.q+"\t\t"+x.f+"\t\t\t\t\t\t\t"+"1100"+"\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t"+x.t+"\n";
+    t+=x.s+"\t"+x.q+"\t\t"+x.f+"\t\t\t\t\t\t\t"+"1100"+"\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t"+x.t+"\t\t\t\t\t"+valOf(x.s)+"\n";
   });
   if(!t)return;
   const fb=()=>{
