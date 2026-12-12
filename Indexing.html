@@ -2825,6 +2825,22 @@ body.loading .upload-zone { opacity: 0.45; }
   #gpOv .gp-tg .k::after{width:14px;height:14px;top:3px;left:3px}
   #gpOv .gp-tg:has(input:checked) .k::after{left:calc(100% - 17px)}
 }
+.notif-row.ph-row{content-visibility:visible}
+
+#gpOv .gp-md{grid-template-columns:repeat(4,auto)}
+#gpOv .gp-qt{position:relative;display:flex;align-items:center;justify-content:center;gap:4px;height:100%;padding:0 8px;margin-left:2px;border-left:1px solid var(--border);border-radius:0 9px 9px 0;font:700 11.5px/1 'Inter',sans-serif;color:var(--muted);white-space:nowrap;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+#gpOv .gp-qt input{position:absolute;opacity:0;width:0;height:0;padding:0;border:0}
+#gpOv .gp-qt::before{content:'';display:flex;align-items:center;justify-content:center;width:15px;height:15px;box-sizing:border-box;border:2px solid var(--muted);border-radius:4px;color:#fff;font-size:10px;font-weight:800;line-height:1}
+#gpOv .gp-qt::before{flex-shrink:0}
+#gpOv .gp-qt:has(input:checked){color:var(--green)}
+#gpOv .gp-qt:has(input:checked)::before{content:'✓';background:var(--green);border-color:var(--green)}
+@media(max-width:420px){
+  #gpOv .gp-md button{padding:0 5px;font-size:10.5px}
+  #gpOv .gp-qt{padding:0 5px;font-size:10.5px}
+  #gpOv .gp-rs{padding:0 10px}
+  #gpOv .gp-go{padding:0 10px}
+  #gpOv .gp-ft{gap:5px}
+}
 </style>
 </head>
 
@@ -6224,6 +6240,20 @@ function closeLocModal() {
 
 
     // ─── Update Form ───
+function toggleUF() {
+  const f = document.getElementById('updateForm');
+  if (!f) return;
+  if (!f.innerHTML.trim()) { showUpdateForm(); return; }
+  if (f._closing) return;
+  f._closing = true;
+  const a = f.animate(
+    [{ height: f.offsetHeight + 'px', opacity: 1, overflow: 'hidden' },
+     { height: '0px', opacity: 0, overflow: 'hidden' }],
+    { duration: 300, easing: 'ease', fill: 'forwards' }
+  );
+  a.onfinish = () => { f.innerHTML = ''; a.cancel(); f._closing = false; };
+}
+
     function showUpdateForm() {
       const form = document.getElementById('updateForm');
       requestAnimationFrame(()=>form.animate([{height:'0px',opacity:0,overflow:'hidden'},{height:form.offsetHeight+'px',opacity:1,overflow:'hidden'}],400));
@@ -9616,10 +9646,10 @@ imEl.addEventListener('keydown', e => {
     if(e.type==='pointercancel') return;
     if(fired){fired=false;return}
     if(!e.target.closest('#locBox')) return;
-    if(!has()){showUpdateForm();return}
+    if(!has()){toggleUF();return}
     tp++;
     if(tp>=2){tp=0;clearTimeout(tt);openLocModal()}
-    else tt=setTimeout(()=>{tp=0;showUpdateForm()},280);
+    else tt=setTimeout(()=>{tp=0;toggleUF()},280);
   };
   document.addEventListener('pointerup',end);
   document.addEventListener('pointercancel',end);
@@ -10559,7 +10589,7 @@ if (currentItem && !addItemMode) renderItem();
       </div>
     </div>
 <div class="gp-ft">
-  <div class="gp-md"><button type="button" class="on">Dono</button><button type="button">Transfer</button><button type="button">Gate Pass</button></div><button type="button" class="gp-rs">Reset</button>
+  <div class="gp-md"><button type="button" class="on">Both</button><button type="button">Transfer</button><button type="button">Gate Pass</button><label class="gp-qt"><input type="checkbox" id="gpQrT"><span>QR</span></label></div><button type="button" class="gp-rs">Reset</button>
   <button type="button" class="gp-go">🖨️ Submit</button>
 </div>
     </div>
@@ -10894,6 +10924,10 @@ function gpCopy(){
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).catch(fb);
   else fb();
 }
+const QT=document.getElementById('gpQrT');
+QT.checked=localStorage.getItem('gpQr')!=='0';   // default ON, pehle jaisa
+QT.addEventListener('change',()=>{try{localStorage.setItem('gpQr',QT.checked?'1':'0')}catch(e){}});
+
 function doPrint(){
   if(!S.it.length)return showToast('Pehle item add karo','red');
   if(S.m!==1&&!S.p.trim()){showToast('Gate Pass ke liye Person Name daalo','red');pn.focus();return}
@@ -10907,7 +10941,7 @@ function doPrint(){
   let halves=[];
   Object.values(g).forEach(k=>{
     const rows=trows(k.r),big=k.r.length>8;
-const qr=qrImg(k);
+const qr=QT.checked?qrImg(k):'';
     const T={big,h:`<div class="hdw">${qr}${HD}</div><h3>INTERNAL TRANSFER</h3><p>( From : ${k.f} &rarr; To : ${k.t} )<span style="float:right">Date : ${date}</span></p><table>${H}${rows}</table><div class="signature"><div>Required By</div><div>Issued By</div><div>Received By</div></div>`};
     const G={big,h:`${HD}<div style="text-align:center"><h3>GATE PASS</h3>( From : ${k.f} &rarr; To : ${k.t} )</div><p style="line-height:1.8">Please Allow Mr. : <b>${name}</b><span style="float:right">Date : ${date}</span></p><table>${H}${rows}</table><div class="signature"><div>Prepared By</div><div>Approved By</div><div>Security</div></div>`};
     halves=halves.concat(S.m===1?[T]:S.m===2?[G,G]:[T,G,G]);
