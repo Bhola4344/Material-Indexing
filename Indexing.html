@@ -3715,7 +3715,7 @@ function renderAlertBox() {
       <div class="sa-order"><span>Alert ${l.off ? 'paused' : 'active'}</span><button class="sa-sw${l.off ? '' : ' on'}" role="switch" aria-checked="${!l.off}" aria-label="Alert on/off" onclick="toggleAlertOff()"></button></div>
       ${lvBarHTML(it)}
       <div class="sa-lv"><div class="a"><small>Min</small><b>${l.min}</b></div><div class="b"><small>Reorder</small><b>${l.reorder}</b></div><div class="c"><small>Max</small><b>${l.max}</b></div></div>
-      <div class="sa-order"><span>Qty to order</span>${needTxt}</div>
+      <div class="sa-order"><span>Qty to order${uomFor(it.sap)?' ('+lmEsc(uomFor(it.sap))+')':''}</span>${needTxt}</div>
       <div class="clbl">👤 Pur./Vend. Contact</div>
       <div class="sa-crow">
         <div class="sa-cinfo">
@@ -3846,7 +3846,7 @@ function ctMailHref(i, email) {
   const l = lvOf(i), q = lvStockNum(i), need = l ? Math.max(0, l.max - q) : 0;
   return 'mailto:' + email +
     '?subject=' + encodeURIComponent('Stock Alert: ' + i.name) +
-    '&body=' + encodeURIComponent(i.name + '\r\nStock ' + q + ' | Order ' + need);
+    '&body=' + encodeURIComponent(i.name + '\r\nStock ' + q + ' | Order ' + need + ' ' + uomFor(i.sap));
 }
 
 function ctGoEdit(sn) {
@@ -3908,7 +3908,7 @@ function renderAlertList() {
       <div class="notif-row-top"><div class="notif-name">${lmEsc(i.name)}</div><div class="sa-cap ${s.k}"><span class="s">${s.label}</span><span class="o">Order <b>${Math.max(0, l.max - q)}</b></span></div></div>
       <div class="sapline"><div class="sa-nsap">${lmEsc(i.sap)}${i.location ? ' · 📍 ' + lmEsc(i.location) : ''}</div></div>
       ${lvBarHTML(i)}
-      <div class="sa-nft"><span>Stock <b>${q}</b> · Min <b>${l.min}</b> · Reorder <b>${l.reorder}</b></span>${ctIcons(i)}</div>
+      <div class="sa-nft"><span>Stock <b>${q}</b> ${lmEsc(uomFor(i.sap))} · Min <b>${l.min}</b> · Reorder <b>${l.reorder}</b></span>${ctIcons(i)}</div>
     </div>`;
   }).join('');
 }
@@ -3924,10 +3924,10 @@ function openAlertItem(sn) {
 function downloadStockAlerts() {
   const items = getStockAlertItems();
   if (!items.length) { showToast("No stock alerts 🎉", "green"); return; }
-  const rows = [["SAP", "Description", "Location", "Stock", "Min", "Reorder", "Max", "Status", "Order Qty"]];
+  const rows = [["SAP", "Description", "Location", "Stock", "Min", "Reorder", "Max", "Status", "Order Qty", "UOM"]];
   items.forEach(i => {
     const l = lvOf(i), q = lvStockNum(i);
-    rows.push([i.sap || '', i.name || '', i.location || '', q, l.min, l.reorder, l.max, lvState(i).label, Math.max(0, l.max - q)]);
+    rows.push([i.sap || '', i.name || '', i.location || '', q, l.min, l.reorder, l.max, lvState(i).label, Math.max(0, l.max - q), uomFor(i.sap)]);
   });
   const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
   const a = document.createElement('a');
@@ -3979,7 +3979,7 @@ function phBoxCls(it) {
 function phBoxInner(it) {
   const v = phStock(it), has = v !== undefined && v !== null && String(v).trim() !== '';
   const n = parseFloat(v), ok = has && !isNaN(n) && n > 0;
-  return `<span class="cap">Stock</span><span class="v ${ok ? '' : 'sm'}">${has ? '📊 ' + lmEsc(v) : 'No Stock'}<span class="ar">›</span></span>`;
+  return `<span class="cap">Stock</span><span class="v ${ok ? '' : 'sm'}">${has ? '📊 ' + lmEsc(v) + (uomFor(it.sap) ? ' ' + lmEsc(uomFor(it.sap)) : '') : 'No Stock'}<span class="ar">›</span></span>`;
 }
 function phPaint() {
   const b = phEl('stockBox');
@@ -4032,7 +4032,7 @@ function openPhys(sn, id) {
   const cur = old ? old.phys : base;
   const loc = it.location && String(it.location).trim();
   phEl('phPn').textContent = it.name;
-  phEl('phPs').textContent = it.sap;
+  phEl('phPs').textContent = it.sap + (uomFor(it.sap) ? ' · ' + uomFor(it.sap) : '');
   phEl('phLoc').textContent = '📍 ' + (loc || 'No Loc');
   phEl('phSys').textContent = phFmt(PH.sys);
   phEl('phRem').value = old ? (old.remark || '') : '';
@@ -4131,7 +4131,7 @@ function phChipUpdate(sn) {
   const c = document.getElementById('nchip-' + sn);
   if (!it || !c) return;
   c.className = 'nr-stk ' + phChipCls(sn);
-  c.innerHTML = '<span class="s">📦 Stock</span><span class="o">' + lmEsc(phStock(it)) + '<em>✎</em></span>';
+  c.innerHTML = '<span class="s">📦 Stock</span><span class="o">' + lmEsc(phStock(it)) + (uomFor(it.sap) ? ' ' + lmEsc(uomFor(it.sap)) : '') + '<em>✎</em></span>';
 }
 
 function savePhys() {
@@ -4197,7 +4197,7 @@ function renderPhysList() {
     return `<div class="notif-row ph-row${physSel.has(String(p.id)) ? ' sel' : ''}" data-sn="${p.id}">
       <div class="notif-row-top"><span class="ph-cb">✓</span><div class="notif-name">${lmEsc(p.name)}</div><div class="sa-cap ${s ? 'sh' : 'ex'} tap" onclick="openPhys(${p.sn},${p.id})"><span class="s">${s ? 'Short' : 'Excess'}</span><span class="o"><b>${s ? '−' : '+'}${d}</b><em>✎</em></span></div></div>
       <div class="sa-nsap" style="margin-bottom:6px">${lmEsc(p.sap)} · 📍 ${lmEsc(p.loc)}</div>
-      <div class="sa-nft"><span>System <b>${p.sys}</b> → Physical <b>${p.phys}</b>${p.remark ? ` <span class="ph-rm">· 💬 ${lmEsc(p.remark)}</span>` : ''}</span></div>
+      <div class="sa-nft"><span>System <b>${p.sys}</b> → Physical <b>${p.phys}</b> ${lmEsc(uomFor(p.sap))}${p.remark ? ` <span class="ph-rm">· 💬 ${lmEsc(p.remark)}</span>` : ''}</span></div>
       ${physAsk === p.id
         ? `<div class="ph-act"><span class="ph-ask">Clear this adjustment?</span><div>
             <button class="ph-b no" onclick="cancelClrPhys()">No</button>
@@ -4254,8 +4254,8 @@ function clrAllPhys() {
 
 function downloadPhys() {
   if (!physList.length) { showToast('No pending physical adjustments 🎉', 'green'); return; }
-    const rows = [["SAP", "Description", "Location", "System Stock", "Physical Stock", "Difference", "Type", "Date", "Remark"]];
-  physList.forEach(p => rows.push([p.sap, p.name, (p.loc === 'No Loc' ? '' : p.loc), p.sys, p.phys, p.phys - p.sys, p.phys < p.sys ? 'Short' : 'Excess', phTime(p.ts), p.remark || '']));
+    const rows = [["SAP", "Description", "Location", "System Stock", "Physical Stock", "Difference", "Type", "Date", "Remark", "UOM"]];
+  physList.forEach(p => rows.push([p.sap, p.name, (p.loc === 'No Loc' ? '' : p.loc), p.sys, p.phys, p.phys - p.sys, p.phys < p.sys ? 'Short' : 'Excess', phTime(p.ts), p.remark || '', uomFor(p.sap)]));
   const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
@@ -4308,9 +4308,9 @@ function physCanvas() {
     const m = String(r || '').match(/^issue\s*to\s+(.+)$/i);
     return m ? phCapName(m[1].trim()) : '';
   };
-  const H = ['No', 'SAP Code', 'Description', 'Qty', 'Date', 'Taken By'];
-  const rows = L.map((p, i) => [String(i + 1), String(p.sap), String(p.name), phFmt(Math.abs(p.phys - p.sys)), dt(p.ts), takenBy(p.remark)]);
-  const W = [40, 120, 300, 56, 86, 110], TW = W.reduce((a, b) => a + b, 0);
+  const H = ['No', 'SAP Code', 'Description', 'Qty', 'UOM', 'Date', 'Taken By'];
+  const rows = L.map((p, i) => [String(i + 1), String(p.sap), String(p.name), phFmt(Math.abs(p.phys - p.sys)), (window.gpUom && window.gpUom(String(p.sap).trim())) || 'EA', dt(p.ts), takenBy(p.remark)]);
+  const W = [40, 120, 300, 56, 56, 86, 110], TW = W.reduce((a, b) => a + b, 0);
   const S = 2, M = 12, TH = 36, RH = 32;
 
   const cv = document.createElement('canvas');
@@ -4691,7 +4691,7 @@ function renderMovList() {
     return `<div class="notif-row">
       <div class="notif-row-top"><div class="notif-name">${lmEsc(it ? it.name : m.name)}</div><div class="sa-cap ${m.k}"><span class="s">${MOV_CATS[m.k].split(' ')[0]}</span><span class="o"><b>${days}</b> d</span></div></div>
       <div class="sa-nsap" style="margin-bottom:6px">${lmEsc(m.sap)}${it && it.location ? ' · 📍 ' + lmEsc(it.location) : ''}</div>
-      <div class="sa-nft"><span>Stock <b>${lmEsc(stock)}</b> · Issued <b>${m.qty}</b></span><span>Last <b>${fmt(m.last)}</b></span></div>
+      <div class="sa-nft"><span>Stock <b>${lmEsc(stock)}</b> · Issued <b>${m.qty}</b> ${lmEsc(uomFor(m.sap))}</span><span>Last <b>${fmt(m.last)}</b></span></div>
     </div>`;
   }).join('');
   const more = show.length > movLimit
@@ -4702,10 +4702,10 @@ function renderMovList() {
 function downloadMoving() {
   if (!movList.length) { showToast('Koi ledger data nahi', 'amber'); return; }
   const now = Date.now(), fmt = ms => new Date(ms).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-  const rows = [['SAP', 'Description', 'Category', 'Last Issue', 'Days', 'Issued Qty', 'Stock', 'Location']];
+  const rows = [['SAP', 'Description', 'Category', 'Last Issue', 'Days', 'Issued Qty', 'Stock', 'Location', 'UOM']];
   movList.forEach(m => {
     const it = movItem(m.sap);
-    rows.push([m.sap, it ? it.name : m.name, MOV_CATS[m.k], fmt(m.last), Math.floor((now - m.last) / 86400000), m.qty, it && lmHasStock(it) ? it.curr_stock : '', it ? it.location || '' : '']);
+    rows.push([m.sap, it ? it.name : m.name, MOV_CATS[m.k], fmt(m.last), Math.floor((now - m.last) / 86400000), m.qty, it && lmHasStock(it) ? it.curr_stock : '', it ? it.location || '' : '', uomFor(m.sap)]);
   });
   const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
   const a = document.createElement('a');
@@ -4739,8 +4739,8 @@ function getStockNoLocationItems() {
 function downloadPendingFromNotif() {
   const items = getStockNoLocationItems();
   if (!items.length) { showToast("Koi pending item nahi hai 🎉", "green"); return; }
-  const rows = [["SAP", "Description", "Stock Qty"]];
-  items.forEach(i => rows.push([i.sap || '', i.name || '', i.curr_stock || '']));
+  const rows = [["SAP", "Description", "Stock Qty", "UOM"]];
+  items.forEach(i => rows.push([i.sap || '', i.name || '', i.curr_stock || '', uomFor(i.sap)]));
   const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv;charset=utf-8;'}));
@@ -4934,7 +4934,7 @@ function markBinDone(loc) {
   }, 350);
 }
 
-
+function uomFor(s){ s=String(s||'').trim(); return (window.gpUom&&window.gpUom(s))||''; }
 // ─── Bin Print Modal ───
 const BP_ROWS = 18;
 const BP_COMPANY = 'Balaji Action Buildwell Private Limited (REV-00)';
@@ -4974,7 +4974,7 @@ function bpSheetsFor(bpLoc, bpItems, edit) {
         <td class="bp-c${it ? ' bp-sr' : ''}">${it ? gi + 1 : ''}</td>
         <td class="bp-c">${it ? lmEsc(it.sap) : ''}</td>
         <td>${it ? lmEsc(it.name) : ''}</td>
-        <td class="bp-c">${it ? lmEsc(it.uom || 'EA') : ''}</td>
+        <td class="bp-c">${it ? lmEsc(uomFor(it.sap) || 'EA') : ''}</td>
         ${i === 0 ? `<td class="bp-bin" rowspan="${BP_ROWS}"><div class="bp-binin">${bpShowQR ? `<div class="bp-qr" data-q="${lmEsc(bpLoc)}"></div>` : ''}<div>${lmEsc(bpLoc)}</div></div></td>` : ''}
       </tr>`;
     }
@@ -5026,6 +5026,7 @@ function bpToggleQR() {
 
 function openBinPrint(loc) {
   bpAllMode = false;
+  window.gpUomLoad && window.gpUomLoad();
   bpEl('bpTtl').textContent = 'BIN LOCATION';
   bpEl('bpDone').textContent = '✓ Printed ho gaya';
   bpLoc = String(loc).trim().toUpperCase();
@@ -5042,6 +5043,7 @@ function openBinPrint(loc) {
 }
 function openBinPrintAll() {
   if (!binPending.length) { showToast("Koi pending bin list nahi hai", "amber"); return; }
+  window.gpUomLoad && window.gpUomLoad();
   bpAllMode = true;
   bpAllLocs = binPending.slice().sort((a, b) => b.ts - a.ts).map(p => String(p.loc).trim().toUpperCase());
   const pages = bpAllLocs.reduce((s, l) => s + Math.max(1, Math.ceil(bpCollect(l).length / BP_ROWS)), 0);
@@ -5234,7 +5236,7 @@ function renderNotifList() {
     <div class="notif-row" id="nrow-${item.sn}">
       <div class="notif-row-top">
         <div class="notif-name">${highlightNotif(item.name, notifSearchQuery)}</div>
-<span class="nr-stk ${phChipCls(item.sn)}" id="nchip-${item.sn}" onclick="openPhys(${item.sn})"><span class="s">📦 Stock</span><span class="o">${phStock(item)}<em>✎</em></span></span>
+<span class="nr-stk ${phChipCls(item.sn)}" id="nchip-${item.sn}" onclick="openPhys(${item.sn})"><span class="s">📦 Stock</span><span class="o">${phStock(item)}${uomFor(item.sap)?' '+lmEsc(uomFor(item.sap)):''}<em>✎</em></span></span>
       </div>
             <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
         <div class="nr-pills"><span class="nr-sap">${highlightNotif(item.sap, notifSearchQuery)}</span><span class="nr-noloc">✕ No Loc</span></div>
@@ -5367,7 +5369,7 @@ locRemember(loc);
               <div class="dd-name">${highlight(item.name, query)}</div>
               <div class="dd-sap-row">
                 <span class="dd-sap">${highlight(String(item.sap), query)}</span>
-                <span class="dd-stock-badge ${hasStock ? 'has' : 'no'}">${hasStock ? '<span class="dd-x">📦</span> ' + lmEsc(item.curr_stock) : 'No Stock'}</span>
+                <span class="dd-stock-badge ${hasStock ? 'has' : 'no'}">${hasStock ? '<span class="dd-x">📦</span> ' + lmEsc(item.curr_stock) + (uomFor(item.sap) ? ' ' + lmEsc(uomFor(item.sap)) : '') : 'No Stock'}</span>
               </div>
             </div>
             <div class="dd-badges">
@@ -5678,7 +5680,7 @@ function bulkStockHTML(sap) {
   const it = bulkFind(sap);
   const has = !!(it && lmHasStock(it));
   const v = has ? parseFloat(it.curr_stock) : NaN;
-  if (has && !isNaN(v) && v > 0) return `<div class="cand-stk g"><b>${lmEsc(it.curr_stock)}</b><span>Stock</span></div>`;
+  if (has && !isNaN(v) && v > 0) return `<div class="cand-stk g"><b>${lmEsc(it.curr_stock)}</b><span>${lmEsc(uomFor(sap)||'Stock')}</span></div>`;
   return `<div class="cand-stk z"><b>${has ? lmEsc(it.curr_stock) : '–'}</b><span>${has ? 'Stock' : 'No stock'}</span></div>`;
 }
 function updateBulkSummary() {
@@ -6165,7 +6167,7 @@ function simBin(loc) {
 function simTier(p) { return p >= 80 ? 'hi' : p >= 60 ? 'md' : 'lo'; }
 function simStk(it) {
   const v = simVal(it);
-  return parseFloat(v) > 0 ? `<span class="sx-stk has"><span class="sx-ic">📊</span>${lmEsc(v)}</span>` : `<span class="sx-stk no">No Stock</span>`;
+  return parseFloat(v) > 0 ? `<span class="sx-stk has"><span class="sx-ic">📊</span>${lmEsc(v)}${uomFor(it.sap)?' '+lmEsc(uomFor(it.sap)):''}</span>` : `<span class="sx-stk no">No Stock</span>`;
 }
 
     function renderAI() {
@@ -8094,7 +8096,7 @@ function rowN(i) {
   const s = stOf(i), v = vOf(i), b = baseOf(i);
   return `<div class="cc-row${s === 'p' ? '' : ' ' + s}" data-sn="${lmEsc(i.sn)}">
     <div class="cc-top"><div class="lm-name">${lmEsc(i.name)}</div><span class="cc-ch">${capH(i)}</span></div>
-    <div class="cc-meta"><span class="cc-chip sap">${lmEsc(i.sap)}</span><span class="cc-chip sy"><small>Book Stock</small><b>${fmt(b.sys)}</b></span></div>
+    <div class="cc-meta"><span class="cc-chip sap">${lmEsc(i.sap)}</span><span class="cc-chip sy"><small>Book Stock</small><b>${fmt(b.sys)}</b>${uomFor(i.sap)?' <small>'+lmEsc(uomFor(i.sap))+'</small>':''}</span></div>
     <div class="cc-act">
       <div class="cc-stp"><button type="button" data-d="-1" aria-label="Minus">−</button><input class="${v === null ? 'pre' : ''}" type="number" inputmode="decimal" min="0" step="any" value="${v === null ? fmt(b.sys) : v}" aria-label="Physical qty"><button type="button" data-d="1" aria-label="Plus">+</button></div>
       <div class="cc-two"><button type="button" class="cc-mt${s === 'm' ? ' on' : ''}" data-m>${s === 'm' ? '✓ Matched' : '✓ Match'}</button><button type="button" class="cc-nf" data-z aria-label="Zero">∅ Zero</button></div>
@@ -8413,8 +8415,8 @@ function shfClear() {
 }
 function shfCsv() {
   if (!shfQ.length) { showToast('Koi shifting record nahi hai', 'amber'); return; }
-  const rows = [['SAP', 'Description', 'Qty', 'Shifted To', 'Date', 'Shifted By', 'Remark']];
-  shfQ.forEach(r => rows.push([r.sap, r.name, r.qty, r.loc, phTime(r.ts), r.by, r.rem || '']));
+  const rows = [['SAP', 'Description', 'Qty', 'Shifted To', 'Date', 'Shifted By', 'Remark', 'UOM']];
+  shfQ.forEach(r => rows.push([r.sap, r.name, r.qty, r.loc, phTime(r.ts), r.by, r.rem || '', uomFor(r.sap)]));
   const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
@@ -8430,7 +8432,7 @@ skE('binBar').innerHTML = n ? `<div class="bn-line bn-box"><div class="bn-tx"><b
     <button type="button" class="bn-ib" onclick="shfCsv()" title="Download CSV" aria-label="Download CSV">${BN_I.dl}CSV</button>
     <button type="button" class="bn-ib ok" onclick="shfClear()" title="Clear all" aria-label="Clear all">${BN_I.ok}Clear All</button></div></div>` : '';
   skE('notifList').innerHTML = n ? shfQ.map(r => `<div class="notif-row">
-      <div class="notif-row-top"><div class="notif-name">${lmEsc(r.name)}</div><div class="sa-cap fa"><span class="s">Shifted</span><span class="o"><b>${r.qty}</b></span></div></div>
+      <div class="notif-row-top"><div class="notif-name">${lmEsc(r.name)}</div><div class="sa-cap fa"><span class="s">Shifted</span><span class="o"><b>${r.qty}</b> ${lmEsc(uomFor(r.sap))}</span></div></div>
       <div class="sa-nsap" style="margin-bottom:6px">${lmEsc(r.sap)}${r.loc ? ' · 📍 ' + lmEsc(r.loc) : ''}</div>
       <div class="sa-nft"><span>🕒 <b>${phTime(r.ts)}</b> · 👤 <b>${lmEsc(r.by)}</b></span><button class="bin-done-btn" style="border-color:var(--green);color:var(--green);" onclick="shfDel(${r.id})">✓ Clear</button></div>
       ${r.rem ? `<div class="ph-remtxt">💬 ${lmEsc(r.rem)}</div>` : ''}
@@ -8623,7 +8625,7 @@ function renderStickerBox() {
   b.innerHTML = `<div class="stx${q ? ' q' : ''}${stkOpen ? ' open' : ''}" id="stx"><div class="stx-body"><div><div class="sf">
       <div class="sf-r1">
         <div class="sf-n"><button onclick="stkB(-1)">−</button><input id="skQ" type="number" min="1" max="999" inputmode="numeric" value="${stkDq}" oninput="stkQn(this.value)"><button onclick="stkB(1)">+</button></div>
-        ${stock > 0 ? `<button class="sf-st" onclick="shfFill()" aria-label="Fill full stock"><small>Stock</small><b>${stock}</b></button>` : ''}
+        ${stock > 0 ? `<button class="sf-st" onclick="shfFill()" aria-label="Fill full stock"><small>${lmEsc(uomFor(currentItem.sap)||'Stock')}</small><b>${stock}</b></button>` : ''}
         <button type="button" class="im-btn" onclick="imOpen()" aria-label="Import received list">📋</button>
         <input class="sf-rem" id="skR" maxlength="40" placeholder="Remark" autocomplete="off" value="${lmEsc(stkDr)}" oninput="stkDr=this.value">
       </div>
@@ -8833,7 +8835,7 @@ function lcItemsHTML(l) {
     const ok = has && parseFloat(v) > 0;
     return `<div class="lc-ir">
       <div class="lc-in"><div class="lc-nm">${lmEsc(i.name)}</div><div class="lc-sp">${lmEsc(i.sap)}</div></div>
-      <span class="lc-sk ${ok ? 'has' : 'no'}">${ok ? '📦 ' + lmEsc(v) : 'No Stock'}</span>
+      <span class="lc-sk ${ok ? 'has' : 'no'}">${ok ? '📦 ' + lmEsc(v) + (uomFor(i.sap) ? ' ' + lmEsc(uomFor(i.sap)) : '') : 'No Stock'}</span>
     </div>`;
   }).join('');
 }
@@ -9449,7 +9451,7 @@ function imRender() {
       h += r.loc ? `<span class="im-c g">📍 ${lmEsc(r.loc)}</span>` : '<span class="im-c a">No location</span>';
       h += `<span class="im-c">Stock ${r.stock}</span>`;
       if (sl) h += '<span class="im-c a">Already in sticker list</span>';
-      h += `<div class="im-qw"><span class="im-ql">Qty</span><div class="im-q"><button type="button" data-a="m" data-id="${r.id}">−</button><input type="number" min="0" step="any" inputmode="decimal" data-q="${r.id}" value="${r.qty}" aria-label="Qty"><button type="button" data-a="p" data-id="${r.id}">+</button></div></div>`;
+      h += `<div class="im-qw"><span class="im-ql">Qty${uomFor(r.sap) ? ' · ' + lmEsc(uomFor(r.sap)) : ''}</span><div class="im-q"><button type="button" data-a="m" data-id="${r.id}">−</button><input type="number" min="0" step="any" inputmode="decimal" data-q="${r.id}" value="${r.qty}" aria-label="Qty"><button type="button" data-a="p" data-id="${r.id}">+</button></div></div>`;
     }
     h += '</div>';
             if (!r.done && r.inM && !r.loc) h += `<div class="im-lw"><div class="im-li"><input class="notif-inline-input" id="imL${r.id}" data-l="${r.id}" value="${lmEsc(r.locDraft || '')}" placeholder="Add location (optional)" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false"><button type="button" class="loc-scan-btn-sm" onclick="openScanner('imL${r.id}')" aria-label="Scan location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/></svg></button></div><button type="button" class="notif-save-btn" data-a="loc" data-id="${r.id}">💾 Save</button></div>`;
@@ -10477,7 +10479,7 @@ function mxHit(p){
 }
 function mxOpen(h){
   const r=h.r,c=h.c,st=mxItems(r,c).filter(o=>mxHas(o.it));mxSHI=[];
-  const row=o=>{mxSHI.push(o.it);const u=o.it.uom||o.it.unit||'';
+  const row=o=>{mxSHI.push(o.it);const u=uomFor(o.it.sap);
     return `<div class="mps-r" data-k="${mxSHI.length-1}"><div class="mps-n">${lmEsc(o.it.name)}</div><div class="mps-m"><span class="mps-s">${lmEsc(o.it.sap)}</span><span class="mps-q">STK- ${lmEsc((o.it.curr_stock+' '+u).trim())}</span></div></div>`};
   const hd=(t,e)=>`<div class="mps-h${e?' em':''}"><span>${lmEsc(t)}</span>${e?'<b>Empty</b>':''}</div>`;
   let html='';
@@ -10689,9 +10691,16 @@ const save=()=>{
 const master=s=>itemMaster.find(i=>String(i.sap).trim()===s);
 /* ── Excel upload: SAP / Batch(Valuation) / UOM (sirf localStorage) ── */
 let GU={};
+try{GU=JSON.parse(localStorage.getItem('gpUomCache'))||{}}catch(e){GU={}}
 const UB=$('#gpUp'),UF=$('#gpUpF');
-const uomOf=s=>(GU[s]&&GU[s][0])||'';
-const valOf=s=>(GU[s]&&GU[s][1])||'';
+const gu=s=>GU[s]||GU[padSAP(String(s))];
+const uomOf=s=>(gu(s)&&gu(s)[0])||'';
+const valOf=s=>(gu(s)&&gu(s)[1])||'';
+const refreshUom=()=>{
+  if(currentItem&&!addItemMode&&!document.getElementById('updateLocation')&&!document.getElementById('alMin'))renderItem();
+  if(notifOpen)renderActiveNotifTab();
+  if(locModalOpen)renderLocModal();
+};
 const paintU=()=>{const n=Object.keys(GU).length;UB.classList.toggle('has',n>0);UB.title=n?n+' items loaded':'Upload Excel (SAP, Valuation, UOM)'};
 UB.onclick=()=>UF.click();
 UF.onchange=()=>{
@@ -10710,7 +10719,11 @@ UF.onchange=()=>{
     if(s<0)s=pick(sd,[]);
     if(s<0){showToast('SAP code column nahi mila','red');return}
     const b=pick(v=>/^[A-Za-z][A-Za-z0-9]*-[A-Za-z0-9]+$/.test(v),[s]);
-    const u=pick(v=>/^[A-Za-z]{1,4}$/.test(v),[s,b]);
+    let u=-1;
+for(let r=0;r<Math.min(10,d.length)&&u<0;r++){
+  u=d[r].findIndex(h=>/^(UOM|UNIT|BUN|BASE UNIT|BASE UOM|UNIT OF MEASURE)$/i.test(String(h).trim()));
+}
+if(u<0||u===s||u===b) u=pick(v=>/^[A-Za-z]{1,4}$/.test(v),[s,b]);
     const m={};
     d.forEach(r=>{
       const g=cv(r,s).replace(/\.0$/,'');
@@ -10733,10 +10746,18 @@ let uT=0;
 const loadU=()=>{
   if(Date.now()-uT<60000)return;
   uT=Date.now();
-  fetch(API+'?action=getUom').then(r=>r.json()).then(m=>{if(m&&!m.error){GU=m;paintU()}}).catch(()=>{uT=0});
+  fetch(API+'?action=getUom').then(r=>r.json()).then(m=>{if(m&&!m.error){
+  GU=m;paintU();
+  try{localStorage.setItem('gpUomCache',JSON.stringify(m))}catch(e){}
+  if(document.getElementById('bpBack').classList.contains('open'))bpDraw();
+refreshUom();
+}}).catch(()=>{uT=0});
 };
 paintU();
 new MutationObserver(()=>O.classList.contains('show')&&loadU()).observe(O,{attributes:true,attributeFilter:['class']});
+window.gpUom=uomOf;
+window.gpUomLoad=()=>{uT=0;loadU()};
+loadU();
 
 const opt=v=>LOCS.map(l=>`<option${l===v?' selected':''}>${l}</option>`).join('');
 const TRASH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
@@ -10748,7 +10769,7 @@ function row(x,i){
   <div class="gp-c"><span class="gp-sap">${lmEsc(x.s)}</span><span class="gp-sp"></span>
   <div class="gp-q"><button type="button" data-a="m">−</button><input value="${x.q}" inputmode="decimal"><button type="button" data-a="p">+</button></div>
   <div class="gp-rt"><select data-a="f">${opt(x.f)}</select>→<select data-a="t">${opt(x.t)}</select></div></div>
-  <hr class="gp-ln"><div class="gp-tx"><span>📍 Loc <b>${loc}</b></span><span>📦 Stock <b>${st===''||st==null?0:lmEsc(st)}</b></span></div></div>`;
+  <hr class="gp-ln"><div class="gp-tx"><span>📍 Loc <b>${loc}</b></span><span>📦 Stock <b>${st===''||st==null?0:lmEsc(st)}</b> ${lmEsc(uomOf(x.s))}</span></div></div>`;
 }
 function R(scroll){
   L.innerHTML=S.it.length?S.it.map(row).join(''):'<div class="dd-empty">Search ya scan karke item add karo</div>';
@@ -10830,7 +10851,7 @@ function show(){
   const v=Q.value.trim();if(!v){D.style.display='none';return}
   res=find(v);
   D.innerHTML=res.length?res.map((i,k)=>{const hl=i.location&&i.location.trim(),hs=lmHasStock(i);
-    return `<div class="dd-item" data-k="${k}"><div style="flex:1;min-width:0"><div class="dd-name">${highlight(i.name,v)}</div><div class="dd-sap-row"><span class="dd-sap">${highlight(String(i.sap),v)}</span><span class="dd-stock-badge ${hs?'has':'no'}">${hs?'📦 '+lmEsc(i.curr_stock):'No Stock'}</span></div></div><span class="dd-loc-badge ${hl?'has':'no'}">${hl?'📍 '+lmEsc(i.location):'No Loc'}</span></div>`}).join('')
+    return `<div class="dd-item" data-k="${k}"><div style="flex:1;min-width:0"><div class="dd-name">${highlight(i.name,v)}</div><div class="dd-sap-row"><span class="dd-sap">${highlight(String(i.sap),v)}</span><span class="dd-stock-badge ${hs?'has':'no'}">${hs?'📦 '+lmEsc(i.curr_stock)+(uomOf(i.sap)?' '+lmEsc(uomOf(i.sap)):''):'No Stock'}</span></div></div><span class="dd-loc-badge ${hl?'has':'no'}">${hl?'📍 '+lmEsc(i.location):'No Loc'}</span></div>`}).join('')
     :`<div class="dd-empty">${itemMaster.length?'No results':'Data load ho raha hai…'}</div>`;
   const r=Q.getBoundingClientRect();
   D.style.width=r.width+'px';D.style.left=r.left+'px';D.style.top=(r.bottom+6)+'px';D.style.display='block';
@@ -11116,7 +11137,7 @@ window.onScanDecoded=function(t){
 };
 window.S_hasDraft=()=>S.it.length>0;
 
-paintMd();R();
+paintMd();R();refreshUom();
 })();
 
 /* ═══ GATE PASS: mobile scan → same login ke desktop par open ═══ */
