@@ -1497,6 +1497,8 @@ body.loading .header-stripe::before {
     .lg-thr input { width: 100%; border: 2px solid var(--border); border-radius: 8px; padding: 7px 4px; font: 700 15px 'JetBrains Mono', monospace; text-align: center; background: var(--surface); color: var(--text); outline: none; -webkit-appearance: none; }
     .lg-thr input:focus { border-color: var(--accent); }
     .lg-thr span { font-size: 10px; color: var(--muted); }
+    .lg-thr.fm { grid-template-columns: repeat(2, 1fr); margin-bottom: 8px; }
+    .lg-thr .d { --lc: rgba(5, 150, 105, 0.5); --lt: var(--green); }
 
     /* ─── Upload Zone ─── */
     .upload-zone {
@@ -2786,8 +2788,13 @@ body.loading .upload-zone { opacity: 0.45; }
 
 /* loc / stock text */
 #gpOv .gp-ln{border:0;border-top:1.5px dashed var(--border);margin:0}
-#gpOv .gp-tx{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted);font-weight:600}
-#gpOv .gp-tx b{font:600 11.5px 'JetBrains Mono',monospace;color:var(--text);margin-left:3px}
+#gpOv .gp-tx{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--muted);font-weight:600}
+#gpOv .gp-tx span{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+#gpOv .gp-tx span.gp-ss{margin-left:auto}
+#gpOv .gp-tx b{font:700 11.5px 'JetBrains Mono',monospace;color:var(--text);margin-left:0}
+#gpOv .gp-tx span:nth-child(1) b{color:var(--green)}
+#gpOv .gp-tx span:nth-child(2) b{color:var(--accent2)}
+#gpOv .gp-tx span.gp-ss b{color:var(--amber)}
 
 /* footer: ek hi row */
 #gpOv .gp-ft{display:flex;align-items:center;gap:6px;padding:10px 12px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--border);background:var(--surface);box-shadow:0 -6px 18px rgba(15,23,42,.06);flex-shrink:0}
@@ -2861,6 +2868,10 @@ body.loading .upload-zone { opacity: 0.45; }
 #gpOv .gp-cl.up{font-size:15px}
 #gpOv .gp-cl.up.has{border-color:rgba(5,150,105,.5);background:rgba(5,150,105,.08)}
 }
+#gpOv .gp-md{position:relative}
+#gpOv .gp-pill{position:absolute;top:3px;bottom:3px;left:0;width:0;border-radius:9px;background:var(--accent);box-shadow:0 2px 8px rgba(37,99,235,.28);pointer-events:none;transition:transform .36s cubic-bezier(.34,1.3,.64,1),width .36s cubic-bezier(.34,1.3,.64,1)}
+#gpOv .gp-md button{position:relative;z-index:1;transition:color .25s}
+#gpOv .gp-md button.on{background:transparent;box-shadow:none;color:#fff}
 </style>
 </head>
 
@@ -3265,6 +3276,25 @@ body.loading .upload-zone { opacity: 0.45; }
           </div>
 
 <div id="panelStock" style="display:none;">
+<div class="dl-seg" id="stSeg" style="grid-template-columns:repeat(2,1fr);--n:2">
+  <span class="dl-seg-pill"></span>
+  <label><input type="radio" name="stStore" value="main" checked onchange="switchStockStore('main')">🏬 MAIN STORE</label>
+  <label><input type="radio" name="stStore" value="others" onchange="switchStockStore('others')">🏭 OTHERS</label>
+</div>
+
+<div id="stkOthers" style="display:none;">
+  <label class="sw-row">
+    <input type="checkbox" id="otherIncludeZcap">
+    <span class="t"><b>Include ZCAP items</b><small>SAP codes starting with 5 will also update</small></span>
+    <span class="k"></span>
+  </label>
+  <label class="upload-zone" id="otherUploadZone" onclick="if(!guard('stock')){event.preventDefault();}">
+    <input type="file" id="otherUploadFile" accept=".csv,.xlsx,.xls" style="display:none;" onchange="handleOtherStockUpload(this)">
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent);margin-bottom:6px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+    <span>N004 / N007 Stock file chunein</span>
+    <span style="font-size:11px;color:var(--muted);margin-top:2px;">SAP code + Location/Store + Stock</span>
+  </label>
+</div>
 <label class="sw-row">
   <input type="checkbox" id="stockIncludeZcap">
   <span class="t"><b>Include ZCAP items</b><small>SAP codes starting with 5 will also update</small></span>
@@ -3316,7 +3346,11 @@ body.loading .upload-zone { opacity: 0.45; }
       <span class="tg-chev"></span>
     </div>
     <div id="lgBody">
-      <div class="lg-in">
+            <div class="lg-in">
+        <div class="lg-thr fm">
+          <div class="d"><small>Fast · Last Issue</small><input type="number" id="lgFast" value="30" min="1" inputmode="numeric"><span>days within</span></div>
+          <div class="d"><small>Fast · Min Issues</small><input type="number" id="lgMinIss" value="3" min="1" inputmode="numeric"><span>in Slow days</span></div>
+        </div>
         <div class="lg-thr">
           <div class="a"><small>Slow Moving</small><input type="number" id="lgSlow" value="90" min="1" inputmode="numeric"><span>days over</span></div>
           <div class="b"><small>Non Moving</small><input type="number" id="lgNon" value="180" min="1" inputmode="numeric"><span>days over</span></div>
@@ -3409,7 +3443,7 @@ body.loading .upload-zone { opacity: 0.45; }
 
    <script>
    if (!sessionStorage.getItem('loggedIn')) throw new Error('Not logged in');
-const API = "https://script.google.com/macros/s/AKfycbxiIPE9YrtRAG8c1GvDwejwlhIEzy0d_tfe5pWn0hMOjnbcbTUdSC0W6c5y4p9Sc-Fx/exec";
+const API = "https://script.google.com/macros/s/AKfycbymII7OroD3M9eQnr2w7LWYejNE9lOcoHEXqnN6xi9Y1B7I6ggsJXZmLzHIIX9lTu1u/exec";
 const LOGIN_API = "https://script.google.com/macros/s/AKfycbyc_BkRKEin5Yo_F4ufq9g_pCl1pV0SVv2clc40LjvGADU1vFF2d_hQkDgVdMReP9ZCFw/exec";
 const PERMS = new Set(JSON.parse(sessionStorage.getItem('userPerms') || '[]'));
 const can = p => PERMS.has(p);
@@ -4534,12 +4568,19 @@ function handleLedgerUpload(input) {
   const slow = +document.getElementById('lgSlow').value;
   const non = +document.getElementById('lgNon').value;
   const dead = +document.getElementById('lgDead').value;
+  const fast = +document.getElementById('lgFast').value;
+  const minN = Math.floor(+document.getElementById('lgMinIss').value);
   if (!(slow > 0 && slow < non && non < dead)) {
     showToast('Days: Slow < Non Moving < Dead hone chahiye', 'red');
     input.value = '';
     return;
   }
-  try { localStorage.setItem('lgThr', JSON.stringify([slow, non, dead])); } catch (e) {}
+  if (!(fast > 0 && fast <= slow && minN >= 1)) {
+    showToast('Fast days, Slow days se zyada nahi hone chahiye, aur Min issues kam se kam 1', 'red');
+    input.value = '';
+    return;
+  }
+  try { localStorage.setItem('lgThr', JSON.stringify([slow, non, dead, fast, minN])); } catch (e) {}
 
   document.getElementById('ledgerUploadZone').style.display = 'none';
   document.getElementById('lgProcPanel').classList.add('active');
@@ -4583,9 +4624,10 @@ function handleLedgerUpload(input) {
         if (!q) { noQty++; continue; }           // issue qty 0/blank = issue nahi
         const t = lgParseDate(row[c.date]);
         if (t === null) { badDate++; continue; }
-        const a = agg[sap] || (agg[sap] = { last: 0, qty: 0 });
+        const a = agg[sap] || (agg[sap] = { last: 0, qty: 0, ts: [] });
         if (t > a.last) a.last = t;
         a.qty += q;
+        a.ts.push(t);   // har transaction ki date
         if (t < gMin) gMin = t;
         if (t > gMax) gMax = t;
       }
@@ -4603,9 +4645,12 @@ function handleLedgerUpload(input) {
         const it = master[sap];
         if (!it) { noMaster++; return; }
         const stk = lmHasStock(it) ? parseFloat(it.curr_stock) : 0;
-        if (!(stk > 0)) { noStock++; return; }    // stock nahi => sheet me save hi nahi hoga
         const days = Math.max(0, Math.floor((now - agg[sap].last) / 86400000));
-        const k = days <= slow ? 'fa' : days <= non ? 'sl' : days <= dead ? 'nm' : 'dd';
+        let nIss = 0;
+        agg[sap].ts.forEach(t => { if ((now - t) / 86400000 <= slow) nIss++; });   // Slow-days window me kitne transactions
+        const isFast = days <= fast && nIss >= minN;
+        if (!isFast && !(stk > 0)) { noStock++; return; }   // Fast ke alawa baaki me stock zaroori
+        const k = isFast ? 'fa' : days <= non ? 'sl' : days <= dead ? 'nm' : 'dd';
         cnt[k]++;
         rows.push({ sap, name: it.name, cat: MOV_CATS[k], last: agg[sap].last, qty: Math.round(agg[sap].qty * 1000) / 1000, stock: stk });
       });
@@ -4718,12 +4763,17 @@ function downloadMoving() {
 // pichli baar ki day-limits wapas bharo
 try {
   const t = JSON.parse(localStorage.getItem('lgThr'));
-  if (t) { document.getElementById('lgSlow').value = t[0]; document.getElementById('lgNon').value = t[1]; document.getElementById('lgDead').value = t[2]; }
+  if (t) {
+    document.getElementById('lgSlow').value = t[0]; document.getElementById('lgNon').value = t[1]; document.getElementById('lgDead').value = t[2];
+    if (t[3]) document.getElementById('lgFast').value = t[3];
+    if (t[4]) document.getElementById('lgMinIss').value = t[4];
+  }
 } catch (e) {}
 // badalte hi save karo (upload ka wait nahi)
-['lgSlow', 'lgNon', 'lgDead'].forEach(id => {
+const LG_IDS = ['lgSlow', 'lgNon', 'lgDead', 'lgFast', 'lgMinIss'];
+LG_IDS.forEach(id => {
   document.getElementById(id).addEventListener('change', () => {
-    const v = ['lgSlow', 'lgNon', 'lgDead'].map(i => +document.getElementById(i).value);
+    const v = LG_IDS.map(i => +document.getElementById(i).value);
     if (v.every(n => n > 0)) { try { localStorage.setItem('lgThr', JSON.stringify(v)); } catch (e) {} }
   });
 });
@@ -7270,12 +7320,16 @@ function stockFinishError(msg) {
 
 function resetStockUpload() {
   stockZone.style.display = 'flex';
+  const oz = document.getElementById('otherUploadZone');
+  if (oz) oz.style.display = 'flex';
   stockPanel.classList.remove('active');
   stockResultBox.classList.remove('show');
   stockFill.style.width = '0%';
   stockSpin.className = 'proc-spin';
   stockStepsList.querySelectorAll('.step').forEach(s => s.classList.remove('active', 'done'));
   document.getElementById('stockUploadFile').value = '';
+  const of = document.getElementById('otherUploadFile');
+  if (of) of.value = '';
 }
 
 function handleStockUpload(input) {
@@ -10614,6 +10668,7 @@ if (currentItem && !addItemMode) renderItem();
     </div>
 <div class="gp-ft">
   <div class="gp-md">
+    <span class="gp-pill"></span>
     <button type="button" class="on" aria-label="Both"><span class="f">Both</span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg></button>
     <button type="button" aria-label="Transfer"><span class="f">Transfer</span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l4 4-4 4"/><path d="M3 7h18"/><path d="M7 21l-4-4 4-4"/><path d="M21 17H3"/></svg></button>
     <button type="button" aria-label="Gate Pass"><span class="f">Gate Pass</span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="12" r="2"/><path d="M14 10h4M14 14h4"/></svg></button>
@@ -10754,11 +10809,52 @@ refreshUom();
 }}).catch(()=>{uT=0});
 };
 paintU();
-new MutationObserver(()=>O.classList.contains('show')&&loadU()).observe(O,{attributes:true,attributeFilter:['class']});
+new MutationObserver(()=>{
+  if(!O.classList.contains('show'))return;
+  loadU();
+  remote=true;R();remote=false;   // khulte hi Loc/Stock fresh
+}).observe(O,{attributes:true,attributeFilter:['class']});
+
+/* data baad me aaye ya stock/location badle to bhi update (har 3 sec, sirf jab gate pass khula ho) */
+setInterval(()=>{
+  if(!O.classList.contains('show'))return;
+  const a=document.activeElement;
+  if(a&&O.contains(a)&&/INPUT|SELECT/.test(a.tagName))return;   // type karte waqt mat chhedo
+  remote=true;R();remote=false;
+},3000);
 window.gpUom=uomOf;
 window.gpUomLoad=()=>{uT=0;loadU()};
 loadU();
 
+/* ── N004 / N007 stock (StoreStock tab) ── */
+let SS={};
+try{SS=JSON.parse(localStorage.getItem('gpStoreStock'))||{}}catch(e){SS={}}
+let ssT=0;
+const ssHTML=s=>{
+  const m=SS[s]||{};
+  return `N004 <b>${m.N004!=null?m.N004:0}</b> · N007 <b>${m.N007!=null?m.N007:0}</b>`;
+};
+const paintSS=()=>L.querySelectorAll('.gp-ss').forEach(e=>{e.innerHTML=ssHTML(e.dataset.s)});
+let ssP=null;
+const loadSS=force=>{
+  if(!force&&Date.now()-ssT<60000)return ssP||Promise.resolve();
+  ssT=Date.now();
+  ssP=fetch(API+'?action=getStoreStock').then(r=>r.json()).then(rows=>{
+    if(!Array.isArray(rows))return;
+    const m={};
+    rows.forEach(r=>{
+      const s=padSAP(String(r.sap).replace(/\.0$/,'').replace(/\D/g,''));
+      (m[s]=m[s]||{})[String(r.store).toUpperCase()]=+r.qty||0;
+    });
+    SS=m;
+    try{localStorage.setItem('gpStoreStock',JSON.stringify(m))}catch(e){}
+    paintSS();
+  }).catch(()=>{ssT=0});
+  return ssP;
+};
+window.gpSSLoad=loadSS;
+new MutationObserver(()=>O.classList.contains('show')&&loadSS()).observe(O,{attributes:true,attributeFilter:['class']});
+loadSS();
 const opt=v=>LOCS.map(l=>`<option${l===v?' selected':''}>${l}</option>`).join('');
 const TRASH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
 
@@ -10769,7 +10865,7 @@ function row(x,i){
   <div class="gp-c"><span class="gp-sap">${lmEsc(x.s)}</span><span class="gp-sp"></span>
   <div class="gp-q"><button type="button" data-a="m">−</button><input value="${x.q}" inputmode="decimal"><button type="button" data-a="p">+</button></div>
   <div class="gp-rt"><select data-a="f">${opt(x.f)}</select>→<select data-a="t">${opt(x.t)}</select></div></div>
-  <hr class="gp-ln"><div class="gp-tx"><span>📍 Loc <b>${loc}</b></span><span>📦 Stock <b>${st===''||st==null?0:lmEsc(st)}</b> ${lmEsc(uomOf(x.s))}</span></div></div>`;
+<hr class="gp-ln"><div class="gp-tx"><span>📍 Loc <b>${loc}</b></span><span>📦 Stock <b>${st===''||st==null?0:lmEsc(st)}</b> ${lmEsc(uomOf(x.s))}</span><span class="gp-ss" data-s="${lmEsc(x.s)}">${ssHTML(x.s)}</span></div></div>`;
 }
 function R(scroll){
   L.innerHTML=S.it.length?S.it.map(row).join(''):'<div class="dd-empty">Search ya scan karke item add karo</div>';
@@ -10778,7 +10874,17 @@ function R(scroll){
 }
 function push(s,n){
   const it=master(s);if(!it&&!n)return false;
-  const f=FR.value,t=TO.value,d=S.it.find(x=>x.s===s&&x.f===f&&x.t===t);
+  let f=FR.value,t=TO.value;
+  /* main store me stock 0 ho aur N004/N007 me ho to: jis me zyada, wahan se N001 */
+  if(it){
+    const main=parseFloat(phStock(it))||0;
+    if(!(main>0)){
+      const m=SS[padSAP(String(it.sap).trim())]||{};
+      const a=+m.N004||0,b=+m.N007||0;
+      if(a>0||b>0){f=b>a?'N007':'N004';t='N001';}
+    }
+  }
+  const d=S.it.find(x=>x.s===s&&x.f===f&&x.t===t);
   if(d)d.q=Math.round((+d.q+1)*1000)/1000;else S.it.push({s:it?String(it.sap).trim():s,n:it?it.name:n,q:1,f,t});
   return true;
 }
@@ -10818,7 +10924,16 @@ $('.gp-sw').onclick=()=>{
   FR.value=TO.value;TO.value=a;
   remapTop(oF,oT);
 };
-const paintMd=()=>MD.forEach((b,i)=>b.classList.toggle('on',i===S.m));
+const PL=$('.gp-pill');
+const paintMd=(snap)=>{
+  MD.forEach((b,i)=>b.classList.toggle('on',i===S.m));
+  const b=MD[S.m];if(!b||!b.offsetWidth)return;       // overlay band ho to skip
+  if(snap)PL.style.transition='none';
+  PL.style.width=b.offsetWidth+'px';
+  PL.style.transform='translateX('+b.offsetLeft+'px)';
+  if(snap){void PL.offsetWidth;PL.style.transition=''}
+};
+if(window.ResizeObserver)new ResizeObserver(()=>paintMd(true)).observe($('.gp-md'));
 MD.forEach((b,i)=>b.onclick=()=>{S.m=i;save();paintMd()});
 const RS=$('.gp-rs');let rsT;
 const rsOff=()=>{clearTimeout(rsT);RS.classList.remove('arm');RS.querySelector('.rt').textContent='Reset'};
@@ -10907,13 +11022,16 @@ function addAny(v){
   const d=v.replace(/\D/g,''),sap=/^\d{9,10}$/.test(d)?padSAP(d):'';
   const it=(sap&&master(sap))||(!sap&&find(v)[0]);
   if(!it){showToast('Item master me nahi mila: '+v,'amber');return}
-  push(String(it.sap).trim());R(true);showToast('Added: '+it.name,'green');
+  Promise.resolve(loadSS()).then(()=>{
+    push(String(it.sap).trim());R(true);showToast('Added: '+it.name,'green');
+  });
 }
 const _fill=window.fillNotifSearchField;
 window.fillNotifSearchField=function(v){return gpScan?addAny(v):_fill.apply(this,arguments)};
 
 SC.onclick=()=>{
   gpScan=true;gSel.clear();
+  loadSS(true);
   openScanner('notifSearchBox');
   if(!html5QrCode){gpScan=false;return}
   SO.classList.add('gp-mode');
@@ -10953,16 +11071,18 @@ SC.onclick=()=>{
 
 ALL.onclick=()=>{
   if(ALL.dataset.busy)return;
-  const all=scanListItems.filter(c=>c.sap).map(c=>c.sap);       // scan ke order me
-  const a=gSel.size?all.filter(s=>gSel.has(s)):all;             // select hai to sirf wahi, warna sab
+  const all=scanListItems.filter(c=>c.sap).map(c=>c.sap);
+  const a=gSel.size?all.filter(s=>gSel.has(s)):all;
   if(!a.length)return;
   ALL.dataset.busy='1';
-  let ok=0;
-  a.forEach(s=>{ if(push(s))ok++; });
-  R(true);
   closeScanner();
-  setTimeout(()=>delete ALL.dataset.busy,300);
-  showToast(ok+' items add hue'+(a.length-ok?' · '+(a.length-ok)+' master me nahi mile':''),ok?'green':'amber');
+  Promise.resolve(loadSS()).then(()=>{
+    let ok=0;
+    a.forEach(s=>{ if(push(s))ok++; });
+    R(true);
+    setTimeout(()=>delete ALL.dataset.busy,300);
+    showToast(ok+' items add hue'+(a.length-ok?' · '+(a.length-ok)+' master me nahi mile':''),ok?'green':'amber');
+  });
 };
 
 /* list badalte hi Add button ka text/count update */
@@ -11182,6 +11302,145 @@ function gpPull() {
 }
 setInterval(gpPull, 1500);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') gpPull(); });
+
+// Upload tab: MAIN | OTHERS (design only)
+(function () {
+  const p = document.getElementById('panelStock');
+  const main = document.createElement('div');
+  main.id = 'stkMain';
+  [document.getElementById('stockIncludeZcap').closest('.sw-row'),
+   document.getElementById('stockUploadZone')].forEach(n => main.appendChild(n));
+  p.appendChild(main);
+  p.appendChild(document.getElementById('stockProcPanel'));   // dono store ke liye common
+})();
+
+function switchStockStore(k) {
+  const o = k === 'others';
+  document.getElementById('stkMain').style.display = o ? 'none' : '';
+  document.getElementById('stkOthers').style.display = o ? '' : 'none';
+  document.getElementById('stSeg').style.setProperty('--i', o ? 1 : 0);
+}
+
+function handleOtherStockUpload(input) {
+  const file = input.files[0];
+  if (!file) return;
+  input.value = '';
+  if (!guard('stock')) return;
+  const incZ = document.getElementById('otherIncludeZcap').checked;
+  const oz = document.getElementById('otherUploadZone');
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+
+  oz.style.display = 'none';
+  stockPanel.classList.add('active');
+  stockResultBox.classList.remove('show');
+  stockSub.textContent = file.name;
+  stockTitle.textContent = 'Processing file…';
+  stockSpin.className = 'proc-spin';
+  stockFill.style.width = '0%';
+  stockStepsList.querySelectorAll('.step').forEach(s => s.classList.remove('active', 'done'));
+  stockSetStep(0, 15);
+
+  const rd = new FileReader();
+  rd.onload = async e => {
+    try {
+      await wait(300);
+      const wb = XLSX.read(e.target.result, { type: 'array' });
+      const known = new Set(itemMaster.map(i => String(i.sap).trim()));
+      const sv = (r, c) => String(r[c] == null ? '' : r[c]).trim();
+      const isSap = v => /^\d{6,10}$/.test(v.replace(/\.0$/, ''));
+      const isStore = v => /^N\d{3}$/i.test(v);
+      const num = v => { const t = String(v).replace(/,/g, '').trim(); return /^-?\d+(\.\d+)?$/.test(t) ? parseFloat(t) : null; };
+      const fromName = s => { const m = String(s).match(/N\d{3}/i); return m ? m[0].toUpperCase() : ''; };
+      const fileStore = fromName(file.name);
+      const agg = {};
+      let skipped = 0, noStore = 0, total = 0;
+
+      stockSetStep(1, 40);
+      await wait(300);
+
+      wb.SheetNames.forEach(sn => {
+        const data = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: '' });
+        if (!data.length) return;
+        const smp = data.slice(0, 500), w = Math.max(0, ...smp.map(r => r.length));
+        const cnt = (c, fn) => { let n = 0; smp.forEach(r => { if (fn(sv(r, c))) n++; }); return n; };
+
+        let sap = -1, bs = 0;
+        for (let c = 0; c < w; c++) {
+          const k = cnt(c, v => isSap(v) && known.has(padSAP(v.replace(/\.0$/, ''))));
+          if (k > bs) { bs = k; sap = c; }
+        }
+        if (sap < 0) for (let c = 0; c < w; c++) {
+          const k = cnt(c, v => /^\d{9,10}$/.test(v.replace(/\.0$/, '')));
+          if (k > bs) { bs = k; sap = c; }
+        }
+        if (sap < 0) return;
+
+        let st = -1; bs = 0;
+        for (let c = 0; c < w; c++) {
+          if (c === sap) continue;
+          const k = cnt(c, isStore);
+          if (k > bs) { bs = k; st = c; }
+        }
+        const sheetStore = fromName(sn) || fileStore;
+
+        let sk = -1;
+        for (let r = 0; r < Math.min(10, data.length) && sk < 0; r++)
+          for (let c = 0; c < w; c++)
+            if (c !== sap && c !== st && /stock|qty|quantity|balance|soh|unrestricted|available/i.test(sv(data[r], c)) &&
+                cnt(c, v => num(v) !== null) > 0) { sk = c; break; }
+        if (sk < 0) {
+          bs = 0;
+          for (let c = 0; c < w; c++) {
+            if (c === sap || c === st) continue;
+            const k = cnt(c, v => num(v) !== null && v.replace(/\D/g, '').length < 9);
+            if (k > 0 && k >= bs) { bs = k; sk = c; }
+          }
+        }
+        if (sk < 0) return;
+
+        data.forEach(r => {
+          const raw = sv(r, sap).replace(/\.0$/, '');
+          if (!isSap(raw)) return;
+          total++;
+          const code = padSAP(raw);
+          const store = (st > -1 && isStore(sv(r, st))) ? sv(r, st).toUpperCase() : sheetStore;
+          if (!store) { noStore++; return; }
+          if (!incZ && code.startsWith('5')) return;
+          const q = num(sv(r, sk)) || 0;
+          const key = store + '|' + code;
+          agg[key] = (agg[key] || 0) + q;
+        });
+      });
+
+      stockSetStep(2, 70);
+      await wait(300);
+      const rows = Object.keys(agg).map(k => { const p = k.split('|'); return [p[1], p[0], Math.round(agg[k] * 1000) / 1000]; });
+      if (!rows.length) {
+        stockFinishError('Koi valid SAP + Store + Stock nahi mila' + (noStore ? ' (store ka naam nahi mila)' : '') + '.');
+        return;
+      }
+      const stores = [...new Set(rows.map(r => r[1]))];
+
+      stockSetStep(3, 90);
+      let res = null;
+      try {
+        res = await fetch(API, { method: 'POST', body: JSON.stringify({ action: 'setStoreStock', rows, includeZcap: incZ, by: userName, ts: Date.now() }) }).then(r => r.json());
+      } catch (err) {}
+
+      if (res && res.status === 'ok') {
+        stockFinishSuccess(total, rows.length, Math.max(0, total - rows.length));
+        document.getElementById('stockResultMsg').textContent = stores.join(' + ') + ': ' + rows.length + ' item(s) ka stock sheet me update ho gaya.' + (noStore ? ' ' + noStore + ' row bina store ke skip hui.' : '');
+        logAct('i_stock', 'Other store stock uploaded', file.name + ' · ' + stores.join(',') + ' · ' + rows.length);
+      } else {
+        stockFinishError('Sheet me save confirm nahi hua, dobara upload karo.');
+      }
+    } catch (err) {
+      console.error(err);
+      stockFinishError('File read nahi ho payi.');
+    }
+  };
+  rd.readAsArrayBuffer(file);
+}
 </script>
 </body>
 
