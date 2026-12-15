@@ -10835,11 +10835,10 @@ const ssHTML=s=>{
   return `N004 <b>${m.N004!=null?m.N004:0}</b> · N007 <b>${m.N007!=null?m.N007:0}</b>`;
 };
 const paintSS=()=>L.querySelectorAll('.gp-ss').forEach(e=>{e.innerHTML=ssHTML(e.dataset.s)});
-let ssP=null;
 const loadSS=force=>{
-  if(!force&&Date.now()-ssT<60000)return ssP||Promise.resolve();
+  if(!force&&Date.now()-ssT<60000)return;
   ssT=Date.now();
-  ssP=fetch(API+'?action=getStoreStock').then(r=>r.json()).then(rows=>{
+  fetch(API+'?action=getStoreStock').then(r=>r.json()).then(rows=>{
     if(!Array.isArray(rows))return;
     const m={};
     rows.forEach(r=>{
@@ -10850,7 +10849,6 @@ const loadSS=force=>{
     try{localStorage.setItem('gpStoreStock',JSON.stringify(m))}catch(e){}
     paintSS();
   }).catch(()=>{ssT=0});
-  return ssP;
 };
 window.gpSSLoad=loadSS;
 new MutationObserver(()=>O.classList.contains('show')&&loadSS()).observe(O,{attributes:true,attributeFilter:['class']});
@@ -11022,16 +11020,13 @@ function addAny(v){
   const d=v.replace(/\D/g,''),sap=/^\d{9,10}$/.test(d)?padSAP(d):'';
   const it=(sap&&master(sap))||(!sap&&find(v)[0]);
   if(!it){showToast('Item master me nahi mila: '+v,'amber');return}
-  Promise.resolve(loadSS()).then(()=>{
-    push(String(it.sap).trim());R(true);showToast('Added: '+it.name,'green');
-  });
+  push(String(it.sap).trim());R(true);showToast('Added: '+it.name,'green');
 }
 const _fill=window.fillNotifSearchField;
 window.fillNotifSearchField=function(v){return gpScan?addAny(v):_fill.apply(this,arguments)};
 
 SC.onclick=()=>{
   gpScan=true;gSel.clear();
-  loadSS(true);
   openScanner('notifSearchBox');
   if(!html5QrCode){gpScan=false;return}
   SO.classList.add('gp-mode');
@@ -11071,18 +11066,16 @@ SC.onclick=()=>{
 
 ALL.onclick=()=>{
   if(ALL.dataset.busy)return;
-  const all=scanListItems.filter(c=>c.sap).map(c=>c.sap);
-  const a=gSel.size?all.filter(s=>gSel.has(s)):all;
+  const all=scanListItems.filter(c=>c.sap).map(c=>c.sap);       // scan ke order me
+  const a=gSel.size?all.filter(s=>gSel.has(s)):all;             // select hai to sirf wahi, warna sab
   if(!a.length)return;
   ALL.dataset.busy='1';
+  let ok=0;
+  a.forEach(s=>{ if(push(s))ok++; });
+  R(true);
   closeScanner();
-  Promise.resolve(loadSS()).then(()=>{
-    let ok=0;
-    a.forEach(s=>{ if(push(s))ok++; });
-    R(true);
-    setTimeout(()=>delete ALL.dataset.busy,300);
-    showToast(ok+' items add hue'+(a.length-ok?' · '+(a.length-ok)+' master me nahi mile':''),ok?'green':'amber');
-  });
+  setTimeout(()=>delete ALL.dataset.busy,300);
+  showToast(ok+' items add hue'+(a.length-ok?' · '+(a.length-ok)+' master me nahi mile':''),ok?'green':'amber');
 };
 
 /* list badalte hi Add button ka text/count update */
