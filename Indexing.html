@@ -2872,6 +2872,23 @@ body.loading .upload-zone { opacity: 0.45; }
 #gpOv .gp-pill{position:absolute;top:3px;bottom:3px;left:0;width:0;border-radius:9px;background:var(--accent);box-shadow:0 2px 8px rgba(37,99,235,.28);pointer-events:none;transition:transform .36s cubic-bezier(.34,1.3,.64,1),width .36s cubic-bezier(.34,1.3,.64,1)}
 #gpOv .gp-md button{position:relative;z-index:1;transition:color .25s}
 #gpOv .gp-md button.on{background:transparent;box-shadow:none;color:#fff}
+.sa-nft .gp-ss{white-space:nowrap}
+.sa-nft .gp-ss b{color:var(--amber)}
+.sa-nft{flex-wrap:wrap;gap:2px 8px}
+.sa-nft .gp-ss{white-space:nowrap}
+.sa-nft .gp-ss b{color:var(--amber)}
+.sa-nft b.stk{color:var(--amber)}
+.sa-nft b.stk.z,.sa-nft .gp-ss b.z{color:var(--red)}
+#mvRows .notif-row, #alRows .notif-row { content-visibility: visible; }
+.mv-sel{border-color:var(--accent)!important;background:rgba(37,99,235,.07)}
+.mvf{display:flex;gap:8px;width:100%}
+.mvf button{flex:1;height:38px;border:0;border-radius:10px;font:700 12.5px 'Inter',sans-serif;color:#fff;cursor:pointer}
+.mvf .pr{background:var(--amber)}
+.mvf .tf{background:var(--accent)}
+.al-cb{width:20px;height:20px;border-radius:50%;border:2px solid var(--border);flex-shrink:0;display:grid;place-items:center;color:transparent;font-size:11px;font-weight:800}
+.al-cb::before{content:'';position:absolute;width:36px;height:36px;margin:-8px}
+.al-cb{position:relative}
+.mv-sel .al-cb{background:var(--accent);border-color:var(--accent);color:#fff}
 </style>
 </head>
 
@@ -3921,6 +3938,96 @@ function alSearchClr() { alertQ = ''; document.getElementById('alQ').value = '';
 function mvSearch(v) { movQ = v; renderMovList(); }
 function mvSearchClr() { movQ = ''; document.getElementById('mvQ').value = ''; renderMovList(); document.getElementById('mvQ').focus(); }
 
+// ─── Make PR: modal (qty edit / item hatao) + SAP Excel PR_N001.xlsx ───
+const PR_PLANT = '1100', PR_SLOC = 'N001';
+let prRows = [];
+function prmBuild() {
+  if (document.getElementById('prmOv')) return;
+  const st = document.createElement('style');
+  st.textContent = `#prmOv{position:fixed;inset:0;z-index:20500;background:rgba(15,23,42,.55);display:none;align-items:stretch;justify-content:center;padding:10px 0 0}
+#prmOv.on{display:flex}
+.prm{background:var(--surface);width:100%;max-width:600px;height:100%;border:1px solid var(--border);border-bottom:0;border-radius:14px 14px 0 0;box-shadow:0 -8px 30px rgba(15,23,42,.25);display:flex;flex-direction:column;overflow:hidden}
+.prm-h{display:flex;align-items:center;gap:8px;padding:13px 14px;background:var(--amber);color:#fff;font:800 14px 'Inter',sans-serif}
+.prm-h span{flex:1}.prm-h button{background:none;border:0;color:#fff;font-size:18px;cursor:pointer}
+#prmList{overflow-y:auto;padding:6px 12px;flex:1}
+.prm-r{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--border)}
+.prm-i{flex:1;min-width:0}.prm-i b{display:block;font:700 12.5px 'Inter',sans-serif;color:var(--text)}
+.prm-i small{color:var(--muted);font-size:11px}
+.prm-q{display:flex;align-items:center;gap:4px}
+.prm-q button{width:28px;height:30px;border:1px solid var(--border);background:var(--bg);border-radius:8px;font-size:16px;cursor:pointer}
+.prm-q input{width:54px;height:28px;text-align:center;border:1px solid var(--border);border-radius:8px;font:600 11px 'Inter',sans-serif}
+.prm-x{width:28px;height:30px;border:0;border-radius:8px;background:#fee2e2;color:var(--red);font-weight:800;cursor:pointer}
+.prm-f{padding:10px 12px}.prm-f button{width:100%;height:40px;border:0;border-radius:10px;background:var(--green);color:#fff;font:800 13px 'Inter',sans-serif;cursor:pointer}`;
+  document.head.appendChild(st);
+  const ov = document.createElement('div');
+  ov.id = 'prmOv';
+  ov.innerHTML = `<div class="prm"><div class="prm-h"><span>📝 Purchase Requisition (<b id="prmCnt">0</b>)</span><button type="button" onclick="prmClose()">✕</button></div><div id="prmList"></div><div class="prm-f"><button type="button" onclick="prmExport()">⬇️ Download PR Excel</button></div></div>`;
+  ov.addEventListener('click', e => { if (e.target === ov) prmClose(); });
+  document.body.appendChild(ov);
+}
+function prmClose() { document.getElementById('prmOv').classList.remove('on'); }
+function prmRender() {
+  document.getElementById('prmCnt').textContent = prRows.length;
+  document.getElementById('prmList').innerHTML = prRows.length ? prRows.map((r, i) =>
+    `<div class="prm-r"><div class="prm-i"><b>${lmEsc(r.name)}</b><small>${lmEsc(r.sap)} · Stock ${r.stock}${r.uom ? ' · ' + lmEsc(r.uom) : ''}</small></div>
+    <div class="prm-q"><button type="button" onclick="prmStep(${i},-1)">−</button><input type="number" min="0" value="${r.qty}" oninput="prRows[${i}].qty=+this.value||0"><button type="button" onclick="prmStep(${i},1)">+</button></div>
+    <button type="button" class="prm-x" onclick="prmDel(${i})">✕</button></div>`).join('')
+    : '<div style="padding:24px;text-align:center;color:var(--muted)">Koi item nahi</div>';
+}
+function prmStep(i, d) { prRows[i].qty = Math.max(0, (+prRows[i].qty || 0) + d); prmRender(); }
+function prmDel(i) { prRows.splice(i, 1); prmRender(); }
+function prOpen(list) { prmBuild(); prRows = list; prmRender(); document.getElementById('prmOv').classList.add('on'); }
+function prmExport() {
+  const rows = prRows.filter(r => r.qty > 0);
+  if (!rows.length) { showToast('Qty 0 hai, PR nahi ban sakti', 'amber'); return; }
+  if (typeof XLSX === 'undefined') { showToast('Excel library load nahi hui, thodi der baad try karo', 'red'); return; }
+  const aoa = [['Material', '', 'Quantity', '', '', '', '', 'Plant', 'Stor. Location']];
+  rows.forEach(r => aoa.push([String(r.sap).trim(), '', String(Math.ceil(r.qty)), '', '', '', '', PR_PLANT, PR_SLOC]));
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  Object.keys(ws).forEach(k => { if (k[0] !== '!' && ws[k].v === '') delete ws[k]; });
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'PR');
+  XLSX.writeFile(wb, 'PR_' + PR_SLOC + '.xlsx');
+  showToast('PR downloaded: ' + rows.length + ' items', 'green');
+  prmClose();
+}
+function alMakePR() {
+  if (!alSel.size) { showToast('Pehle item select karo', 'amber'); return; }
+  prOpen([...alSel].map(sap => {
+    const it = itemMaster.find(i => String(i.sap).trim() === sap), l = lvOf(it);
+    return { sap, name: it ? it.name : sap, stock: it ? lvStockNum(it) : 0, uom: uomFor(sap), qty: it && l ? Math.max(0, Math.ceil(l.max - lvStockNum(it))) : 0 };
+  }));
+}
+function movMakePR() {
+  if (!movSel.size) { showToast('Pehle item select karo', 'amber'); return; }
+  prOpen([...movSel].map(sap => {
+    const it = movItem(sap), l = lvOf(it), m = movList.find(x => x.sap === sap);
+    let q = it && l ? Math.max(0, Math.ceil(l.max - lvStockNum(it))) : 0;   // Max set hai to Max - Stock
+    if (!q) q = m ? Number(m.qty) || 0 : 0;                                  // warna last Issued qty
+    return { sap, name: it ? it.name : (m ? m.name : sap), stock: it && lmHasStock(it) ? lvStockNum(it) : 0, uom: uomFor(sap), qty: q };
+  }));
+}
+
+let alSel = new Set();
+function alFoot() {
+  const n = alSel.size, t = n ? ' (' + n + ')' : '';
+  document.getElementById('notifFooter').innerHTML =
+    `<div class="mvf"><button type="button" class="pr" onclick="alMakePR()">📝 Make PR${t}</button><button type="button" class="tf" onclick="alTransfer()">🔁 Make Transfer${t}</button></div>`;
+}
+function alTog(sap, el) {
+  if (alSel.has(sap)) alSel.delete(sap); else alSel.add(sap);
+  el.closest('.notif-row').classList.toggle('mv-sel', alSel.has(sap));
+  alFoot();
+}
+function alTransfer() {
+  if (!alSel.size) { showToast('Pehle item select karo', 'amber'); return; }
+  if (!window.gpAddItems) { showToast('Gate pass ready nahi hai', 'red'); return; }
+  window.gpAddItems([...alSel]);
+  alSel.clear();
+  closeNotif();
+  renderAlertList();
+}
+
 function renderAlertList() {
   const all = getStockAlertItems();
   const crit = all.filter(i => lvState(i).k === 'crit').length, re = all.length - crit;
@@ -3938,11 +4045,12 @@ function renderAlertList() {
   const box = nsShell(list, 'al', alertQ, 'alSearch');
   box.innerHTML = !show.length ? '<div class="notif-empty">Kuch nahi mila</div>' : show.map(i => {
     const l = lvOf(i), s = lvState(i), q = lvStockNum(i);
-    return `<div class="notif-row sa-nrow ${s.k}" onclick="openAlertItem(${i.sn})">
-      <div class="notif-row-top"><div class="notif-name">${lmEsc(i.name)}</div><div class="sa-cap ${s.k}"><span class="s">${s.label}</span><span class="o">Order <b>${Math.max(0, l.max - q)}</b></span></div></div>
+const sk = String(i.sap).trim();
+    return `<div class="notif-row sa-nrow ${s.k}${alSel.has(sk) ? ' mv-sel' : ''}" onclick="openAlertItem(${i.sn})">
+      <div class="notif-row-top"><span class="al-cb" onclick="event.stopPropagation();alTog('${sk}',this)">✓</span><div class="notif-name">${lmEsc(i.name)}</div><div class="sa-cap ${s.k}"><span class="s">${s.label}</span><span class="o">Order <b>${Math.max(0, l.max - q)}</b></span></div></div>
       <div class="sapline"><div class="sa-nsap">${lmEsc(i.sap)}${i.location ? ' · 📍 ' + lmEsc(i.location) : ''}</div></div>
       ${lvBarHTML(i)}
-      <div class="sa-nft"><span>Stock <b>${q}</b> ${lmEsc(uomFor(i.sap))} · Min <b>${l.min}</b> · Reorder <b>${l.reorder}</b></span>${ctIcons(i)}</div>
+      <div class="sa-nft"><span>Stock <b class="stk${q > 0 ? '' : ' z'}">${q}</b> ${lmEsc(uomFor(i.sap))} · Min <b>${l.min}</b> · Reorder <b>${l.reorder}</b> · <span class="gp-ss" data-s="${lmEsc(String(i.sap).trim())}">${window.gpSSHtml ? window.gpSSHtml(String(i.sap).trim()) : ''}</span></span>${ctIcons(i)}</div>
     </div>`;
   }).join('');
 }
@@ -4701,6 +4809,25 @@ function loadMoving() {
   }).catch(() => {});
 }
 
+let movSel = new Set();
+function movFoot() {
+  const n = movSel.size, t = n ? ' (' + n + ')' : '';
+  document.getElementById('notifFooter').innerHTML =
+    `<div class="mvf"><button type="button" class="pr" onclick="movMakePR()">📝 Make PR${t}</button><button type="button" class="tf" onclick="movTransfer()">🔁 Make Transfer${t}</button></div>`;
+}
+function movTog(sap) {
+  if (movSel.has(sap)) movSel.delete(sap); else movSel.add(sap);
+  renderMovList(); movFoot();
+}
+function movTransfer() {
+  if (!movSel.size) { showToast('Pehle item select karo', 'amber'); return; }
+  if (!window.gpAddItems) { showToast('Gate pass ready nahi hai', 'red'); return; }
+  window.gpAddItems([...movSel]);
+  movSel.clear();
+  closeNotif();
+  renderMovList();
+}
+
 function setMovFilter(f) { movFilter = f; movLimit = 150; renderMovList(); }
 
 function renderMovList() {
@@ -4720,28 +4847,32 @@ function renderMovList() {
   const list = document.getElementById('notifList');
   if (!movList.length) { list.innerHTML = '<div class="notif-empty">📈 Abhi koi ledger data nahi. Download & Upload → Ledger se upload karein.</div>'; return; }
 
-  const now = Date.now(), fmt = ms => new Date(ms).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  const now = Date.now(), fmt = ms => new Date(ms).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' });
   const show = movList.filter(m => {
     if (movFilter !== 'all' && m.k !== movFilter) return false;
     const it = movItem(m.sap);
     return nsHit(movQ, (it ? it.name : m.name) + ' ' + m.sap + ' ' + (it && it.location || ''));
   }).sort((a, b) => movFilter === 'fa' ? b.last - a.last : a.last - b.last);
   const box = nsShell(list, 'mv', movQ, 'mvSearch');
-  if (!show.length) { box.innerHTML = '<div class="notif-empty">Kuch nahi mila</div>'; return; }
+  if (!show.length) { box._h = ''; box.innerHTML = '<div class="notif-empty">Kuch nahi mila</div>'; return; }
 
   const rows = show.slice(0, movLimit).map(m => {
     const it = movItem(m.sap);
     const stock = it ? (lmHasStock(it) ? it.curr_stock : 0) : (m.stock === '' ? 0 : m.stock);
+const sNum = parseFloat(stock);
     const days = Math.max(0, Math.floor((now - m.last) / 86400000));
-    return `<div class="notif-row">
+    return `<div class="notif-row${movSel.has(m.sap) ? ' mv-sel' : ''}" onclick="movTog('${m.sap}')">
       <div class="notif-row-top"><div class="notif-name">${lmEsc(it ? it.name : m.name)}</div><div class="sa-cap ${m.k}"><span class="s">${MOV_CATS[m.k].split(' ')[0]}</span><span class="o"><b>${days}</b> d</span></div></div>
       <div class="sa-nsap" style="margin-bottom:6px">${lmEsc(m.sap)}${it && it.location ? ' · 📍 ' + lmEsc(it.location) : ''}</div>
-      <div class="sa-nft"><span>Stock <b>${lmEsc(stock)}</b> · Issued <b>${m.qty}</b> ${lmEsc(uomFor(m.sap))}</span><span>Last <b>${fmt(m.last)}</b></span></div>
+      <div class="sa-nft"><span>Stock <b class="stk${sNum > 0 ? '' : ' z'}">${lmEsc(stock)}</b> · Issued <b>${m.qty}</b> ${lmEsc(uomFor(m.sap))} · <span class="gp-ss" data-s="${lmEsc(m.sap)}">${window.gpSSHtml ? window.gpSSHtml(m.sap) : ''}</span></span><span>Last <b>${fmt(m.last)}</b></span></div>
     </div>`;
   }).join('');
   const more = show.length > movLimit
     ? `<button class="btn btn-ghost" style="width:100%;justify-content:center;margin-top:6px" onclick="movLimit+=150;renderMovList()">Show more (${show.length - movLimit})</button>` : '';
-  box.innerHTML = rows + more;
+  const html = rows + more;
+if (box._h === html) return;
+box._h = html;
+box.innerHTML = html;
 }
 
 function downloadMoving() {
@@ -4880,8 +5011,8 @@ document.getElementById('notifPanel').classList.toggle('on-phys', ['phys','alert
   } else if (activeNotifTab === 'alert') {
     iconBadge.textContent = '🚨';
     titleText.textContent = 'STOCK ALERTS';
-        footer.textContent = 'Tap an item to open it — edit or remove its levels';
-    renderAlertList();
+renderAlertList();
+alFoot();
   } else if (activeNotifTab === 'phys') {
     iconBadge.textContent = '⚖️';
     titleText.textContent = 'PHYSICAL ADJ.';
@@ -4890,7 +5021,8 @@ document.getElementById('notifPanel').classList.toggle('on-phys', ['phys','alert
   } else if (activeNotifTab === 'mov') {
     iconBadge.textContent = '📈';
     titleText.textContent = 'MOVING STOCK';
-    footer.textContent = 'Fast / Slow / Non Moving / Dead — from your last ledger upload';
+    renderMovList();
+movFoot();
     renderMovList();
   } else {
     iconBadge.textContent = '🖨️';
@@ -10832,9 +10964,10 @@ try{SS=JSON.parse(localStorage.getItem('gpStoreStock'))||{}}catch(e){SS={}}
 let ssT=0;
 const ssHTML=s=>{
   const m=SS[s]||{};
-  return `N004 <b>${m.N004!=null?m.N004:0}</b> · N007 <b>${m.N007!=null?m.N007:0}</b>`;
+  const a=m.N004!=null?m.N004:0,b=m.N007!=null?m.N007:0;
+return `N004 <b class="${a>0?'':'z'}">${a}</b> · N007 <b class="${b>0?'':'z'}">${b}</b>`;
 };
-const paintSS=()=>L.querySelectorAll('.gp-ss').forEach(e=>{e.innerHTML=ssHTML(e.dataset.s)});
+const paintSS=()=>document.querySelectorAll('.gp-ss').forEach(e=>{e.innerHTML=ssHTML(e.dataset.s)});
 const loadSS=force=>{
   if(!force&&Date.now()-ssT<60000)return;
   ssT=Date.now();
@@ -10851,6 +10984,7 @@ const loadSS=force=>{
   }).catch(()=>{ssT=0});
 };
 window.gpSSLoad=loadSS;
+window.gpSSHtml=ssHTML;
 new MutationObserver(()=>O.classList.contains('show')&&loadSS()).observe(O,{attributes:true,attributeFilter:['class']});
 loadSS();
 const opt=v=>LOCS.map(l=>`<option${l===v?' selected':''}>${l}</option>`).join('');
@@ -11249,6 +11383,13 @@ window.onScanDecoded=function(t){
   return _osd.apply(this,arguments);
 };
 window.S_hasDraft=()=>S.it.length>0;
+window.gpAddItems = function (list) {
+  let ok = 0;
+  list.forEach(s => { if (push(s)) ok++; });
+  R(true);
+  O.classList.add('show');
+  showToast(ok + ' items gate pass me add hue', 'green');
+};
 
 paintMd();R();refreshUom();
 })();
