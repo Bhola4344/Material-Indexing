@@ -692,18 +692,8 @@ body.loading .header-stripe::before {
       pointer-events: auto;
     }
 
-    #dropdown::-webkit-scrollbar {
-      width: 4px;
-    }
-
-    #dropdown::-webkit-scrollbar-track {
-      background: var(--surface);
-    }
-
-    #dropdown::-webkit-scrollbar-thumb {
-      background: var(--border);
-      border-radius: 2px;
-    }
+    #dropdown { scrollbar-width: none; -ms-overflow-style: none; }
+    #dropdown::-webkit-scrollbar { display: none; width: 0; height: 0; }
     .dd-item {
       display: flex;
       align-items: center;
@@ -720,7 +710,8 @@ body.loading .header-stripe::before {
       border-bottom: none;
     }
 
-    .dd-item:active {
+    .dd-item:active,
+    .dd-item.active {
       background: var(--surface2);
     }
 
@@ -768,12 +759,21 @@ body.loading .header-stripe::before {
       vertical-align: 1px;
     }
 
-       .dd-sap-row {
+    .dd-sap-row {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       margin-top: 2px;
+      flex-wrap: nowrap;
+      min-width: 0;
     }
+    .dd-sap-row .dd-sap { flex-shrink: 0; }
+    .dd-sap-row .dd-loc-badge {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dd-sap-row .dd-stock-badge { margin-left: auto; }
 
     .dd-stock-badge {
       font-size: 10px;
@@ -2024,6 +2024,10 @@ body.loading .upload-zone { opacity: 0.45; }
 .sa-ctf .form-input-reg{margin-bottom:8px}
 
 /* ─── Physical Adjust ─── */
+.sa-nft .ph-clr{display:flex;align-items:center;gap:6px;flex-shrink:0;margin-left:auto}
+.sa-nft .ph-b{height:26px;padding:0 10px;font-size:11.5px}
+.ph-rk{flex:1;min-width:0;font-size:11.5px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph-act{gap:10px}
 .info-box.ds{--c:var(--red);--bc:#F5C6C6;background:rgba(220,38,38,.07)}
 .info-box.de{--c:var(--accent);--bc:#BFD3FB;background:rgba(37,99,235,.07)}
 .sa-fchip.ex{--c:var(--accent);--t:rgba(37,99,235,.09)}
@@ -2897,6 +2901,9 @@ body.loading .upload-zone { opacity: 0.45; }
 #mvRows .notif-row{content-visibility:auto;contain-intrinsic-size:auto 96px}
 #notifList{will-change:scroll-position;-webkit-overflow-scrolling:touch}
 #mvRows .notif-row{content-visibility:auto;contain-intrinsic-size:auto 96px}
+.al-cb{display:none}
+.sm .al-cb{display:grid}
+.sa-nrow,#mvRows .notif-row{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 </style>
 </head>
 
@@ -4021,6 +4028,7 @@ let alSel = new Set();
 let alShow = [], mvShow = [];
 function selFoot(p, set, ids, valid, pr, tf) {
   set.forEach(x => { if (!valid.has(x)) set.delete(x); });
+  document.getElementById('notifList').classList.toggle('sm', set.size > 0);
   const b = document.getElementById(p + 'All'), n = set.size, t = n ? ' (' + n + ')' : '';
   if (b) {
     const k = ids.filter(x => set.has(x)).length;
@@ -4071,8 +4079,8 @@ alShow = show.map(i => String(i.sap).trim()); alFoot();
   box.innerHTML = !show.length ? '<div class="notif-empty">Kuch nahi mila</div>' : show.map(i => {
     const l = lvOf(i), s = lvState(i), q = lvStockNum(i);
 const sk = String(i.sap).trim();
-    return `<div class="notif-row sa-nrow ${s.k}${alSel.has(sk) ? ' mv-sel' : ''}" onclick="openAlertItem(${i.sn})">
-      <div class="notif-row-top"><span class="al-cb" onclick="event.stopPropagation();alTog('${sk}',this)">✓</span><div class="notif-name">${lmEsc(i.name)}</div><div class="sa-cap ${s.k}"><span class="s">${s.label}</span><span class="o">Order <b>${Math.max(0, l.max - q)}</b></span></div></div>
+    return `<div class="notif-row sa-nrow ${s.k}${alSel.has(sk) ? ' mv-sel' : ''}" data-sk="${sk}" data-sn="${i.sn}">
+      <div class="notif-row-top"><span class="al-cb">✓</span><div class="notif-name">${lmEsc(i.name)}</div><div class="sa-cap ${s.k}"><span class="s">${s.label}</span><span class="o">Order <b>${Math.max(0, l.max - q)}</b></span></div></div>
       <div class="sapline"><div class="sa-nsap">${lmEsc(i.sap)}${i.location ? ' · 📍 ' + lmEsc(i.location) : ''}</div></div>
       ${lvBarHTML(i)}
       <div class="sa-nft"><span>Stock <b class="stk${q > 0 ? '' : ' z'}">${q}</b> ${lmEsc(uomFor(i.sap))} · Min <b>${l.min}</b> · Reorder <b>${l.reorder}</b> · <span class="gp-ss" data-s="${lmEsc(String(i.sap).trim())}">${window.gpSSHtml ? window.gpSSHtml(String(i.sap).trim()) : ''}</span></span>${ctIcons(i)}</div>
@@ -4358,21 +4366,18 @@ function renderPhysList() {
     (!q || (p.name + ' ' + p.sap + ' ' + p.loc + ' ' + (p.remark || '')).toLowerCase().includes(q)));
   const list = document.getElementById('notifList');
   if (!all.length) { list.innerHTML = '<div class="notif-empty">✅ No pending adjustments</div>'; return; }
-
   const rows = show.length ? show.map(p => {
     const s = p.phys < p.sys, d = Math.abs(p.phys - p.sys);
+    const clr = physAsk === p.id
+      ? `<span class="ph-ask">Clear?</span>
+         <button class="ph-b no" onclick="cancelClrPhys()">No</button>
+         <button class="ph-b yes" onclick="clrPhys(${p.id})">Yes</button>`
+      : `<button class="ph-b ok" onclick="askClrPhys(${p.id})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Clear</button>`;
     return `<div class="notif-row ph-row${physSel.has(String(p.id)) ? ' sel' : ''}" data-sn="${p.id}">
       <div class="notif-row-top"><span class="ph-cb">✓</span><div class="notif-name">${lmEsc(p.name)}</div><div class="sa-cap ${s ? 'sh' : 'ex'} tap" onclick="openPhys(${p.sn},${p.id})"><span class="s">${s ? 'Short' : 'Excess'}</span><span class="o"><b>${s ? '−' : '+'}${d}</b><em>✎</em></span></div></div>
       <div class="sa-nsap" style="margin-bottom:6px">${lmEsc(p.sap)} · 📍 ${lmEsc(p.loc)}</div>
-      <div class="sa-nft"><span>System <b>${p.sys}</b> → Physical <b>${p.phys}</b> ${lmEsc(uomFor(p.sap))}${p.remark ? ` <span class="ph-rm">· 💬 ${lmEsc(p.remark)}</span>` : ''}</span></div>
-      ${physAsk === p.id
-        ? `<div class="ph-act"><span class="ph-ask">Clear this adjustment?</span><div>
-            <button class="ph-b no" onclick="cancelClrPhys()">No</button>
-            <button class="ph-b yes" onclick="clrPhys(${p.id})">Yes, clear</button>
-          </div></div>`
-        : `<div class="ph-act"><span class="ph-tm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${phTime(p.ts)}</span><div>
-            <button class="ph-b ok" onclick="askClrPhys(${p.id})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Clear</button>
-          </div></div>`}
+      <div class="sa-nft"><span>System <b>${p.sys}</b> → Physical <b>${p.phys}</b> ${lmEsc(uomFor(p.sap))}</span><span class="ph-clr">${clr}</span></div>
+      <div class="ph-act"><span class="ph-rk">${p.remark ? '💬 ' + lmEsc(p.remark) : ''}</span><span class="ph-tm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${phTime(p.ts)}</span></div>
     </div>`;
   }).join('') : '<div class="notif-empty">Kuch nahi mila</div>';
 
@@ -4890,7 +4895,7 @@ mvShow = show.map(m => m.sap); movFoot();
     const stock = it ? (lmHasStock(it) ? it.curr_stock : 0) : (m.stock === '' ? 0 : m.stock);
 const sNum = parseFloat(stock);
     const days = Math.max(0, Math.floor((now - m.last) / 86400000));
-    return `<div class="notif-row${movSel.has(m.sap) ? ' mv-sel' : ''}" onclick="movTog('${m.sap}',this)">
+    return `<div class="notif-row${movSel.has(m.sap) ? ' mv-sel' : ''}" data-sk="${m.sap}">
       <div class="notif-row-top"><span class="al-cb">✓</span><div class="notif-name">${lmEsc(it ? it.name : m.name)}</div><div class="sa-cap ${m.k}"><span class="s">${MOV_CATS[m.k].split(' ')[0]}</span><span class="o"><b>${days}</b> d</span></div></div>
       <div class="sa-nsap" style="margin-bottom:6px">${lmEsc(m.sap)}${it && it.location ? ' · 📍 ' + lmEsc(it.location) : ''}</div>
       <div class="sa-nft"><span>Stock <b class="stk${sNum > 0 ? '' : ' z'}">${lmEsc(stock)}</b> · Issued <b>${m.qty}</b> ${lmEsc(uomFor(m.sap))} · <span class="gp-ss" data-s="${lmEsc(m.sap)}">${window.gpSSHtml ? window.gpSSHtml(m.sap) : ''}</span></span><span>Last <b>${fmt(m.last)}</b></span></div>
@@ -5574,16 +5579,14 @@ locRemember(loc);
           html = items.map((item, i) => {
           const hasLoc = item.location && item.location.trim();
           const hasStock = lmHasStock(item);
-          return `<div class="dd-item" data-i="${i}">
-                        <div style="flex:1;min-width:0;">
+           return `<div class="dd-item" data-i="${i}">
+            <div style="flex:1;min-width:0;">
               <div class="dd-name">${highlight(item.name, query)}</div>
               <div class="dd-sap-row">
                 <span class="dd-sap">${highlight(String(item.sap), query)}</span>
+                <span class="dd-loc-badge ${hasLoc ? 'has' : 'no'}">${hasLoc ? '📍 ' + lmEsc(item.location) : '<span class="dd-x">❌</span> No Loc'}</span>
                 <span class="dd-stock-badge ${hasStock ? 'has' : 'no'}">${hasStock ? '<span class="dd-x">📦</span> ' + lmEsc(item.curr_stock) + (uomFor(item.sap) ? ' ' + lmEsc(uomFor(item.sap)) : '') : 'No Stock'}</span>
               </div>
-            </div>
-            <div class="dd-badges">
-              <span class="dd-loc-badge ${hasLoc ? 'has' : 'no'}">${hasLoc ? '📍 ' + lmEsc(item.location) : '<span class="dd-x">❌</span> No Loc'}</span>
             </div>
           </div>`;
         }).join('');
@@ -6108,8 +6111,16 @@ document.getElementById('scanCandidatesList').addEventListener('click', e => {
     });
     searchBox.addEventListener('keydown', e => {
       const rows = dropdownEl.querySelectorAll('.dd-item');
-      if (e.key === 'ArrowDown') {e.preventDefault(); ddIndex = Math.min(ddIndex + 1, rows.length - 1); rows.forEach((r, i) => r.classList.toggle('active', i === ddIndex));}
-      if (e.key === 'ArrowUp') {e.preventDefault(); ddIndex = Math.max(ddIndex - 1, 0); rows.forEach((r, i) => r.classList.toggle('active', i === ddIndex));}
+            const paintActive = () => {
+        rows.forEach((r, i) => r.classList.toggle('active', i === ddIndex));
+        const el = rows[ddIndex];
+        if (!el) return;
+        const top = el.offsetTop, bottom = top + el.offsetHeight;
+        if (top < dropdownEl.scrollTop) dropdownEl.scrollTop = top;
+        else if (bottom > dropdownEl.scrollTop + dropdownEl.clientHeight) dropdownEl.scrollTop = bottom - dropdownEl.clientHeight;
+      };
+      if (e.key === 'ArrowDown' && rows.length) {e.preventDefault(); ddIndex = Math.min(ddIndex + 1, rows.length - 1); paintActive();}
+      if (e.key === 'ArrowUp' && rows.length) {e.preventDefault(); ddIndex = Math.max(ddIndex - 1, 0); paintActive();}      if (e.key === 'Tab' && ddIndex >= 0 && dropdownEl.classList.contains('open')) {e.preventDefault(); pickItem(ddIndex); return;}
       if (e.key === 'Enter') {if (ddIndex >= 0) pickItem(ddIndex); else {closeDropdown();} searchBox.blur();}
       if (e.key === 'Escape') {closeDropdown(); searchBox.blur();}
     });
@@ -10730,6 +10741,55 @@ mxZ.addEventListener('pointerup',e=>{
   mxTAP=h;mxOpen(h);mxPaint();
 });
 mq('mpEm').onclick=()=>{mxEM=!mxEM;mq('mpEm').classList.toggle('on',mxEM);mxBuild();mxPaint()};
+// ═══ Alerts / Moving: long press = select, double click = open (alert) ═══
+(function () {
+  const list = document.getElementById('notifList');
+  let timer = null, fired = false, touch = false, x0 = 0, y0 = 0;
+  let lastTap = 0, lastRow = null, lastToggled = false;
+  const on = () => activeNotifTab === 'alert' || activeNotifTab === 'mov';
+  const rowOf = e => on() ? e.target.closest('.notif-row[data-sk]') : null;
+  const ui = e => e.target.closest('a, button');
+  const size = () => activeNotifTab === 'alert' ? alSel.size : movSel.size;
+  const toggle = r => {
+    const k = r.dataset.sk;
+    if (activeNotifTab === 'alert') alTog(k, r.querySelector('.al-cb'));
+    else movTog(k, r);
+  };
+
+  list.addEventListener('pointerdown', e => {
+    const r = rowOf(e);
+    if (!r || ui(e)) return;
+    touch = e.pointerType !== 'mouse'; fired = false; x0 = e.clientX; y0 = e.clientY;
+    clearTimeout(timer);
+    if (touch && !size()) timer = setTimeout(() => {
+      fired = true;
+      try { navigator.vibrate && navigator.vibrate(30); } catch (x) {}
+      toggle(r);
+    }, 450);
+  });
+  list.addEventListener('pointermove', e => {
+    if (timer && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) { clearTimeout(timer); timer = null; }
+  });
+  ['pointerup', 'pointercancel'].forEach(v => list.addEventListener(v, () => { clearTimeout(timer); timer = null; }));
+  list.addEventListener('contextmenu', e => { if (rowOf(e)) e.preventDefault(); });
+
+  list.addEventListener('click', e => {
+    const r = rowOf(e);
+    if (!r || ui(e)) return;
+    e.stopPropagation(); e.preventDefault();
+    if (fired) { fired = false; return; }
+    const now = Date.now();
+    if (activeNotifTab === 'alert' && lastRow === r && now - lastTap < 350) {
+      lastTap = 0; lastRow = null;
+      if (lastToggled) toggle(r);          // pehle click ka select wapas hatao
+      openAlertItem(r.dataset.sn);
+      return;
+    }
+    lastTap = now; lastRow = r;
+    lastToggled = !!(size() || !touch);
+    if (lastToggled) toggle(r);
+  }, true);
+})();
 
 renderStats();
 if (currentItem && !addItemMode) renderItem();
