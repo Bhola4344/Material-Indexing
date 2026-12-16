@@ -2896,7 +2896,7 @@ body.loading .upload-zone { opacity: 0.45; }
 .notif-row.sa-nrow.mv-sel{background:rgba(37,99,235,.10)}
 #mvRows .notif-row{content-visibility:auto;contain-intrinsic-size:auto 96px}
 #notifList{will-change:scroll-position;-webkit-overflow-scrolling:touch}
-#mvRows .notif-row,#alRows .notif-row{transition:none}
+#mvRows .notif-row{content-visibility:auto;contain-intrinsic-size:auto 96px}
 </style>
 </head>
 
@@ -4580,7 +4580,14 @@ function movNorm(r) {
   const k = Object.keys(MOV_CATS).find(x => MOV_CATS[x] === r.cat) || 'dd';
   return { sap: String(r.sap).trim(), name: r.name || '', k, last: Number(r.last) || 0, qty: Number(r.qty) || 0, stock: r.stock, ts: Number(r.ts) || 0 };
 }
-function movItem(sap) { return itemMaster.find(i => String(i.sap).trim() === sap); }
+let _mvK = null, _mvL = -1, _mvM = null;
+function movItem(sap) {
+  if (_mvK !== itemMaster || _mvL !== itemMaster.length) {
+    _mvK = itemMaster; _mvL = itemMaster.length; _mvM = new Map();
+    itemMaster.forEach(i => _mvM.set(String(i.sap).trim(), i));
+  }
+  return _mvM.get(sap);
+}
 function movSave() { try { localStorage.setItem('movCache', JSON.stringify(movList)); } catch (e) {} }
 
 // date: Excel Date / Excel serial / dd-mm-yyyy / yyyy-mm-dd / 05-Mar-2025
@@ -4983,9 +4990,9 @@ function switchNotifTab(tab) {
   document.getElementById('notifTabBin').classList.toggle('active', tab === 'bin');
   document.getElementById('notifTabAlert').classList.toggle('active', tab === 'alert');
   document.getElementById('notifTabPhys').classList.toggle('active', tab === 'phys');
-  document.getElementById('notifTabMov').classList.toggle('active', tab === 'mov');
+  document.getElementById('notifTabMov').classList.toggle('active', tab === 'mov');  
   document.getElementById('notifList').scrollTop = 0;
-  renderActiveNotifTab();
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (activeNotifTab === tab) renderActiveNotifTab(); }));
 }
 
 function renderTabBadges() {
