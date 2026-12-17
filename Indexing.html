@@ -2413,12 +2413,6 @@ body.loading .upload-zone { opacity: 0.45; }
 .bn-box .bn-ib{height:26px;padding:0 7px;gap:3px;font-size:11px;border-radius:6px;box-shadow:none}
 .bn-box .bn-ib svg{width:14px;height:14px}
 .bn-box .bn-bd{min-width:16px;height:14px;padding:0 4px;font-size:10px}
-.bn-all{height:44px;min-width:84px;padding:0 16px;border-radius:12px;border-width:1.5px;font-size:14px;gap:8px}
-.bn-all::before{content:'';width:20px;height:20px;box-sizing:border-box;border:2px solid currentColor;border-radius:6px;display:grid;place-items:center;font-size:14px;font-weight:800;line-height:1}
-.bn-all.on{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 3px 10px rgba(37,99,235,.25)}
-.bn-all.on::before{content:'✓';background:#fff;border-color:#fff;color:var(--accent)}
-.bn-all[data-s="1"]::before{content:'−'}
-
 /* ─── Import list modal (redesign) ─── */
 .im-btn{flex-shrink:0;width:38px;height:46px;border-radius:10px;border:1.5px dashed rgba(37,99,235,.5);background:rgba(37,99,235,.05);font-size:16px;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent}
 .im-btn:active{background:rgba(37,99,235,.14)}
@@ -2905,12 +2899,12 @@ body.loading .upload-zone { opacity: 0.45; }
 .mvf .gh.all.on .bx::before{content:'✓'}
 .mvf .gh.all[data-s="1"] .bx::before{content:'−'}
 .mvf .wa{flex:1;background:#25d366;min-width:0;white-space:nowrap}
-.mvf .wa b{background:#fff;color:#15803d;min-width:20px;height:18px;padding:0 6px;border-radius:9px;font:700 11px 'JetBrains Mono',monospace;display:inline-flex;align-items:center;justify-content:center}
+.mvf b{background:#fff;color:#15803d;min-width:20px;height:18px;padding:0 6px;border-radius:9px;font:700 11px 'JetBrains Mono',monospace;display:inline-flex;align-items:center;justify-content:center}
 .al-cb{width:20px;height:20px;border-radius:50%;border:2px solid var(--border);flex-shrink:0;display:grid;place-items:center;color:transparent;font-size:11px;font-weight:800}
 .al-cb::before{content:'';position:absolute;width:36px;height:36px;margin:-8px}
 .al-cb{position:relative}
 .mv-sel .al-cb{background:var(--accent);border-color:var(--accent);color:#fff}
-.notif-row.sa-nrow.mv-sel{background:rgba(37,99,235,.10)}
+.notif-row.sa-nrow.mv-sel{background:rgba(37,99,235,.06)}
 #mvRows .notif-row{content-visibility:auto;contain-intrinsic-size:auto 96px}
 #notifList{will-change:scroll-position;-webkit-overflow-scrolling:touch}
 #mvRows .notif-row{content-visibility:auto;contain-intrinsic-size:auto 96px}
@@ -3948,10 +3942,9 @@ function ctIcons(i) {
 let alertQ = '', movQ = '';
 function nsShell(list, p, q, fn) {
   if (!document.getElementById(p + 'S')) {
-    list.innerHTML = `<div class="ph-tb"><div style="display:flex;gap:6px"><div class="ph-s" id="${p}S" style="flex:1;min-width:0"><span>🔍</span>
+    list.innerHTML = `<div class="ph-tb"><div class="ph-s" id="${p}S"><span>🔍</span>
       <input id="${p}Q" placeholder="Search item, SAP, loc..." autocomplete="off" spellcheck="false" oninput="${fn}(this.value)">
-      <button type="button" class="ph-sx" onclick="${fn}Clr()">✕</button></div>
-      <button type="button" class="bn-ib bn-all" id="${p}All" onclick="selAll('${p}')">All</button></div></div><div id="${p}Rows"></div>`;
+      <button type="button" class="ph-sx" onclick="${fn}Clr()">✕</button></div></div><div id="${p}Rows"></div>`;
     document.getElementById(p + 'Q').value = q;
   }
   document.getElementById(p + 'S').classList.toggle('has', !!q);
@@ -4038,15 +4031,11 @@ let alSel = new Set();
 let alShow = [], mvShow = [];
 function selFoot(p, set, ids, valid, pr, tf) {
   set.forEach(x => { if (!valid.has(x)) set.delete(x); });
-  document.getElementById('notifList').classList.toggle('sm', set.size > 0);
-  const b = document.getElementById(p + 'All'), n = set.size, t = n ? ' (' + n + ')' : '';
-  if (b) {
-    const k = ids.filter(x => set.has(x)).length;
-    b.dataset.s = k ? (k === ids.length ? 2 : 1) : 0;
-    b.classList.toggle('on', k > 0);
-  }
-  document.getElementById('notifFooter').innerHTML =
-    `<div class="mvf"><button type="button" class="pr" onclick="${pr}()">📝 Make PR${t}</button><button type="button" class="tf" onclick="${tf}()">🔁 Make Transfer${t}</button></div>`;
+  const n = set.size, k = ids.filter(x => set.has(x)).length, st = !k ? 0 : k === ids.length ? 2 : 1;
+  document.getElementById('notifList').classList.toggle('sm', n > 0);
+  document.getElementById('notifFooter').innerHTML = n
+    ? `<div class="mvf"><button type="button" class="gh all${st ? ' on' : ''}" data-s="${st}" onclick="selAll('${p}')" aria-label="Select all"><i class="bx"></i>All</button><button type="button" class="pr" onclick="${pr}()">📝 PR <b>${n}</b></button><button type="button" class="tf" onclick="${tf}()">🔁 Transfer <b>${n}</b></button></div>`
+    : 'Long press to select items';
 }
 function alFoot() { selFoot('al', alSel, alShow, new Set(getStockAlertItems().map(i => String(i.sap).trim())), 'alMakePR', 'alTransfer'); }
 function movFoot() { selFoot('mv', movSel, mvShow, new Set(movList.map(m => m.sap)), 'movMakePR', 'movTransfer'); }
@@ -4484,7 +4473,8 @@ function physSelAll() {
   physSelUI();
 }
 function physSelClear() {
-  physSel.clear();
+  physSel.clear(); alSel.clear(); movSel.clear();
+  document.querySelectorAll('#notifList .mv-sel').forEach(r => r.classList.remove('mv-sel'));
   physSelMark();
   physSelUI();
 }
@@ -4914,7 +4904,7 @@ mvShow = show.map(m => m.sap); movFoot();
     const stock = it ? (lmHasStock(it) ? it.curr_stock : 0) : (m.stock === '' ? 0 : m.stock);
 const sNum = parseFloat(stock);
     const days = Math.max(0, Math.floor((now - m.last) / 86400000));
-    return `<div class="notif-row${movSel.has(m.sap) ? ' mv-sel' : ''}" data-sk="${m.sap}">
+    return `<div class="notif-row" data-sk="${m.sap}">
       <div class="notif-row-top"><span class="al-cb">✓</span><div class="notif-name">${lmEsc(it ? it.name : m.name)}</div><div class="sa-cap ${m.k}"><span class="s">${MOV_CATS[m.k].split(' ')[0]}</span><span class="o"><b>${days}</b> d</span></div></div>
       <div class="sa-nsap" style="margin-bottom:6px">${lmEsc(m.sap)}${it && it.location ? ' · 📍 ' + lmEsc(it.location) : ''}</div>
       <div class="sa-nft"><span>Stock <b class="stk${sNum > 0 ? '' : ' z'}">${lmEsc(stock)}</b> · Issued <b>${m.qty}</b> ${lmEsc(uomFor(m.sap))} · <span class="gp-ss" data-s="${lmEsc(m.sap)}">${window.gpSSHtml ? window.gpSSHtml(m.sap) : ''}</span></span><span>Last <b>${fmt(m.last)}</b></span></div>
@@ -4923,9 +4913,8 @@ const sNum = parseFloat(stock);
   const more = show.length > movLimit
     ? `<button class="btn btn-ghost" style="width:100%;justify-content:center;margin-top:6px" onclick="movLimit+=150;renderMovList()">Show more (${show.length - movLimit})</button>` : '';
   const html = rows + more;
-if (box._h === html) return;
-box._h = html;
-box.innerHTML = html;
+  if (box._h !== html) { box._h = html; box.innerHTML = html; }
+  box.querySelectorAll('[data-sk]').forEach(r => r.classList.toggle('mv-sel', movSel.has(r.dataset.sk)));
 }
 
 function downloadMoving() {
