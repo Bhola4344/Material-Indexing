@@ -2371,10 +2371,10 @@ body.loading .upload-zone { opacity: 0.45; }
 .nr-sap{font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;line-height:1;padding:5px 10px;border-radius:20px;color:var(--accent2);background:rgba(8,145,178,.08);border:1.5px solid rgba(8,145,178,.4);white-space:nowrap}
 .nr-noloc{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;line-height:1;padding:4px 10px 4px 8px;border-radius:20px;color:var(--red);background:rgba(220,38,38,.07);border:1.5px solid rgba(220,38,38,.35);white-space:nowrap}
 .nr-hr{border:0;border-top:1.5px dashed var(--border);margin:10px 0 8px}
-.nr-sg{display:flex;flex-wrap:wrap;align-items:center;font:600 12px/16px 'JetBrains Mono',monospace;color:var(--muted)}
-.nr-sg::before{content:'💡 MAYBE :\00a0';font-size:12px;line-height:16px}
-.nr-sg span{cursor:pointer;line-height:16px;color:var(--accent);font-weight:400}
-.nr-sg span:not(:last-child)::after{content:',\00a0';color:var(--muted)}
+.nr-sg{display:flex;flex-wrap:wrap;align-items:center;font:600 10.5px/14px 'JetBrains Mono',monospace;color:var(--muted)}
+.nr-sg::before{content:'💡 MAYBE :';font-size:10.5px;line-height:14px;margin-right:1px}
+.nr-sg span{cursor:pointer;line-height:14px;color:var(--accent);font-weight:400}
+.nr-sg span:not(:last-child)::after{content:',';color:var(--muted);margin-right:1px}
 .nr-sg span:active{color:var(--accent2)}
 .lc-ax{margin-bottom:8px}
 .lc-ax .lc-al{margin-bottom:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:border-color .2s,background .2s}
@@ -2893,6 +2893,19 @@ body.loading .upload-zone { opacity: 0.45; }
 .mvf button{flex:1;height:38px;border:0;border-radius:10px;font:700 12.5px 'Inter',sans-serif;color:#fff;cursor:pointer}
 .mvf .pr{background:var(--amber)}
 .mvf .tf{background:var(--accent)}
+#notifFooter .mvf{align-items:center;gap:6px}
+.mvf button{display:flex;align-items:center;justify-content:center;gap:6px;-webkit-tap-highlight-color:transparent;transition:transform .12s}
+.mvf button:active{transform:scale(.95)}
+.mvf .gh{flex:0 0 auto;background:var(--surface);color:var(--text);border:1.5px solid var(--border)}
+
+.mvf .gh.all{padding:0 14px 0 10px;font-size:12.5px}
+.mvf .gh.all .bx{width:18px;height:18px;box-sizing:border-box;border:2px solid var(--muted);border-radius:5px;display:grid;place-items:center;color:#fff;font:800 12px/1 'Inter',sans-serif;font-style:normal}
+.mvf .gh.all.on{border-color:var(--accent);background:rgba(37,99,235,.08);color:var(--accent)}
+.mvf .gh.all.on .bx{background:var(--accent);border-color:var(--accent)}
+.mvf .gh.all.on .bx::before{content:'✓'}
+.mvf .gh.all[data-s="1"] .bx::before{content:'−'}
+.mvf .wa{flex:1;background:#25d366;min-width:0;white-space:nowrap}
+.mvf .wa b{background:#fff;color:#15803d;min-width:20px;height:18px;padding:0 6px;border-radius:9px;font:700 11px 'JetBrains Mono',monospace;display:inline-flex;align-items:center;justify-content:center}
 .al-cb{width:20px;height:20px;border-radius:50%;border:2px solid var(--border);flex-shrink:0;display:grid;place-items:center;color:transparent;font-size:11px;font-weight:800}
 .al-cb::before{content:'';position:absolute;width:36px;height:36px;margin:-8px}
 .al-cb{position:relative}
@@ -3163,10 +3176,7 @@ body.loading .upload-zone { opacity: 0.45; }
 <div class="bin-bar" id="binBar"></div>
        </div>
 <div class="notif-list" id="notifList"></div>
-      <div class="ph-sbar" id="physBar">
-  <div class="ph-sh"><span id="physSelN">0 selected</span><span><button type="button" onclick="physSelAll()">Select all</button><button type="button" class="x" onclick="physSelClear()">✕ Cancel</button></span></div>
-<div class="ph-sb2"><button type="button" class="wa" onclick="physSend()">💬 Send on WhatsApp</button></div>
-</div>
+
 <div class="notif-footer" id="notifFooter">Tap Save ✓ to assign — list updates live</div>
     </div>
   </div>
@@ -4437,11 +4447,20 @@ function downloadPhys() {
 }
 
 // ─── Physical: multi-select + Mail / WhatsApp ───
+const PH_FOOT_TXT = 'Download the list, adjust in SAP, then tap Clear';
 function physSelUI() {
   const n = physSel.size;
   document.getElementById('notifList').classList.toggle('sm', n > 0);
-  document.getElementById('physBar').classList.toggle('on', n > 0);
-  document.getElementById('physSelN').textContent = n + ' selected';
+  if (activeNotifTab !== 'phys') return;
+  const vis = [...document.querySelectorAll('#notifList .ph-row')].map(r => r.dataset.sn);
+  const k = vis.filter(sn => physSel.has(sn)).length;
+  const st = !k ? 0 : k === vis.length ? 2 : 1;
+  document.getElementById('notifFooter').innerHTML = n
+    ? `<div class="mvf">
+         <button type="button" class="gh all${st ? ' on' : ''}" data-s="${st}" onclick="physSelAll()" aria-label="Select all"><i class="bx"></i>All</button>
+         <button type="button" class="wa" onclick="physSend()">💬 WhatsApp <b>${n}</b></button>
+       </div>`
+    : PH_FOOT_TXT;
 }
 function physSelMark() {
   document.querySelectorAll('#notifList .ph-row').forEach(r => r.classList.toggle('sel', physSel.has(r.dataset.sn)));
@@ -4458,9 +4477,9 @@ function physToggle(sn) {
 }
 function physSelAll() {
   const vis = [...document.querySelectorAll('#notifList .ph-row')].map(r => r.dataset.sn);
-  const all = vis.length && vis.every(sn => physSel.has(sn));
-  vis.forEach(sn => { if (all) physSel.delete(sn); else if (physSel.size < PH_SEND_MAX) physSel.add(sn); });
-  if (!all && vis.length > PH_SEND_MAX) showToast('Max ' + PH_SEND_MAX + ' items at a time', 'amber');
+  const full = vis.length && (vis.every(sn => physSel.has(sn)) || physSel.size >= PH_SEND_MAX);
+  vis.forEach(sn => { if (full) physSel.delete(sn); else if (physSel.size < PH_SEND_MAX) physSel.add(sn); });
+  if (!full && vis.length > PH_SEND_MAX) showToast('Max ' + PH_SEND_MAX + ' items at a time', 'amber');
   physSelMark();
   physSelUI();
 }
