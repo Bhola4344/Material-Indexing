@@ -1950,13 +1950,6 @@ body.loading .upload-zone { opacity: 0.45; }
 .sa-sw.on{background:var(--green)}
 .sa-sw.on::after{transform:translateX(16px)}
 
-.sa-mini{position:relative;height:6px;margin:12px 12px 0;border-radius:6px;display:flex;gap:2px}
-.sa-mini i{display:block;height:100%}
-.sa-mini i:first-child{border-radius:6px 0 0 6px}
-.sa-mini i:nth-child(3){border-radius:0 6px 6px 0}
-.sa-mini span{position:absolute;top:50%;width:12px;height:12px;border-radius:50%;border:2.5px solid #fff;transform:translate(-50%,-50%);box-shadow:0 1px 4px rgba(15,23,42,.35)}
-.sa-mini.off i{background:#e2e8f0!important}
-.sa-bin .sa-mini{margin:0 0 10px}
 .sa-body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .3s cubic-bezier(.4,0,.2,1)}
 .sa-row.open .sa-body{grid-template-rows:1fr}
 .sa-body>div{overflow:hidden;min-height:0}
@@ -1994,7 +1987,6 @@ body.loading .upload-zone { opacity: 0.45; }
 .sa-nrow.re{border-color:rgba(180,83,9,.4);background:rgba(245,158,11,.06)}
 .sa-nrow:active{transform:scale(.99)}
 .sa-nsap{font:10.5px 'JetBrains Mono',monospace;color:var(--accent2);margin-bottom:8px}
-.sa-nrow .sa-mini{margin:0 0 8px}
 .sa-nft{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:var(--muted)}
 .sa-nft b{font-family:'JetBrains Mono',monospace;color:var(--text)}
 
@@ -2935,7 +2927,15 @@ body.loading .upload-zone { opacity: 0.45; }
   .im-t2 .im-2q .im-qw{flex:1;min-width:0}
   .im-t2 .im-2q .im-q{justify-content:space-between}
   .im-t2 .im-2q .im-q input{flex:1;width:auto;min-width:0}
+/* alert row: strip capsule ke neeche */
+.sa-nrow .al-rt{flex-shrink:0;display:block;align-self:flex-start}
+.sa-nrow .al-rt .sa-cap{display:flex}
+.notif-row{position:relative}
+.al-cb,.ph-cb{display:grid!important;position:absolute!important;top:-7px;left:-7px;width:20px;height:20px;z-index:3;background:var(--surface);opacity:0;transform:scale(.6);pointer-events:none;transition:opacity .15s,transform .15s}
+.sm .al-cb,.sm .ph-cb{opacity:1;transform:none;pointer-events:auto}
 }
+.notif-list{overflow-x:hidden}
+.notif-row.out{content-visibility:visible;pointer-events:none;transform:translateX(110%);opacity:0;max-height:0!important;margin-bottom:0;padding-top:0;padding-bottom:0;border-width:0;overflow:hidden;transition:transform .32s cubic-bezier(.4,0,.2,1),opacity .32s,max-height .28s ease .28s,margin .28s ease .28s,padding .28s ease .28s,border-width .28s ease .28s}
 </style>
 </head>
 
@@ -3768,13 +3768,6 @@ function getStockAlertItems() {
   return out.sort((a, b) => (lvStockNum(a) / (lvOf(a).max || 1)) - (lvStockNum(b) / (lvOf(b).max || 1)));
 }
 
-function lvBarHTML(it) {
-  const l = lvOf(it), s = lvState(it), q = lvStockNum(it);
-  const top = Math.max(l.max, q) || 1, p = v => v / top * 100;
-  const pos = Math.min(97, Math.max(3, p(q)));
-  const col = s.k === 'crit' ? '#dc2626' : s.k === 're' ? '#f59e0b' : s.k === 'off' ? '#94a3b8' : '#059669';
-  return `<div class="sa-mini${s.k === 'off' ? ' off' : ''}"><i style="width:${p(l.min)}%;background:#fca5a5"></i><i style="width:${p(l.reorder) - p(l.min)}%;background:#fcd34d"></i><i style="flex:1;background:#86efac"></i><span style="left:${pos}%;background:${col}"></span></div>`;
-}
 
 function renderAlertBox() {
   const box = document.getElementById('stockAlertBox');
@@ -3808,7 +3801,6 @@ function renderAlertBox() {
     const c = l, t = ctTel(c.mobile);
     body = `<div class="sa-bin">
       <div class="sa-order"><span>Alert ${l.off ? 'paused' : 'active'}</span><button class="sa-sw${l.off ? '' : ' on'}" role="switch" aria-checked="${!l.off}" aria-label="Alert on/off" onclick="toggleAlertOff()"></button></div>
-      ${lvBarHTML(it)}
       <div class="sa-lv"><div class="a"><small>Min</small><b>${l.min}</b></div><div class="b"><small>Reorder</small><b>${l.reorder}</b></div><div class="c"><small>Max</small><b>${l.max}</b></div></div>
       <div class="sa-order"><span>Qty to order${uomFor(it.sap)?' ('+lmEsc(uomFor(it.sap))+')':''}</span>${needTxt}</div>
       <div class="clbl">👤 Pur./Vend. Contact</div>
@@ -4078,7 +4070,7 @@ function alTog(sap, el) {
 function alTransfer() {
   if (!alSel.size) { showToast('Pehle item select karo', 'amber'); return; }
   if (!window.gpAddItems) { showToast('Gate pass ready nahi hai', 'red'); return; }
-  window.gpAddItems([...alSel]);
+  window.gpAddItems([...alSel], [...alSel]);
   alSel.clear();
   closeNotif();
   renderAlertList();
@@ -4104,9 +4096,17 @@ alShow = show.map(i => String(i.sap).trim()); alFoot();
     const l = lvOf(i), s = lvState(i), q = lvStockNum(i);
 const sk = String(i.sap).trim();
     return `<div class="notif-row sa-nrow ${s.k}${alSel.has(sk) ? ' mv-sel' : ''}" data-sk="${sk}" data-sn="${i.sn}">
-      <div class="notif-row-top"><span class="al-cb">✓</span><div class="notif-name">${lmEsc(i.name)}</div><div class="sa-cap ${s.k}"><span class="s">${s.label}</span><span class="o">Order <b>${Math.max(0, l.max - q)}</b></span></div></div>
-      <div class="sapline"><div class="sa-nsap">${lmEsc(i.sap)}${i.location ? ' · 📍 ' + lmEsc(i.location) : ''}</div></div>
-      ${lvBarHTML(i)}
+      <div class="notif-row-top">
+        <span class="al-cb">✓</span>
+        <div style="flex:1;min-width:0">
+          <div class="notif-name">${lmEsc(i.name)}</div>
+          <div class="sa-nsap" style="margin:5px 0 0">${lmEsc(i.sap)}${i.location ? ' · 📍 ' + lmEsc(i.location) : ''}</div>
+        </div>
+        <div class="al-rt">
+          <div class="sa-cap ${s.k}"><span class="s">${s.label}</span><span class="o">Order <b>${Math.max(0, l.max - q)}</b></span></div>
+        </div>
+      </div>
+      <hr class="nr-hr" style="margin:8px 0">
       <div class="sa-nft"><span>Stock <b class="stk${q > 0 ? '' : ' z'}">${q}</b> ${lmEsc(uomFor(i.sap))} · Min <b>${l.min}</b> · Reorder <b>${l.reorder}</b> · <span class="gp-ss" data-s="${lmEsc(String(i.sap).trim())}">${window.gpSSHtml ? window.gpSSHtml(String(i.sap).trim()) : ''}</span></span>${ctIcons(i)}</div>
     </div>`;
   }).join('');
@@ -4889,7 +4889,7 @@ function movTog(sap, el) {
 function movTransfer() {
   if (!movSel.size) { showToast('Pehle item select karo', 'amber'); return; }
   if (!window.gpAddItems) { showToast('Gate pass ready nahi hai', 'red'); return; }
-  window.gpAddItems([...movSel]);
+  window.gpAddItems([...movSel], [...movSel].filter(s => { const m = movList.find(x => x.sap === s); return m && m.k === 'fa'; }));
   movSel.clear();
   closeNotif();
   renderMovList();
@@ -4931,7 +4931,8 @@ const sNum = parseFloat(stock);
     const days = Math.max(0, Math.floor((now - m.last) / 86400000));
     return `<div class="notif-row" data-sk="${m.sap}">
       <div class="notif-row-top"><span class="al-cb">✓</span><div class="notif-name">${lmEsc(it ? it.name : m.name)}</div><div class="sa-cap ${m.k}"><span class="s">${MOV_CATS[m.k].split(' ')[0]}</span><span class="o"><b>${days}</b> d</span></div></div>
-      <div class="sa-nsap" style="margin-bottom:6px">${lmEsc(m.sap)}${it && it.location ? ' · 📍 ' + lmEsc(it.location) : ''}</div>
+      <div class="sa-nsap" style="margin-bottom:0">${lmEsc(m.sap)}${it && it.location ? ' · 📍 ' + lmEsc(it.location) : ''}</div>
+      <hr class="nr-hr" style="margin:7px 0">
       <div class="sa-nft"><span>Stock <b class="stk${sNum > 0 ? '' : ' z'}">${lmEsc(stock)}</b> · Issued <b>${m.qty}</b> ${lmEsc(uomFor(m.sap))} · <span class="gp-ss" data-s="${lmEsc(m.sap)}">${window.gpSSHtml ? window.gpSSHtml(m.sap) : ''}</span></span><span>Last <b>${fmt(m.last)}</b></span></div>
     </div>`;
   }).join('');
@@ -5563,14 +5564,16 @@ locRemember(loc);
   fetch(`${API}?action=update&sn=${sn}&location=${encodeURIComponent(loc)}&update_by=${encodeURIComponent(userName)}`)
     .catch(() => showToast("Server sync failed", "red"));
 
-    setTimeout(() => {
-    row.classList.add('done');
+  setTimeout(() => {
+    row.style.maxHeight = row.offsetHeight + 'px';
+    void row.offsetHeight;
+    row.classList.add('out');
     setTimeout(() => {
       row.remove();
       renderTabBadges();
       updateNotifStockHeader();
-    }, 380);
-  }, 380);
+    }, 650);
+  }, 250);
 }
 
     // ─── Highlight ───
@@ -9525,9 +9528,13 @@ function imDetect(h) {
   const f = fn => H.findIndex(fn);
   let sap = f(x => x.includes('sap'));
   if (sap < 0) sap = f(x => /material|item code|part|code/.test(x) && !/desc|text|name/.test(x));
-  const qty = f(x => /qty|quantity|received|recd/.test(x) && !/uom|unit/.test(x));
   const desc = f(x => /desc|name|text/.test(x));
-  return { sap, qty, desc, head: h.map(x => String(x == null ? '' : x).trim()) };
+  // date, UOM, value jaise columns ko qty mat samjho
+  const skip = /uom|unit|date|\bby\b|\bno\b|number|value|amount|price|\brate\b|\bdoc|from|vendor|supplier/;
+  const find = re => H.map((x, i) => i).filter(i => i !== sap && i !== desc && re.test(H[i]) && !skip.test(H[i]));
+  let q = find(/qty|quantity/);
+  if (!q.length) q = find(/received|recd/);
+  return { sap, desc, qty: q.length ? q[0] : -1, qty2: q.length > 1 ? q[1] : -1, head: h.map(x => String(x == null ? '' : x).trim()) };
 }
 
 const imCol = i => String.fromCharCode(65 + (i % 26));
@@ -9554,8 +9561,8 @@ function imGuess(data) {
   }
   if (sap < 0) return null;
 
-  let qty = -1;
-  for (let c = 0; c < w && qty < 0; c++) {
+  const nums = [];
+  for (let c = 0; c < w; c++) {
     if (c === sap) continue;
     let num = 0, big = 0, tot = 0;
     rows.forEach(r => {
@@ -9563,10 +9570,13 @@ function imGuess(data) {
       if (!v) return; tot++;
       if (/^-?\d+(\.\d+)?$/.test(v)) { num++; if (v.replace(/\D/g, '').length >= 9) big++; }
     });
-    if (tot && num / tot > 0.7 && big / tot < 0.5) qty = c;
+    if (tot && num / tot > 0.7 && big / tot < 0.5) nums.push(c);
   }
-  if (qty < 0) return null;
-  return { sap, qty, desc: -1, head: Array.from({ length: w }, (_, i) => 'Column ' + imCol(i)) };
+  if (!nums.length) return null;
+  const after = nums.find(c => c > sap);              // Sr.No ko qty na samjhe
+  const qty = after !== undefined ? after : nums[0];
+  const qty2 = nums.includes(qty + 1) ? qty + 1 : -1; // sirf saath wala column
+  return { sap, qty, qty2, desc: -1, head: Array.from({ length: w }, (_, i) => 'Column ' + imCol(i)) };
 }
 
 function imBuild(data) {
@@ -9581,21 +9591,26 @@ function imBuild(data) {
   }
   const map = {}, order = [];
   let dup = 0;
+  const num = v => parseFloat(String(v == null ? '' : v).replace(/,/g, '')) || 0;
+  const two = c.qty2 > -1 && data.slice(hr + 1).some(r => String(r[c.qty2] == null ? '' : r[c.qty2]).trim() !== '');
   for (let i = hr + 1; i < data.length; i++) {
     const row = data[i];
     const dg = String(row[c.sap] == null ? '' : row[c.sap]).replace(/\.0$/, '').replace(/\D/g, '');
     if (!dg) continue;
     const sap = padSAP(dg);
-    const q = parseFloat(String(row[c.qty] == null ? '' : row[c.qty]).replace(/,/g, '')) || 0;
-    if (map[sap] !== undefined) { map[sap] += q; dup++; } else { map[sap] = q; order.push(sap); }
+    const s = num(row[c.qty]);
+    const q = two ? num(row[c.qty2]) : s;
+    if (map[sap]) { map[sap].s += s; map[sap].q += q; dup++; }
+    else { map[sap] = { s, q }; order.push(sap); }
   }
+  c.two = two;
   if (!order.length) return 'No valid rows found';
   const master = {};
   itemMaster.forEach(i => { master[String(i.sap).trim()] = i; });
   IM.cut = Math.max(0, order.length - IM_MAX);
   IM.rows = order.slice(0, IM_MAX).map((sap, i) => {
     const it = master[sap];
-    return { id: i, sap, qty: Math.round(map[sap] * 1000) / 1000, inM: !!it, name: it ? it.name : 'Not in master',
+        return { id: i, sap, qty: Math.round(map[sap].q * 1000) / 1000, sq: Math.round(map[sap].s * 1000) / 1000, inM: !!it, name: it ? it.name : 'Not in master',
       loc: it && it.location ? String(it.location).trim() : '', stock: it ? lvStockNum(it) : 0, done: '' };
   });
   IM.sel = {};
@@ -9683,6 +9698,7 @@ function imRender() {
   if (ok) h += `<span class="im-c g${IM.sort === 'l' ? ' act' : ''}" data-a="sl">📍 ${ok} Loc</span>`;
   if (IM.dup) h += `<span class="im-c b">${IM.dup} duplicate merged</span>`;
   if (IM.cut) h += `<span class="im-c a">First ${IM_MAX} only</span>`;
+    if (IM.cols && IM.cols.two) h += `<span class="im-c b">Stk: ${lmEsc(IM.cols.head[IM.cols.qty])} · Shift: ${lmEsc(IM.cols.head[IM.cols.qty2])}</span>`;
   if (nm) h += `<span class="im-c r">${nm} not in master</span>`;
   if (nl) h += `<span class="im-c a${IM.sort === 'n' ? ' act' : ''}" data-a="sn">✕ ${nl} No Loc</span>`;
   if (dn) h += `<span class="im-c g">${dn} done</span>`;
@@ -9738,7 +9754,7 @@ function imFoot() {
   const f = document.getElementById('imFt');
   if (!f) return;
   const si = document.getElementById('imSelInfo');
-  if (si) { const s = imSel(); si.textContent = s.length + ' Sel · Qty ' + imQty(s); }
+    if (si) { const s = imSel(); si.textContent = s.length + ' Sel · 🏷️' + Math.round(s.reduce((t, r) => t + (r.sq ?? r.qty), 0) * 1000) / 1000 + ' · ✓' + imQty(s); }
   if (IM.cf) {
     const t = IM.cf === 'discard' ? 'Discard this list? Nothing has been saved.' : 'Clear the whole list?';
     f.innerHTML = `<div class="im-cf"><span>${t}</span><span style="display:flex;gap:6px"><button type="button" data-a="no">No</button><button type="button" data-a="yes" style="color:var(--red)">Yes</button></span></div>`;
@@ -9806,7 +9822,7 @@ function imRun(k) {
     });
     shfUI();
   }
-  const tot = imQty(ok);
+    const tot = k === 's' ? ok.reduce((t, r) => t + (r.sq ?? r.qty), 0) : imQty(ok);
   ok.forEach(r => {
     if (k === 's' || k === 'b') r.dS = true;
     if (k === 'h' || k === 'b') r.dH = true;
@@ -11130,20 +11146,26 @@ function R(scroll){
   CNT.textContent=S.it.length;save();
   if(scroll)BD.scrollTo({top:BD.scrollHeight,behavior:'smooth'});
 }
-function push(s,n){
+function push(s,n,pct){
   const it=master(s);if(!it&&!n)return false;
   let f=FR.value,t=TO.value;
   /* main store me stock 0 ho aur N004/N007 me ho to: jis me zyada, wahan se N001 */
   if(it){
     const main=parseFloat(phStock(it))||0;
-    if(!(main>0)){
+    if(pct||!(main>0)){
       const m=SS[padSAP(String(it.sap).trim())]||{};
       const a=+m.N004||0,b=+m.N007||0;
       if(a>0||b>0){f=b>a?'N007':'N004';t='N001';}
+      else if(pct)return 'nostock';
     }
   }
   const d=S.it.find(x=>x.s===s&&x.f===f&&x.t===t);
-  if(d)d.q=Math.round((+d.q+1)*1000)/1000;else S.it.push({s:it?String(it.sap).trim():s,n:it?it.name:n,q:1,f,t});
+  let q0=1;
+  if(pct&&it){
+    const have=f==='N001'?(parseFloat(phStock(it))||0):(+((SS[padSAP(String(it.sap).trim())]||{})[f])||0);
+    if(have>0)q0=Math.max(1,Math.ceil(have*0.3));
+  }
+  if(d)d.q=Math.round((+d.q+1)*1000)/1000;else S.it.push({s:it?String(it.sap).trim():s,n:it?it.name:n,q:q0,f,t});
   return true;
 }
 
@@ -11524,12 +11546,15 @@ window.onScanDecoded=function(t){
   return _osd.apply(this,arguments);
 };
 window.S_hasDraft=()=>S.it.length>0;
-window.gpAddItems = function (list) {
-  let ok = 0;
-  list.forEach(s => { if (push(s)) ok++; });
+window.gpAddItems = function (list, pcList) {
+  let ok = 0, ns = 0;
+  list.forEach(s => {
+    const r = push(s, undefined, !!pcList && pcList.includes(s));
+    if (r === true) ok++; else if (r === 'nostock') ns++;
+  });
   R(true);
   O.classList.add('show');
-  showToast(ok + ' items gate pass me add hue', 'green');
+  showToast(ok + ' items gate pass me add hue' + (ns ? ' · ' + ns + ' skip (N004/N007 me stock 0)' : ''), ok ? (ns ? 'amber' : 'green') : 'amber');
 };
 
 paintMd();R();refreshUom();
