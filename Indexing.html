@@ -4430,13 +4430,24 @@ function phAfterClear() {
   phSaveLocal(); renderStats(); phPaint();
   if (notifOpen) { renderTabBadges(); renderPhysList(); }
 }
+
+function slideOut(rows, done) {
+  rows = [].concat(rows).filter(Boolean);
+  if (!rows.length) { done(); return; }
+  rows.forEach(r => { r.style.maxHeight = r.offsetHeight + 'px'; });
+  void document.body.offsetHeight;          // reflow, taaki transition chale
+  rows.forEach(r => r.classList.add('out'));
+  setTimeout(done, 650);                    // saveNotifItem jaisa hi timing
+}
+
 function clrPhys(id) {
   physList = physList.filter(p => String(p.id) !== String(id));
   physOps[id] = { type: 'remove', ts: Date.now() };
   binSend({ action: 'removePhys', id });
-  phAfterClear();
   showToast('Cleared ✓', 'green');
+  slideOut(document.querySelector(`#notifList .ph-row[data-sn="${id}"]`), phAfterClear);
 }
+
 function clrAllPhys() {
   if (!physList.length) return;
   physList.forEach(p => {
@@ -4444,8 +4455,8 @@ function clrAllPhys() {
     binSend({ action: 'removePhys', id: p.id });
   });
   physList = [];
-  phAfterClear();
   showToast('Sab adjustments clear ✓', 'green');
+  slideOut([...document.querySelectorAll('#notifList .ph-row')], phAfterClear);
 }
 
 function downloadPhys() {
@@ -5105,13 +5116,12 @@ function clearPrintedBins() {
   done.forEach(l => {
     binOps[l] = { type: 'remove', ts: Date.now() };
     binSend({ action: 'removeBin', loc: l });
-  });  
-
-  binPending = binPending.filter(p => !p.printed);
-  saveBinPendingStorage();
-  renderStats();
-  renderTabBadges();
-  renderActiveNotifTab();
+  });
+  slideOut(done.map(l => document.getElementById('brow-' + l)), () => {
+    binPending = binPending.filter(p => !p.printed);
+    saveBinPendingStorage();
+    renderStats(); renderTabBadges(); renderActiveNotifTab();
+  });
 }
 const BN_I = {
   ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
@@ -5170,17 +5180,13 @@ function renderBinList() {
 }
 
 function markBinDone(loc) {
-  const row = document.getElementById('brow-' + loc);
-  if (row) row.classList.add('done');
   binOps[loc] = { type: 'remove', ts: Date.now() };
   binSend({ action: 'removeBin', loc });
-  setTimeout(() => {
+  slideOut(document.getElementById('brow-' + loc), () => {
     binPending = binPending.filter(p => p.loc !== loc);
     saveBinPendingStorage();
-    renderStats();
-    renderTabBadges();
-    renderActiveNotifTab();
-  }, 350);
+    renderStats(); renderTabBadges(); renderActiveNotifTab();
+  });
 }
 
 function uomFor(s){ s=String(s||'').trim(); return (window.gpUom&&window.gpUom(s))||''; }
@@ -8692,7 +8698,7 @@ function renderShfList() {
 skE('binBar').innerHTML = n ? `<div class="bn-line bn-box"><div class="bn-tx"><b>${n}</b> Record · <b>${tot}</b> Qty</div><div class="bn-act">
     <button type="button" class="bn-ib" onclick="shfCsv()" title="Download CSV" aria-label="Download CSV">${BN_I.dl}CSV</button>
     <button type="button" class="bn-ib ok" onclick="shfClear()" title="Clear all" aria-label="Clear all">${BN_I.ok}Clear All</button></div></div>` : '';
-  skE('notifList').innerHTML = n ? shfQ.map(r => `<div class="notif-row">
+  skE('notifList').innerHTML = n ? shfQ.map(r => `<div class="notif-row" data-id="${r.id}">
       <div class="notif-row-top"><div class="notif-name">${lmEsc(r.name)}</div><div class="sa-cap fa"><span class="s">Shifted</span><span class="o"><b>${r.qty}</b> ${lmEsc(uomFor(r.sap))}</span></div></div>
       <div class="sa-nsap" style="margin-bottom:6px">${lmEsc(r.sap)}${r.loc ? ' · 📍 ' + lmEsc(r.loc) : ''}</div>
       <div class="sa-nft"><span>🕒 <b>${phTime(r.ts)}</b> · 👤 <b>${lmEsc(r.by)}</b></span><button class="bin-done-btn" style="border-color:var(--green);color:var(--green);" onclick="shfDel(${r.id})">✓ Clear</button></div>
@@ -8731,7 +8737,11 @@ function syncStk() {
 
 function stkDel(sap) { sfFb = null; stkQ = stkQ.filter(x => x.sap !== sap); stkSend({ action: 'removeSticker', sap }); stkUI(); }
 function stkQty(sap, v) { const q = stkFind(sap); if (!q) return; q.qty = Math.max(1, Math.min(999, parseInt(v) || 1)); q.printed = false; stkPut(q); stkUI(); }
-function stkClearDone() { stkQ.filter(q => q.printed).forEach(q => stkDel(q.sap)); }
+function stkClearDone() {
+  const done = stkQ.filter(q => q.printed).map(q => q.sap);
+  if (!done.length) return;
+  slideOut(done.map(s => document.querySelector(`#notifList [data-sap="${s}"]`)), () => done.forEach(s => _stkDel(s)));
+}
 
 // sticker list ke saare items ko unki qty ke saath Shifting me bhejo (sticker list same rahegi)
 function stkShiftAll() {
@@ -8780,7 +8790,7 @@ skE('binBar').innerHTML = n ? `<div class="bn-line bn-box"><div class="bn-tx"><b
     <button type="button" class="bn-ib pri" onclick="stkPrint()" title="Print all" aria-label="Print all">${BN_I.pr}Print All</button></div></div>` : '';
   skE('notifList').innerHTML = n ? stkQ.slice().sort((a, b) => b.ts - a.ts).map(q => {
     const it = stkItem(q.sap), s = q.sap;
-    return `<div class="notif-row${q.printed ? ' stx-done' : ''}">
+    return `<div class="notif-row${q.printed ? ' stx-done' : ''}" data-sap="${s}">
       <div class="notif-name">${lmEsc(it ? it.name : 'SAP ' + s)}</div>
       <div class="sa-nsap" style="margin:4px 0 8px">${s}${it && it.location ? ' · 📍 ' + lmEsc(it.location) : ''}${q.printed ? ' <span class="sa-chip ok">Printed</span>' : ''}</div>
       <div class="stx-ln">
@@ -8861,6 +8871,12 @@ window.renderTabBadges = function () {
 };
 const _sb = syncBin;
 window.syncBin = function () { syncStk(); syncShf(); return _sb.apply(this, arguments); };
+// slide-out animation: Sticker + Shifting clear par
+const _stkDel = stkDel, _shfDel = shfDel, _shfClear = shfClear;
+const _row = sel => (notifOpen && activeNotifTab === 'bin') ? [...document.querySelectorAll('#notifList ' + sel)] : [];
+window.stkDel   = sap => slideOut(_row(`[data-sap="${sap}"]`), () => _stkDel(sap));
+window.shfDel   = id  => slideOut(_row(`[data-id="${id}"]`),  () => _shfDel(id));
+window.shfClear = ()  => slideOut(_row('[data-id]'),           () => _shfClear());
 
 // ── Sticker UI (new design) ──
 let stkOpen = 0, stkFor = '', stkDq = 1, stkDr = '', sfFb = null;
