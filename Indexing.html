@@ -8120,13 +8120,19 @@ if (can('admin') && sessionStorage.getItem('userRole') === 'admin') {
   const ORDER = visTabs();
   const css = o => els.forEach(e => Object.assign(e.style, o));
   // d = +1 (left swipe, aage) / -1 (right swipe, peeche)
+  const SUB = {
+    bin:   { k: () => STK_SUBS, get: () => stkSub, set: v => { stkSub = v; } },
+    alert: { k: () => ['all', 'crit', 're'], get: () => alertFilter, set: v => { alertFilter = v; } },
+    phys:  { k: () => ['all', 's', 'e'], get: () => physFilter, set: v => { physFilter = v; physAsk = null; } },
+    mov:   { k: () => ['all', 'fa', 'sl', 'nm', 'dd'], get: () => movFilter, set: v => { movFilter = v; movLimit = 150; } }
+  };
   const nav = d => {
-    if (activeNotifTab === 'bin') {
-      const k = STK_SUBS.indexOf(stkSub) + d;
-      if (k >= 0 && k < STK_SUBS.length) return { ns: STK_SUBS[k] };
-    }
+    const s = SUB[activeNotifTab];
+    if (s) { const a = s.k(), i = a.indexOf(s.get()) + d; if (i >= 0 && i < a.length) return { ns: a[i] }; }
     const nt = ORDER[ORDER.indexOf(activeNotifTab) + d];
-    return nt ? { nt, ns: nt === 'bin' ? (d > 0 ? 'bp' : 'sh') : null } : null;
+    if (!nt) return null;
+    const t = SUB[nt], a = t && t.k();
+    return { nt, ns: a ? a[d > 0 ? 0 : a.length - 1] : null };
   };
   let x0 = 0, y0 = 0, dx = 0, t0 = 0, mode = null, ok = false;
 
@@ -8163,8 +8169,8 @@ if (can('admin') && sessionStorage.getItem('userRole') === 'admin') {
         css({ transform: 'translateX(' + (left ? -w : w) + 'px)', opacity: '0' });
         setTimeout(() => {
           css({ transition: 'none' });
-          if (n.ns) stkSub = n.ns;
-          if (n.nt) switchNotifTab(n.nt); else renderBinList();
+          if (n.ns) SUB[n.nt || activeNotifTab].set(n.ns);
+          if (n.nt) switchNotifTab(n.nt); else renderActiveNotifTab();
           css({ transform: 'translateX(' + (left ? w : -w) + 'px)' });
           list.getBoundingClientRect();
           css({ transition: 'transform .22s cubic-bezier(.25,.8,.3,1), opacity .22s', transform: 'translateX(0)', opacity: '1' });
@@ -8658,7 +8664,7 @@ function build() {
 
 
 // ═══ STICKER LIST (Google Sheet sync) ═══
-let stkQ = [], stkBusy = 0, stkVer = 0, stkSub = 'bp';
+let stkQ = [], stkBusy = 0, stkVer = 0, stkSub = 'bp', stkLastI = 0;
 try { stkQ = JSON.parse(localStorage.getItem('stkQueue')) || []; } catch (e) {}
 const skE = id => document.getElementById(id);
 const stkFind = s => stkQ.find(x => x.sap === s);
@@ -8809,6 +8815,7 @@ function stkShiftAll() {
 const STK_SUBS = ['bp', 'sp', 'sh'];
 function stkTab(k) {
   stkSub = k;
+  stkLastI = STK_SUBS.indexOf(k);
   const sg = skE('stxSeg');
   if (sg) {
     sg.style.setProperty('--i', STK_SUBS.indexOf(k));
@@ -8894,6 +8901,9 @@ window.renderBinList = function () {
   else _rbl.apply(this, arguments);
   const sg = skE('stxSeg'), h = stkSwitch();
   if (stkSub === 'bp' && sg) sg.outerHTML = h; else skE('binBar').insertAdjacentHTML('afterbegin', h);
+  const ns = skE('stxSeg'), to = STK_SUBS.indexOf(stkSub);
+  if (ns) { ns.style.setProperty('--i', stkLastI); void ns.offsetWidth; ns.style.setProperty('--i', to); }
+  stkLastI = to;
   l.scrollTop = s;
 };
 const _rs = renderStats;
@@ -11962,6 +11972,7 @@ function handleOtherStockUpload(input) {
   rd.readAsArrayBuffer(file);
 }
 </script>
+<script src="recall-addon.js"></script>   <!-- Quize -->
 </body>
 
 </html>
