@@ -1985,7 +1985,6 @@ body.loading .upload-zone { opacity: 0.45; }
 .notif-row.sa-nrow{cursor:pointer}
 .sa-nrow.crit{border-color:rgba(220,38,38,.4);background:rgba(220,38,38,.04)}
 .sa-nrow.re{border-color:rgba(180,83,9,.4);background:rgba(245,158,11,.06)}
-.sa-nrow:active{transform:scale(.99)}
 .sa-nsap{font:10.5px 'JetBrains Mono',monospace;color:var(--accent2);margin-bottom:8px}
 .sa-nft{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:var(--muted)}
 .sa-nft b{font-family:'JetBrains Mono',monospace;color:var(--text)}
@@ -2500,6 +2499,10 @@ body.loading .upload-zone { opacity: 0.45; }
 .im-li{position:relative;flex:3 1 0;min-width:0}
 .im-lw .notif-save-btn{flex:1 1 0}
 #locSug{z-index:980!important}
+.im-it{position:relative}
+.im-it input[type=checkbox]{position:absolute;top:-6px;left:-4px;z-index:6;opacity:0;pointer-events:none}
+.im-ls.sm .im-it input[type=checkbox]{opacity:1;pointer-events:auto}
+.im-it{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 
 /* footer */
 .im-ft{border-top:1px solid var(--border);padding:10px 14px calc(12px + env(safe-area-inset-bottom,0px));background:var(--surface);flex-shrink:0;box-shadow:0 -6px 18px rgba(15,23,42,.06)}
@@ -2609,6 +2612,8 @@ body.loading .upload-zone { opacity: 0.45; }
 
 .im-srch{display:flex;align-items:center;gap:8px;height:46px;padding:0 14px;background:var(--surface);border:2px solid var(--border);border-radius:14px}
 .im-srch:focus-within{border-color:var(--accent)}
+.im-srch .ph-sx{display:none}
+.im-srch.has .ph-sx{display:block}
 .im-srch input{flex:1;min-width:0;border:0;outline:0;background:none;font:500 15px 'Inter',sans-serif;color:var(--text)}
 
 /* location row: input + scan + save */
@@ -2924,7 +2929,7 @@ body.loading .upload-zone { opacity: 0.45; }
   .im-t2 .im-2q .im-q input{flex:1;width:auto;min-width:0}
 }
 .notif-list{overflow-x:hidden}
-.notif-row.out{content-visibility:visible;pointer-events:none;transform:translateX(110%);opacity:0;max-height:0!important;margin-bottom:0;padding-top:0;padding-bottom:0;border-width:0;overflow:hidden;transition:transform .32s cubic-bezier(.4,0,.2,1),opacity .32s,max-height .28s ease .28s,margin .28s ease .28s,padding .28s ease .28s,border-width .28s ease .28s}
+.notif-row.out,.im-it.out{content-visibility:visible;pointer-events:none;transform:translateX(110%);opacity:0;max-height:0!important;margin-bottom:0;padding-top:0;padding-bottom:0;border-width:0;overflow:hidden;transition:transform .32s cubic-bezier(.4,0,.2,1),opacity .32s,max-height .28s ease .28s,margin .28s ease .28s,padding .28s ease .28s,border-width .28s ease .28s}
 
 /* ═══ Select tick: Physical / Alerts / Moving (mobile + desktop same) ═══ */
 .notif-list{overflow-x:hidden;padding-top:10px}
@@ -8108,64 +8113,70 @@ if (can('admin') && sessionStorage.getItem('userRole') === 'admin') {
   };
 });
 
-// ── notification tabs: left/right swipe ──
+// ── notification tabs: left/right swipe (slot + list saath, Bin ke sub-tabs pehle) ──
 (function () {
   const list = document.getElementById('notifList');
+  const els = [list, document.querySelector('.notif-slot')];
   const ORDER = visTabs();
+  const css = o => els.forEach(e => Object.assign(e.style, o));
+  // d = +1 (left swipe, aage) / -1 (right swipe, peeche)
+  const nav = d => {
+    if (activeNotifTab === 'bin') {
+      const k = STK_SUBS.indexOf(stkSub) + d;
+      if (k >= 0 && k < STK_SUBS.length) return { ns: STK_SUBS[k] };
+    }
+    const nt = ORDER[ORDER.indexOf(activeNotifTab) + d];
+    return nt ? { nt, ns: nt === 'bin' ? (d > 0 ? 'bp' : 'sh') : null } : null;
+  };
   let x0 = 0, y0 = 0, dx = 0, t0 = 0, mode = null, ok = false;
 
-  list.addEventListener('touchstart', e => {
-    if (e.touches.length !== 1) return;
-    const t = e.touches[0];
-    x0 = t.clientX; y0 = t.clientY; dx = 0; t0 = Date.now(); mode = null;
-    ok = !e.target.closest('input,textarea,select');
-    list.style.transition = 'none';
-  }, { passive: true });
+  els.forEach(el => {
+    el.addEventListener('touchstart', e => {
+      if (e.touches.length !== 1) return;
+      const t = e.touches[0];
+      x0 = t.clientX; y0 = t.clientY; dx = 0; t0 = Date.now(); mode = null;
+      ok = !e.target.closest('input,textarea,select');
+      css({ transition: 'none' });
+    }, { passive: true });
 
-  list.addEventListener('touchmove', e => {
-    if (!ok) return;
-    const t = e.touches[0], mx = t.clientX - x0, my = t.clientY - y0;
-    if (mode === null) {
-      if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
-      mode = Math.abs(mx) > Math.abs(my) * 1.2 ? 'h' : 'v';
-    }
-    if (mode !== 'h') return;
-    dx = mx;
-    const i = ORDER.indexOf(activeNotifTab);
-    const edge = (dx > 0 && i === 0) || (dx < 0 && i === ORDER.length - 1);
-    const pull = edge ? dx * 0.25 : dx;
-    list.style.transform = 'translateX(' + pull + 'px)';
-    list.style.opacity = String(1 - Math.min(Math.abs(pull) / 600, .35));
-  }, { passive: true });
+    el.addEventListener('touchmove', e => {
+      if (!ok) return;
+      const t = e.touches[0], mx = t.clientX - x0, my = t.clientY - y0;
+      if (mode === null) {
+        if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+        mode = Math.abs(mx) > Math.abs(my) * 1.2 ? 'h' : 'v';
+      }
+      if (mode !== 'h') return;
+      dx = mx;
+      const pull = nav(dx < 0 ? 1 : -1) ? dx : dx * 0.25;
+      css({ transform: 'translateX(' + pull + 'px)', opacity: String(1 - Math.min(Math.abs(pull) / 600, .35)) });
+    }, { passive: true });
 
-  function end() {
-    if (mode !== 'h') { mode = null; return; }
-    const i = ORDER.indexOf(activeNotifTab), w = list.clientWidth || 320;
-    const dt = Math.max(Date.now() - t0, 1);
-    const go = Math.abs(dx) / dt > 0.45 || Math.abs(dx) > w * 0.25;
-    const left = dx < 0, ni = i + (left ? 1 : -1);
-    mode = null;
-    list.style.transition = 'transform .18s ease, opacity .18s ease';
-    if (go && ni >= 0 && ni < ORDER.length) {
-      list.style.transform = 'translateX(' + (left ? -w : w) + 'px)';
-      list.style.opacity = '0';
-      setTimeout(() => {
-        list.style.transition = 'none';
-        switchNotifTab(ORDER[ni]);
-        list.style.transform = 'translateX(' + (left ? w : -w) + 'px)';
-        list.getBoundingClientRect();
-        list.style.transition = 'transform .22s cubic-bezier(.25,.8,.3,1), opacity .22s';
-        list.style.transform = 'translateX(0)';
-        list.style.opacity = '1';
-      }, 180);
-    } else {
-      list.style.transform = 'translateX(0)';
-      list.style.opacity = '1';
+    function end() {
+      if (mode !== 'h') { mode = null; return; }
+      const w = list.clientWidth || 320, dt = Math.max(Date.now() - t0, 1);
+      const left = dx < 0, n = nav(left ? 1 : -1);
+      const go = n && (Math.abs(dx) / dt > 0.45 || Math.abs(dx) > w * 0.25);
+      mode = null;
+      css({ transition: 'transform .18s ease, opacity .18s ease' });
+      if (go) {
+        css({ transform: 'translateX(' + (left ? -w : w) + 'px)', opacity: '0' });
+        setTimeout(() => {
+          css({ transition: 'none' });
+          if (n.ns) stkSub = n.ns;
+          if (n.nt) switchNotifTab(n.nt); else renderBinList();
+          css({ transform: 'translateX(' + (left ? w : -w) + 'px)' });
+          list.getBoundingClientRect();
+          css({ transition: 'transform .22s cubic-bezier(.25,.8,.3,1), opacity .22s', transform: 'translateX(0)', opacity: '1' });
+        }, 180);
+      } else {
+        css({ transform: 'translateX(0)', opacity: '1' });
+      }
+      dx = 0;
     }
-    dx = 0;
-  }
-  list.addEventListener('touchend', end, { passive: true });
-  list.addEventListener('touchcancel', end, { passive: true });
+    el.addEventListener('touchend', end, { passive: true });
+    el.addEventListener('touchcancel', end, { passive: true });
+  });
 })();
 
 // ═══════════ ADD-ON: Cycle Count (new design + location jump) + Auto Min/Max ═══════════
@@ -9759,7 +9770,7 @@ function imRender() {
       <label class="im-sa"><input type="checkbox" id="imAll" ${all ? 'checked' : ''}><span>Select all</span></label>
       <button type="button" class="im-lk" data-a="clr">🗑️ Clear list</button>
     </div>
-    <div class="im-srch"><span>🔍</span><input id="imQ" type="text" placeholder="Search name, SAP, location" value="${lmEsc(IM.q || '')}" autocomplete="off" autocorrect="off" spellcheck="false"></div>
+<div class="im-srch${IM.q ? ' has' : ''}"><span>🔍</span><input id="imQ" type="text" placeholder="Search name, SAP, location" value="${lmEsc(IM.q || '')}" autocomplete="off" autocorrect="off" spellcheck="false"><button type="button" class="ph-sx" data-a="qx">✕</button></div>
   </div><div class="im-ls">`;
   const rank = r => IM.sort === 'l' ? (r.inM && r.loc ? 0 : 1) : IM.sort === 'n' ? (r.inM && !r.loc ? 0 : 1) : 0;
   [...IM.rows].sort((a, b) => rank(a) - rank(b)).forEach(r => {
@@ -9800,6 +9811,7 @@ function imRender() {
 
 function imFoot() {
   imSave();
+  const ls = imEl.querySelector('.im-ls'); if (ls) ls.classList.toggle('sm', imSel().length > 0);
   const f = document.getElementById('imFt');
   if (!f) return;
   const si = document.getElementById('imSelInfo');
@@ -9906,6 +9918,7 @@ imEl.addEventListener('click', e => {
   if (!t) return;
   const a = t.dataset.a, id = +t.dataset.id;
   const row = IM.rows.find(r => r.id === id);
+  if (a === 'qx') { IM.q = ''; const i = document.getElementById('imQ'); i.value = ''; i.focus(); i.parentNode.classList.remove('has'); imApplyQ(); return; }
   if (a === 'x') imClose(false);
   else if (a === 'up') document.getElementById('imFi').click();
   else if (a === 'go') {
@@ -9931,10 +9944,12 @@ imEl.addEventListener('click', e => {
   }
   else if (a === 'del' && row) {
     const at = IM.rows.indexOf(row), was = IM.sel[id];
-    IM.rows = IM.rows.filter(r => r.id !== id); delete IM.sel[id]; IM.ferr = '';
-    logAct('i_bin', 'Import row removed', 'SAP ' + row.sap);
-    imRender();
-    undoChip('Row ' + row.sap, () => { IM.rows.splice(Math.min(at, IM.rows.length), 0, row); if (was) IM.sel[id] = was; imRender(); });
+    slideOut(t.closest('.im-it'), () => {
+      IM.rows = IM.rows.filter(r => r.id !== id); delete IM.sel[id]; IM.ferr = '';
+      logAct('i_bin', 'Import row removed', 'SAP ' + row.sap);
+      imRender();
+      undoChip('Row ' + row.sap, () => { IM.rows.splice(Math.min(at, IM.rows.length), 0, row); if (was) IM.sel[id] = was; imRender(); });
+    });
   }
   else if ((a === 'm' || a === 'p') && row) {
     const f = t.dataset.k === 's' ? 'sq' : 'qty';
@@ -9973,7 +9988,7 @@ if (t.id === 'imAll') { IM.rows.forEach(r => { if (r.inM && !r.done && imHit(r))
 
 imEl.addEventListener('input', e => {
   const t = e.target;
-  if (t.id === 'imQ') { IM.q = t.value; imApplyQ(); return; }
+  if (t.id === 'imQ') { IM.q = t.value; t.parentNode.classList.toggle('has', !!t.value); imApplyQ(); return; }
   if (t.id === 'imTa') {
   IM.txt = t.value; IM.err = ''; imSave();
   const m = document.getElementById('imEmp'), er = document.getElementById('imErr');
@@ -10002,6 +10017,25 @@ imEl.addEventListener('keydown', e => {
   const r = IM.rows.find(x => x.id === +e.target.dataset.l);
   if (r) imSaveLoc(r);
 });
+
+(function () {
+  let t, f = 0, m = '', x = 0, y = 0;
+  const row = e => { const r = e.target.closest('.im-it:not(.bad):not(.dn)'); return r && !e.target.closest('input,button,.nr-sg') ? r : null; };
+  const tog = r => { const c = r.querySelector('[data-c]'); IM.sel[c.dataset.c] = !c.checked; imRender(); };
+  imEl.addEventListener('pointerdown', e => {
+    f = 0; m = e.pointerType; x = e.clientX; y = e.clientY; clearTimeout(t);
+    const r = row(e);
+    if (r && m !== 'mouse' && !imSel().length) t = setTimeout(() => { f = 1; try { navigator.vibrate(30); } catch (z) {} tog(r); }, 450);
+  });
+  imEl.addEventListener('pointermove', e => { if (Math.hypot(e.clientX - x, e.clientY - y) > 10) clearTimeout(t); });
+  ['pointerup', 'pointercancel'].forEach(v => imEl.addEventListener(v, () => clearTimeout(t)));
+  imEl.addEventListener('contextmenu', e => { if (row(e)) e.preventDefault(); });
+  imEl.addEventListener('click', e => {
+    const r = row(e); if (!r) return;
+    if (f) { f = 0; return; }
+    if (imSel().length || m === 'mouse') tog(r);
+  });
+})();
 
 // ═══ LOCATION GESTURES (tap / double tap / long press) ═══
 (function(){
