@@ -2033,7 +2033,7 @@ body.loading .upload-zone { opacity: 0.45; }
 .ph-row{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .ph-row.sel{border-color:var(--accent);background:rgba(37,99,235,.06)}
 .ph-row.sel .ph-cb{background:var(--accent);border-color:var(--accent);color:#fff}
-.ph-act{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:11px;padding-top:10px;border-top:1px dashed var(--border)}
+.ph-act{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1.5px dashed var(--border)}
 .ph-act>div{display:flex;gap:6px}
 .ph-tm{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);font-weight:500;white-space:nowrap}
 .ph-tm svg{width:12px;height:12px}
@@ -2953,7 +2953,9 @@ body.loading .upload-zone { opacity: 0.45; }
 .sm .al-cb,.sm .ph-cb{opacity:1;transform:none;pointer-events:auto}
 .mv-sel .al-cb,
 .ph-row.sel .ph-cb{background:var(--accent);border-color:var(--accent);color:#fff}
-.ph-tb{z-index:1}
+.ph-tb{z-index:10}
+#alRows,#mvRows,#phRows{padding-top:10px}
+#gpOv .gp-it.out{pointer-events:none;transform:translateX(110%);opacity:0;max-height:0!important;margin:0;padding-top:0;padding-bottom:0;border-width:0;overflow:hidden;transition:transform .32s cubic-bezier(.4,0,.2,1),opacity .32s,max-height .28s ease .28s,margin .28s ease .28s,padding .28s ease .28s,border-width .28s ease .28s}
 </style>
 </head>
 
@@ -9830,17 +9832,28 @@ function imRun(k) {
   const a = imSel();
   IM.ferr = ''; IM.msg = '';
   if (!a.length) { IM.ferr = 'Select at least one item'; imFoot(); return; }
-  if (a.some(r => (k !== 'h' && (r.sq ?? r.qty) <= 0) || (k !== 's' && r.qty <= 0))) { IM.ferr = 'An item has qty 0. Fix it or remove it'; imFoot(); return; }
-  let ok, skip, why;
-  if (k === 's') {
-    ok = a; skip = 0; why = '';
-  } else {
-    ok = a.filter(r => r.loc); skip = a.length - ok.length; why = 'no location';
-    if (!ok.length) { IM.ferr = 'Selected items have no location, cannot shift'; imFoot(); return; }
+
+  const wantS = k === 's' || k === 'b';
+  const wantH = k === 'h' || k === 'b';
+
+  // sticker: qty 0 wale chupchaap skip
+  const stkList = wantS ? a.filter(r => (r.sq ?? r.qty) > 0) : [];
+  // shift: location + qty > 0 zaroori
+  const shfList = wantH ? a.filter(r => r.loc && r.qty > 0) : [];
+
+  if (k === 'h' && !shfList.length) {
+    IM.ferr = a.some(r => r.loc) ? 'Shift qty 0 hai' : 'Selected items have no location, cannot shift';
+    imFoot(); return;
   }
+  if (!stkList.length && !shfList.length) {
+    IM.msg = 'Qty 0 hai ya location nahi, isliye kuch add nahi hua';
+    imFoot(); return;
+  }
+
   const base = Date.now(), rem = IM.rem;
-  if (k === 's' || k === 'b') {
-    ok.forEach(r => {
+
+  if (stkList.length) {
+    stkList.forEach(r => {
       const qty = Math.min(999, Math.max(1, Math.round(r.sq ?? r.qty)));
       const ex = stkFind(r.sap);
       if (ex) { ex.qty = qty; ex.rem = rem; ex.printed = false; stkPut(ex); }
@@ -9848,27 +9861,33 @@ function imRun(k) {
     });
     stkUI();
   }
-  if (k === 'h' || k === 'b') {
-    ok.forEach((r, i) => {
+  if (shfList.length) {
+    shfList.forEach((r, i) => {
       const o = { id: base + i, sap: r.sap, name: r.name, qty: r.qty, loc: r.loc, rem, by: userName, ts: base + i };
       shfQ.unshift(o);
       shfSend({ action: 'setShift', id: o.id, sap: o.sap, name: o.name, qty: o.qty, loc: o.loc, rem: o.rem, by: o.by, ts: o.ts });
     });
     shfUI();
   }
-    const tot = k === 's' ? ok.reduce((t, r) => t + (r.sq ?? r.qty), 0) : imQty(ok);
-  ok.forEach(r => {
-    if (k === 's' || k === 'b') r.dS = true;
-    if (k === 'h' || k === 'b') r.dH = true;
-    IM.sel[r.id] = false;
-  });
-  logAct('i_bin', k === 's' ? 'Import sticker queued' : k === 'b' ? 'Import sticker + shifted' : 'Import shifted', ok.length + ' items, qty ' + tot + (skip ? ', skipped ' + skip : ''));
-  const what = k === 's' ? ok.length + ' items added to sticker list'
-    : k === 'b' ? ok.length + ' items added to sticker list and shifted (qty ' + tot + ')'
-    : ok.length + ' items shifted (qty ' + tot + ')';
-  IM.msg = what + (skip ? '. ' + skip + ' skipped (' + why + ')' : '') + ' ✓';
+
+  stkList.forEach(r => { r.dS = true; IM.sel[r.id] = false; });
+  shfList.forEach(r => { r.dH = true; IM.sel[r.id] = false; });
+
+  const stkTot = stkList.reduce((t, r) => t + (r.sq ?? r.qty), 0);
+  const shfTot = imQty(shfList);
+  logAct('i_bin', k === 's' ? 'Import sticker queued' : k === 'b' ? 'Import sticker + shifted' : 'Import shifted',
+    'stk ' + stkList.length + ', shift ' + shfList.length);
+
+  const parts = [];
+  if (stkList.length) parts.push(stkList.length + ' items sticker list me (qty ' + stkTot + ')');
+  if (shfList.length) parts.push(shfList.length + ' items shifted (qty ' + shfTot + ')');
+  const skipS = wantS ? a.length - stkList.length : 0;
+  const skipH = wantH ? a.length - shfList.length : 0;
+  IM.msg = parts.join(' · ') + ((skipS || skipH) ? '. Skipped: ' + [skipS && skipS + ' sticker (qty 0)', skipH && skipH + ' shift (qty 0 / no loc)'].filter(Boolean).join(', ') : '') + ' ✓';
   imRender();
 }
+
+
 imEl.addEventListener('click', e => {
   const t = e.target.closest('[data-a]');
   if (!t) return;
@@ -11194,7 +11213,7 @@ function push(s,n,pct){
     }
   }
   const d=S.it.find(x=>x.s===s&&x.f===f&&x.t===t);
-  let q0=1;
+  let q0=0;
   if(pct&&it){
     const have=f==='N001'?(parseFloat(phStock(it))||0):(+((SS[padSAP(String(it.sap).trim())]||{})[f])||0);
     if(have>0)q0=Math.max(1,Math.ceil(have*0.3));
@@ -11207,7 +11226,7 @@ function push(s,n,pct){
 L.addEventListener('click',e=>{
   const b=e.target.closest('button'),r=e.target.closest('.gp-it');if(!b||!r)return;
   const i=+r.dataset.i,x=S.it[i],a=b.dataset.a;
-  if(a==='d'){S.it.splice(i,1);R();return}
+  if(a==='d'){slideOut(r,()=>{S.it.splice(i,1);R()});return}
   x.q=Math.max(1,Math.round((+x.q+(a==='p'?1:-1))*1000)/1000);r.querySelector('input').value=x.q;save();
 });
 L.addEventListener('input',e=>{const r=e.target.closest('.gp-it');if(r&&e.target.tagName==='INPUT'){S.it[+r.dataset.i].q=parseFloat(e.target.value)||0;save()}});
@@ -11474,10 +11493,19 @@ QT.addEventListener('change',()=>{try{localStorage.setItem('gpQr',QT.checked?'1'
 function doPrint(){
   if(!S.it.length)return showToast('Pehle item add karo','red');
   if(S.m!==1&&!S.p.trim()){showToast('Gate Pass ke liye Person Name daalo','red');pn.focus();return}
-  for(const x of S.it){
-    if(!(+x.q>0))return showToast('Qty sahi daalo: '+x.n,'red');
-    if(x.f===x.t)return showToast('From aur To same hai: '+x.n,'red');
+for(let i=0;i<S.it.length;i++){
+  const x=S.it[i];
+  if(!(+x.q>0)){
+    const inp=L.querySelector(`.gp-it[data-i="${i}"] .gp-q input`);
+    if(inp){
+      inp.scrollIntoView({block:'center',behavior:'smooth'});
+      inp.focus({preventScroll:true});
+      inp.select();
+    }
+    return showToast('Qty daalo: '+x.n,'red');
   }
+  if(x.f===x.t)return showToast('From aur To same hai: '+x.n,'red');
+}
   gpCopy();
   const date=(DT.value||'').split('-').reverse().join('/'),name=lmEsc(S.p.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()));
   const g={};S.it.forEach(x=>(g[x.f+'>'+x.t]=g[x.f+'>'+x.t]||{f:x.f,t:x.t,r:[]}).r.push(x));
