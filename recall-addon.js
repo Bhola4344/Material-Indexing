@@ -618,6 +618,9 @@ const QA_NEW_EN = [
 .rc-bx.big .rc-nw b{font-size:15.5px}.rc-bx.big .rc-nw p,.rc-bx.big .rc-us,.rc-bx.big .rc-note,.rc-bx.big .rc-hn,.rc-bx.big .rc-r small{font-size:13.5px}.rc-bx.big .rc-r b{font-size:14.5px}
 @media(min-width:700px){#rcBk{align-items:center;padding:20px!important}.rc-bx{height:min(780px,100%);border-radius:16px;border-bottom:1px solid var(--border)}}
 @media(max-width:380px){.rc-r{flex-wrap:wrap}.rc-tabs button{font-size:10px}.rc-h{padding:12px 12px 8px}.rc-bd{padding:4px 12px 12px}.rc-ft{padding-left:12px;padding-right:12px}}
+.rc-mic{display:flex;gap:10px;align-items:center;margin-top:8px}.rc-mic button{height:44px;padding:0 16px;border-radius:12px;border:1.5px solid var(--accent);background:rgba(37,99,235,.07);color:var(--accent);font:700 13px 'Inter',sans-serif}.rc-mic button.on{background:var(--red);border-color:var(--red);color:#fff;animation:rcPulse 1.2s infinite}.rc-mic span{font-size:12px;color:var(--muted)}
+.rc-mine{margin-top:0;border-color:var(--border);background:var(--surface2)}.rc-mine small{color:var(--muted)}.rc-rate button.sug{border-color:var(--green);color:var(--green);background:rgba(5,150,105,.08)}
+@keyframes rcPulse{0%,100%{opacity:1}50%{opacity:.65}}
 @media(prefers-reduced-motion:reduce){.rc-bx,.rc-an,.rc-rs,.rc-ex,.rc-toast{animation:none!important}.rc-pill,.rc-sg::before,.rc-pg i,.rc-pbar i{transition:none!important}}`;
   document.head.appendChild(st);
   document.body.insertAdjacentHTML('beforeend', '<div id="rcBk"><div class="rc-bx" id="rcBx"></div></div>');
@@ -698,7 +701,7 @@ const QA_NEW_EN = [
   }
 
   // ================= VIEWS: INTERVIEW =================
-  let ivQ = '', ivC = 'All', ivM = 'list', ivCur = -1, ivRev = false, MK = null, MKn = 5;
+  let ivQ = '', ivC = 'All', ivM = 'list', ivCur = -1, ivRev = false, MK = null, MKn = 5, ivDraft = '';
   const ivIn = i => ivC === 'All' || (ivC === '__unk' ? !B.known[i] : ivC === '__star' ? !!B.star[i] : QA.hi[i][0] === ivC);
   const ivPool = () => QA.hi.map((_, i) => i).filter(i => (ivC === '__star' || !B.known[i]) && ivIn(i));
   const ivPick = ex => { const u = ivPool().filter(i => i !== ex); return u.length ? u[Math.floor(Math.random() * u.length)] : -1; };
@@ -708,6 +711,49 @@ const QA_NEW_EN = [
     return Q.map((x, i) => ({ x, i })).filter(({ x, i }) => ivIn(i) && (!q || (QA.hi[i][1] + ' ' + QA.en[i][1] + ' ' + x[2]).toLowerCase().includes(q))).map(({ x, i }) =>
       `<div class="rc-qa${B.known[i] ? ' k' : ''}" data-i="${i}"><div class="rc-qh" role="button" tabindex="0"><span>${B.known[i] ? '✅ ' : ''}${B.star[i] ? '⭐ ' : ''}${esc(x[1])}</span><em class="rc-tag" style="margin:0;font-style:normal">${esc(x[0])}</em></div><div class="rc-ans">${esc(x[2])}<div style="margin-top:10px">${stBtn(i)}</div><div class="rc-yn"><button class="n" data-a="ivk" data-x="${i}" data-y="0">${tr('Dobara padhunga', 'Review again')}</button><button class="y" data-a="ivk" data-x="${i}" data-y="1">${tr('Yaad hai ✓', 'Got it ✓')}</button></div></div></div>`).join('') || `<div class="rc-note">${ivC === '__star' ? tr('Abhi koi sawal star nahi kiya. List me ☆ dabao.', 'No starred questions yet. Tap ☆ on a question.') : tr('Kuch nahi mila', 'Nothing found')}</div>`;
   }
+  // ---- answer box + mic (type or speak) ----
+  const SRC = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null, micOn = false, micBase = '';
+  const setDraft = v => { if (ivM === 'mock' && MK) MK.draft = v; else ivDraft = v; };
+  function micUI(msg) {
+    const b = bx.querySelector('[data-a="mic"]'), m = $('rcMs');
+    if (b) { b.classList.toggle('on', micOn); b.textContent = micOn ? '⏹ ' + tr('Rok do', 'Stop') : '🎙️ ' + tr('Bolkar jawab do', 'Speak your answer'); }
+    if (m) m.textContent = msg || (micOn ? tr('Sun raha hoon… bolo', 'Listening… speak now') : '');
+  }
+  function micStop() { micOn = false; if (rec) { try { rec.onend = null; rec.onresult = null; rec.onerror = null; rec.stop(); } catch (e) {} rec = null; } micUI(); }
+  function micToggle() {
+    if (micOn) { micStop(); return; }
+    const ta = $('rcAns');
+    if (!SRC || !ta) { toast(tr('Is browser me mic nahi hai, keyboard ke 🎙️ se bolo', 'No mic support here, use your keyboard mic')); return; }
+    try {
+      rec = new SRC(); rec.lang = S.lang === 'en' ? 'en-IN' : 'hi-IN'; rec.continuous = true; rec.interimResults = true;
+      micBase = ta.value.trim() ? ta.value.replace(/\s+$/, '') + ' ' : '';
+      rec.onresult = ev => { let t = ''; for (let k = 0; k < ev.results.length; k++) t += ev.results[k][0].transcript; const el = $('rcAns'); if (!el) return; el.value = micBase + t; setDraft(el.value); };
+      rec.onerror = ev => {
+        if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') { micStop(); toast(tr('Mic ki permission do', 'Please allow the microphone')); }
+        else if (ev.error !== 'no-speech' && ev.error !== 'aborted') { micStop(); toast(tr('Mic me dikkat: ', 'Mic problem: ') + ev.error); }
+      };
+      rec.onend = () => { if (!micOn) return; const el = $('rcAns'); if (el) micBase = el.value.trim() ? el.value.replace(/\s+$/, '') + ' ' : ''; try { rec.start(); } catch (e) { micStop(); } };
+      micOn = true; rec.start(); micUI();
+    } catch (e) { micStop(); }
+  }
+  const ansInput = v => `<textarea class="rc-ta" id="rcAns" rows="4" placeholder="${esc(tr('Apna jawab yaha likho ya 🎙️ se bolo...', 'Type your answer here or use 🎙️ to speak...'))}">${esc(v || '')}</textarea><div class="rc-mic">${SRC ? `<button data-a="mic">🎙️ ${tr('Bolkar jawab do', 'Speak your answer')}</button><span id="rcMs"></span>` : `<span class="rc-hn">${tr('Is browser me mic button nahi hai. Keyboard ka 🎙️ use karo.', 'No mic button in this browser. Use your keyboard 🎙️.')}</span>`}</div>`;
+  // rough self-check: how many key words of the model answer appear in the user's answer
+  const STOPW = new Set('karo kare karna hai hain hoga hogi aur phir pehle bina nahi apne wala wale liye jisse jaise bhi isse unka uske kuch sabse the and for with that this from your you are not into then will have what when which'.split(' '));
+  const tk = x => String(x || '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+  function grade(user, model) {
+    const ut = tk(user); if (ut.length < 3) return { pct: 0, miss: [], sug: 1, none: true };
+    const up = new Set(ut.map(w => w.slice(0, 5))), kw = [...new Set(tk(model).filter(w => w.length >= 4 && !STOPW.has(w)))];
+    const miss = kw.filter(w => !up.has(w.slice(0, 5))), pct = kw.length ? Math.round((kw.length - miss.length) / kw.length * 100) : 0;
+    return { pct, miss: miss.slice(0, 6), sug: pct >= 50 ? 5 : pct >= 35 ? 4 : pct >= 22 ? 3 : pct >= 10 ? 2 : 1 };
+  }
+  const gradeBoth = (u, i) => { const a = grade(u, QA.hi[i][2]), b = grade(u, QA.en[i][2]); return b.pct > a.pct ? b : a; };
+  function revHTML(u, i, model) {
+    const g = gradeBoth(u, i), has = !g.none;
+    return `<div class="rc-ex rc-mine"><small>${tr('Aapka jawab', 'Your answer')}</small>${has ? esc(u) : '<i>' + tr('(kuch likha/bola nahi)', '(nothing written or spoken)') + '</i>'}</div>` +
+      `<div class="rc-ex" style="margin-top:8px"><small>Answer</small>${esc(model)}</div>` +
+      (has ? `<div class="rc-hn" style="margin-top:8px">Keyword match: <b>${g.pct}%</b>${g.miss.length ? ' · ' + tr('Chhoot gaye', 'Missed') + ': ' + esc(g.miss.join(', ')) : ' ✓'}<br>${tr('Ye sirf andaza hai, apni samajh se bhi rate karo.', 'This is only a rough guide, judge yourself too.')}</div>` : '');
+  }
   const fmT = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   function mkPick(n) {
     const ids = QA.hi.map((_, i) => i), a = shuf(ids.filter(i => B.star[i])), b = shuf(ids.filter(i => !B.star[i] && !B.known[i])), c = shuf(ids.filter(i => !B.star[i] && B.known[i])), k = Math.ceil(n / 2);
@@ -716,7 +762,7 @@ const QA_NEW_EN = [
   function mockView(h) {
     let f = '';
     if (!MK) {
-      h += `<div class="rc-note">${tr('Asli interview jaisa: random sawal aur har sawal par 90 second ka timer. Pehle zor se bolkar jawab do, phir answer dekho aur khud ko 1 se 5 rating do. Star kiye aur abhi yaad na hue sawal pehle aate hain.', 'Like a real interview: random questions with a 90 second timer each. Answer out loud first, then see the answer and rate yourself 1 to 5. Starred and not-yet-known questions come first.')}</div>`;
+      h += `<div class="rc-note">${tr('Asli interview jaisa: random sawal aur har sawal par 90 second ka timer. Pehle jawab likho ya 🎙️ se bolo, phir answer dekho aur khud ko 1 se 5 rating do. Star kiye aur abhi yaad na hue sawal pehle aate hain.', 'Like a real interview: random questions with a 90 second timer each. Type or speak your answer first, then see the answer and rate yourself 1 to 5. Starred and not-yet-known questions come first.')}</div>`;
       h += `<div class="rc-chips">${[5, 10, 15].map(n => `<button class="rc-chip${n === MKn ? ' on' : ''}" data-a="mkn" data-x="${n}">${n} ${tr('sawal', 'questions')}</button>`).join('')}</div>`;
       if (B.mock.length) h += `<div class="rc-hn" style="margin:8px 0 4px">${tr('Pichle mock', 'Recent mocks')}</div><div class="rc-ls">${B.mock.slice(0, 3).map(m => `<div><span class="t">${new Date(m.ts).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })} · ${m.n} ${tr('sawal', 'questions')}</span><span class="n">${m.avg}/5</span></div>`).join('')}</div>`;
       f = `<button class="rc-go" data-a="mks">🎤 ${tr('Mock shuru karo', 'Start mock')}</button>`;
@@ -730,8 +776,8 @@ const QA_NEW_EN = [
     } else {
       const k = MK.i, qi = MK.q[k], x = QA[L()][qi];
       h += `<div class="rc-pbar"><i style="width:${Math.round(k / MK.q.length * 100)}%"></i></div><div class="rc-cn"><span>${tr('Sawal', 'Question')} ${k + 1} / ${MK.q.length}</span><button class="rc-chip" data-a="mka">✕ ${tr('Band karo', 'End')}</button></div>`;
-      h += `<div class="rc-card"><span class="rc-cap">${esc(x[0])}</span><div class="rc-nm">${esc(x[1])}</div>` + (MK.rev ? `<div class="rc-ex" style="margin-top:0"><small>Answer</small>${esc(x[2])}</div><div style="margin-top:10px">${stBtn(qi)}</div>` : `<div class="rc-tm" id="rcTm">⏱ 1:30</div><div class="rc-hn">${tr('Pehle zor se bolo, phir answer dekho.', 'Say your answer out loud first, then see the answer.')}</div>`) + '</div>';
-      f = MK.rev ? `<div class="rc-rl"><span>${tr('1 = kuch nahi aaya', '1 = blank')}</span><span>${tr('5 = perfect', '5 = perfect')}</span></div><div class="rc-rate">${[1, 2, 3, 4, 5].map(n => `<button data-a="mkr" data-y="${n}">${n}</button>`).join('')}</div>` : `<button class="rc-go" data-a="mkv">${tr('Answer dikhao', 'Show answer')}</button>`;
+      h += `<div class="rc-card"><span class="rc-cap">${esc(x[0])}</span><div class="rc-nm">${esc(x[1])}</div>` + (MK.rev ? `${revHTML(MK.ans[k] || '', qi, x[2])}<div style="margin-top:10px">${stBtn(qi)}</div>` : `<div class="rc-tm" id="rcTm">⏱ 1:30</div><div class="rc-hn">${tr('Pehle zor se bolo, phir answer dekho.', 'Say your answer out loud first, then see the answer.')}</div>${ansInput(MK.draft || '')}`) + '</div>';
+      f = MK.rev ? `<div class="rc-rl"><span>${tr('1 = kuch nahi aaya', '1 = blank')}</span><span>${tr('5 = perfect', '5 = perfect')}</span></div><div class="rc-rate">${[1, 2, 3, 4, 5].map(n => `<button data-a="mkr" data-y="${n}" class="${n === gradeBoth(MK.ans[k] || '', qi).sug ? 'sug' : ''}">${n}</button>`).join('')}</div>` : `<button class="rc-go" data-a="mkv">${tr('Answer dikhao', 'Show answer')}</button>`;
     }
     return { b: h, f };
   }
@@ -746,13 +792,13 @@ const QA_NEW_EN = [
     if (ivM === 'list') {
       h += `<input class="rc-in" id="rcQs" type="search" placeholder="${esc(tr('Question dhundho...', 'Search question...'))}" value="${esc(ivQ)}"><div id="rcQl">${ivListHTML()}</div>`;
     } else {
-      if (ivCur < 0 || !ivPool().includes(ivCur)) { ivCur = ivPick(-1); ivRev = false; }
+      if (ivCur < 0 || !ivPool().includes(ivCur)) { ivCur = ivPick(-1); ivRev = false; ivDraft = ''; }
       if (ivCur < 0) {
         if (ivC === '__star') h += `<div class="rc-e"><div class="big">⭐</div><b>${tr('Koi starred sawal nahi', 'No starred questions')}</b>${tr('List ya Mock me ☆ dabao, wo sawal yaha aa jayenge.', 'Tap ☆ in List or Mock and they will show up here.')}</div>`;
         else { h += `<div class="rc-e"><div class="big">🏆</div><b>${tr('Sab yaad hain!', 'All learned!')}</b>${tr('Is filter ke saare sawal mark ho chuke hain.', 'Every question in this filter is marked.')}</div>`; f = `<button class="rc-go" data-a="ivr">${tr('Progress reset karo', 'Reset progress')}</button>`; }
       } else {
         const x = Q[ivCur];
-        h += `<div class="rc-card"><span class="rc-cap">${esc(x[0])}</span><div class="rc-nm">${esc(x[1])}</div>${ivRev ? `<div class="rc-ex" style="margin-top:0"><small>Answer</small>${esc(x[2])}</div>` : `<div class="rc-hn">${tr('Pehle apne shabdon me bolo, phir "Show answer" dabao.', 'Answer in your own words first, then tap "Show answer".')}</div>`}<div style="margin-top:10px">${stBtn(ivCur)}</div></div>`;
+        h += `<div class="rc-card"><span class="rc-cap">${esc(x[0])}</span><div class="rc-nm">${esc(x[1])}</div>${ivRev ? `${revHTML(ivDraft, ivCur, x[2])}` : `<div class="rc-hn">${tr('Pehle apne shabdon me bolo, phir "Show answer" dabao.', 'Answer in your own words first, then tap "Show answer".')}</div>${ansInput(ivDraft)}`}<div style="margin-top:10px">${stBtn(ivCur)}</div></div>`;
         f = ivRev ? `<div class="rc-yn" style="margin-top:0"><button class="n" data-a="ivp" data-y="0">${tr('Dobara padhunga', 'Review again')}</button><button class="y" data-a="ivp" data-y="1">${tr('Yaad hai ✓', 'Got it ✓')}</button></div>` : `<button class="rc-go" data-a="ivs">Show answer</button>`;
       }
     }
@@ -843,7 +889,7 @@ const QA_NEW_EN = [
       `<div class="rc-tabs" style="--i:${TABS.findIndex(t => t[0] === tab)}"><span class="rc-pill"></span>${TABS.map(t => `<button data-a="tab" data-x="${t[0]}" class="${t[0] === tab && !showSet ? 'on' : ''}"><i>${t[1]}</i>${t[2]}</button>`).join('')}</div>` +
       '<div class="rc-bd">' + v.b + '</div>' + (v.f ? '<div class="rc-ft">' + v.f + '</div>' : '');
     const n = bx.querySelector('.rc-bd'); if (n && keep) n.scrollTop = sc;
-    stopTm();
+    stopTm(); micStop();
     if (visible() && !showSet && tab === 'iv' && ivM === 'mock' && MK && MK.i < MK.q.length && !MK.rev) { tmTick(); tmI = setInterval(tmTick, 500); }
   }
 
@@ -856,7 +902,7 @@ const QA_NEW_EN = [
   }
   if (vv) { vv.addEventListener('resize', fitVV); vv.addEventListener('scroll', fitVV); }
   const hide = fromPop => {
-    stopTm(); $('rcBk').style.display = 'none'; document.body.style.overflow = '';
+    stopTm(); micStop(); $('rcBk').style.display = 'none'; document.body.style.overflow = '';
     if (pushed) { pushed = false; if (!fromPop) { try { history.back(); } catch (e) {} } }
   };
   function snoozeDrill() { if (!showSet && tab === 'drill' && inProg()) { D.snz = Date.now() + 4 * HR; sv(DK, D); } }
@@ -933,8 +979,8 @@ const QA_NEW_EN = [
       }
       case 'bsr': if (confirm(tr('Score aur dobara-karne wali list reset karein?', 'Reset the score and the revisit list?'))) { B.sc = 0; B.tot = 0; B.wrong = {}; sv(BK, B); bStart(); rend(true); } break;
       case 'rall': if (confirm(tr('Brainstorm score, Interview "yaad hai" marks, mock history aur Practice stats reset karein? Aapke ideas aur star kiye sawal bache rahenge.', 'Reset Brainstorm score, Interview "known" marks, mock history and Practice stats? Your ideas and starred questions will be kept.'))) { B.sc = 0; B.tot = 0; B.wrong = {}; B.known = {}; B.mock = []; B.prac = { num: { ok: 0, tot: 0 }, sap: { ok: 0, tot: 0 } }; sv(BK, B); ivCur = -1; MK = null; bStart(); rend(true); toast(tr('Reset ho gaya', 'Reset done')); } break;
-      case 'ivm': ivM = x; ivCur = -1; rend(); break;
-      case 'ivc': ivC = x; ivCur = -1; rend(); break;
+      case 'ivm': ivM = x; ivCur = -1; ivDraft = ''; rend(); break;
+      case 'ivc': ivC = x; ivCur = -1; ivDraft = ''; rend(); break;
       case 'ivk': case 'ivst': {
         const op = [...bx.querySelectorAll('.rc-qa.o')].map(el => el.dataset.i);
         if (a === 'ivk') B.known[x] = y === '1'; else { if (B.star[x]) delete B.star[x]; else B.star[x] = 1; }
@@ -943,8 +989,8 @@ const QA_NEW_EN = [
         break;
       }
       case 'mkn': MKn = +x; rend(true); break;
-      case 'mks': MK = { q: mkPick(MKn), i: 0, rev: false, t0: Date.now(), rate: [], tt: [] }; rend(); bx.querySelector('.rc-bd').scrollTop = 0; break;
-      case 'mkv': MK.tt[MK.i] = Math.round((Date.now() - MK.t0) / 1000); MK.rev = true; rend(true); break;
+      case 'mks': MK = { q: mkPick(MKn), i: 0, rev: false, t0: Date.now(), rate: [], tt: [], ans: [], draft: '' }; rend(); bx.querySelector('.rc-bd').scrollTop = 0; break;
+      case 'mkv': micStop(); MK.ans[MK.i] = MK.draft || ''; MK.draft = ''; MK.tt[MK.i] = Math.round((Date.now() - MK.t0) / 1000); MK.rev = true; rend(true); break;
       case 'mkr':
         MK.rate[MK.i] = +y; MK.i++; MK.rev = false; MK.t0 = Date.now();
         if (MK.i >= MK.q.length) { B.mock.unshift({ ts: Date.now(), n: MK.q.length, avg: Math.round(MK.rate.reduce((p, c) => p + c, 0) / MK.q.length * 10) / 10 }); B.mock = B.mock.slice(0, 10); sv(BK, B); }
@@ -962,8 +1008,9 @@ const QA_NEW_EN = [
       }
       case 'pn': PS.i++; PS.a = null; rend(); bx.querySelector('.rc-bd').scrollTop = 0; break;
       case 'pr': PS.q = []; rend(); bx.querySelector('.rc-bd').scrollTop = 0; break;
-      case 'ivs': ivRev = true; rend(); break;
-      case 'ivp': B.known[ivCur] = y === '1'; sv(BK, B); ivCur = ivPick(ivCur); ivRev = false; rend(); break;
+      case 'ivs': micStop(); ivRev = true; rend(); break;
+      case 'ivp': B.known[ivCur] = y === '1'; sv(BK, B); ivCur = ivPick(ivCur); ivRev = false; ivDraft = ''; rend(); bx.querySelector('.rc-bd').scrollTop = 0; break;
+      case 'mic': micToggle(); break;
       case 'ivr': B.known = {}; sv(BK, B); ivCur = -1; rend(); break;
       case 'nt': nt = x; nerr = ''; getNews(nt); rend(); break;
       case 'nref': getNews(nt, true); break;
@@ -975,6 +1022,7 @@ const QA_NEW_EN = [
   bx.addEventListener('input', e => {
     if (e.target.id === 'rcQs') { ivQ = e.target.value; const l = $('rcQl'); if (l) l.innerHTML = ivListHTML(); }
     else if (e.target.id === 'rcIa') bdraft = e.target.value;
+    else if (e.target.id === 'rcAns') setDraft(e.target.value);
   });
   bx.addEventListener('change', e => {
     const k = e.target.dataset.k; if (!k) return;
