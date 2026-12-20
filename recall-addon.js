@@ -621,6 +621,25 @@ const QA_NEW_EN = [
 .rc-mic{display:flex;gap:10px;align-items:center;margin-top:8px}.rc-mic button{height:44px;padding:0 16px;border-radius:12px;border:1.5px solid var(--accent);background:rgba(37,99,235,.07);color:var(--accent);font:700 13px 'Inter',sans-serif}.rc-mic button.on{background:var(--red);border-color:var(--red);color:#fff;animation:rcPulse 1.2s infinite}.rc-mic span{font-size:12px;color:var(--muted)}
 .rc-mine{margin-top:0;border-color:var(--border);background:var(--surface2)}.rc-mine small{color:var(--muted)}.rc-rate button.sug{border-color:var(--green);color:var(--green);background:rgba(5,150,105,.08)}
 @keyframes rcPulse{0%,100%{opacity:1}50%{opacity:.65}}
+.rc-bx{border-radius:20px 20px 0 0}.rc-stripe{height:4px}
+.rc-tabs{border-radius:14px}.rc-pill{border-radius:11px;box-shadow:0 4px 10px rgba(37,99,235,.3)}
+.rc-card{border:1.5px solid var(--border);border-radius:16px;padding:18px 16px 14px;background:linear-gradient(180deg,var(--surface),var(--surface2));box-shadow:0 6px 18px rgba(15,23,42,.07)}
+.rc-cap{background:var(--accent);color:#fff;border-radius:20px;padding:2px 10px;top:-11px;left:14px;letter-spacing:.6px}
+.rc-card .rc-nm{font-size:17px;line-height:1.45;font-weight:700;letter-spacing:-.1px}
+.rc-ta{min-height:120px;background:var(--surface2);border-radius:14px;line-height:1.5;margin-top:12px}.rc-ta:focus{background:var(--surface);box-shadow:0 0 0 4px rgba(37,99,235,.12)}
+.rc-wc{margin-left:auto;font-style:normal;font-size:11px;font-weight:700;color:var(--muted)}
+.rc-sbm{display:grid;grid-template-columns:1fr 2fr;gap:8px}.rc-sbm .rc-go,.rc-sbm .rc-gh{margin-top:0}
+.rc-vd{display:flex;gap:12px;align-items:center;margin:12px 0 10px;padding:12px 14px;border-radius:14px;border:1.5px solid var(--c);background:color-mix(in srgb,var(--c) 9%,var(--surface));animation:rcUp .25s}
+.rc-vd.ok{--c:var(--green)}.rc-vd.mid{--c:var(--amber)}.rc-vd.no{--c:var(--red)}
+.rc-vd .ic{font-size:26px;line-height:1}.rc-vd strong{display:block;font-size:15px;color:var(--c)}.rc-vd span{font-size:12px;color:var(--muted)}
+.rc-kw{display:grid;gap:8px;margin-bottom:10px}.rc-kw small{display:block;font:700 10px 'Inter',sans-serif;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.rc-kw i{display:inline-block;font:600 12px 'Inter',sans-serif;font-style:normal;padding:3px 10px;border-radius:20px;margin:0 6px 6px 0}
+.rc-kw i.y{background:rgba(5,150,105,.12);color:var(--green);border:1px solid rgba(5,150,105,.3)}.rc-kw i.n{background:rgba(220,38,38,.09);color:var(--red);border:1px solid rgba(220,38,38,.25)}
+.rc-mine{white-space:pre-wrap}
+.rc-rate button{height:44px}.rc-rate button.sel{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 6px 14px rgba(37,99,235,.3)}
+.rc-ft .rc-go{margin-top:10px}.rc-go{height:50px;border-radius:14px;letter-spacing:.2px}.rc-gh{border-radius:14px}
+.rc-qa{border-radius:16px;box-shadow:0 2px 8px rgba(15,23,42,.05)}.rc-op button{border-radius:14px;box-shadow:0 2px 6px rgba(15,23,42,.05)}
+.rc-box{border-radius:16px;box-shadow:0 4px 14px rgba(15,23,42,.06)}.rc-chip{box-shadow:0 1px 3px rgba(15,23,42,.05)}.rc-yn button{height:50px;border-radius:14px}
 @media(prefers-reduced-motion:reduce){.rc-bx,.rc-an,.rc-rs,.rc-ex,.rc-toast{animation:none!important}.rc-pill,.rc-sg::before,.rc-pg i,.rc-pbar i{transition:none!important}}`;
   document.head.appendChild(st);
   document.body.insertAdjacentHTML('beforeend', '<div id="rcBk"><div class="rc-bx" id="rcBx"></div></div>');
@@ -714,7 +733,7 @@ const QA_NEW_EN = [
   // ---- answer box + mic (type or speak) ----
   const SRC = window.SpeechRecognition || window.webkitSpeechRecognition;
   let rec = null, micOn = false, micBase = '';
-  const setDraft = v => { if (ivM === 'mock' && MK) MK.draft = v; else ivDraft = v; };
+  const setDraft = v => { if (ivM === 'mock' && MK) MK.draft = v; else ivDraft = v; const w = $('rcWc'); if (w) w.textContent = wc(v); };
   function micUI(msg) {
     const b = bx.querySelector('[data-a="mic"]'), m = $('rcMs');
     if (b) { b.classList.toggle('on', micOn); b.textContent = micOn ? '⏹ ' + tr('Rok do', 'Stop') : '🎙️ ' + tr('Bolkar jawab do', 'Speak your answer'); }
@@ -737,22 +756,27 @@ const QA_NEW_EN = [
       micOn = true; rec.start(); micUI();
     } catch (e) { micStop(); }
   }
-  const ansInput = v => `<textarea class="rc-ta" id="rcAns" rows="4" placeholder="${esc(tr('Apna jawab yaha likho ya 🎙️ se bolo...', 'Type your answer here or use 🎙️ to speak...'))}">${esc(v || '')}</textarea><div class="rc-mic">${SRC ? `<button data-a="mic">🎙️ ${tr('Bolkar jawab do', 'Speak your answer')}</button><span id="rcMs"></span>` : `<span class="rc-hn">${tr('Is browser me mic button nahi hai. Keyboard ka 🎙️ use karo.', 'No mic button in this browser. Use your keyboard 🎙️.')}</span>`}</div>`;
+  const wc = v => tk(v).length + ' ' + tr('shabd', 'words');
+  const ansInput = v => `<textarea class="rc-ta" id="rcAns" rows="4" placeholder="${esc(tr('Apna jawab yaha likho ya 🎙️ se bolo...', 'Type your answer here or use 🎙️ to speak...'))}">${esc(v || '')}</textarea><div class="rc-mic">${SRC ? `<button data-a="mic">🎙️ ${tr('Bolkar jawab do', 'Speak your answer')}</button><span id="rcMs"></span>` : `<span class="rc-hn">${tr('Is browser me mic button nahi hai. Keyboard ka 🎙️ use karo.', 'No mic button in this browser. Use your keyboard 🎙️.')}</span>`}<em class="rc-wc" id="rcWc">${wc(v)}</em></div>`;
   // rough self-check: how many key words of the model answer appear in the user's answer
   const STOPW = new Set('karo kare karna hai hain hoga hogi aur phir pehle bina nahi apne wala wale liye jisse jaise bhi isse unka uske kuch sabse the and for with that this from your you are not into then will have what when which'.split(' '));
-  const tk = x => String(x || '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+  const tk = x => String(x || '').toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) || [];
   function grade(user, model) {
-    const ut = tk(user); if (ut.length < 3) return { pct: 0, miss: [], sug: 1, none: true };
+    const ut = tk(user); if (!ut.length) return { pct: 0, hit: [], miss: [], v: 'no', sug: 1, none: true };
     const up = new Set(ut.map(w => w.slice(0, 5))), kw = [...new Set(tk(model).filter(w => w.length >= 4 && !STOPW.has(w)))];
-    const miss = kw.filter(w => !up.has(w.slice(0, 5))), pct = kw.length ? Math.round((kw.length - miss.length) / kw.length * 100) : 0;
-    return { pct, miss: miss.slice(0, 6), sug: pct >= 50 ? 5 : pct >= 35 ? 4 : pct >= 22 ? 3 : pct >= 10 ? 2 : 1 };
+    const hit = kw.filter(w => up.has(w.slice(0, 5))), miss = kw.filter(w => !up.has(w.slice(0, 5))), pct = kw.length ? Math.round(hit.length / kw.length * 100) : 0;
+    return { pct, hit: hit.slice(0, 8), miss: miss.slice(0, 8), v: pct >= 50 ? 'ok' : pct >= 25 ? 'mid' : 'no', sug: pct >= 60 ? 5 : pct >= 45 ? 4 : pct >= 30 ? 3 : pct >= 15 ? 2 : 1 };
   }
   const gradeBoth = (u, i) => { const a = grade(u, QA.hi[i][2]), b = grade(u, QA.en[i][2]); return b.pct > a.pct ? b : a; };
   function revHTML(u, i, model) {
     const g = gradeBoth(u, i), has = !g.none;
-    return `<div class="rc-ex rc-mine"><small>${tr('Aapka jawab', 'Your answer')}</small>${has ? esc(u) : '<i>' + tr('(kuch likha/bola nahi)', '(nothing written or spoken)') + '</i>'}</div>` +
-      `<div class="rc-ex" style="margin-top:8px"><small>Answer</small>${esc(model)}</div>` +
-      (has ? `<div class="rc-hn" style="margin-top:8px">Keyword match: <b>${g.pct}%</b>${g.miss.length ? ' · ' + tr('Chhoot gaye', 'Missed') + ': ' + esc(g.miss.join(', ')) : ' ✓'}<br>${tr('Ye sirf andaza hai, apni samajh se bhi rate karo.', 'This is only a rough guide, judge yourself too.')}</div>` : '');
+    const T = { ok: ['✅', tr('Sahi jawab!', 'Correct!'), tr('Zaroori points aa gaye', 'You covered the key points')], mid: ['🟡', tr('Aadha sahi', 'Partly correct'), tr('Kuch zaroori points chhoot gaye', 'Some key points are missing')], no: ['❌', has ? tr('Abhi aur practice chahiye', 'Needs more work') : tr('Jawab nahi diya', 'No answer given'), has ? tr('Neeche sahi answer padho aur dobara try karo', 'Read the model answer below and try again') : tr('Koi baat nahi, answer padho aur yaad karo', 'No problem, read the answer and remember it')] }[g.v];
+    const ch = (arr, c) => arr.map(w => `<i class="${c}">${esc(w)}</i>`).join('');
+    return `<div class="rc-vd ${g.v}"><div class="ic">${T[0]}</div><div><strong>${T[1]}</strong><span>${T[2]}${has ? ' · ' + g.pct + '%' : ''}</span></div></div>` +
+      (has && (g.hit.length || g.miss.length) ? `<div class="rc-kw">${g.hit.length ? `<div><small>${tr('Aapke jawab me aaye', 'You covered')}</small>${ch(g.hit, 'y')}</div>` : ''}${g.miss.length ? `<div><small>${tr('Chhoot gaye', 'Missed')}</small>${ch(g.miss, 'n')}</div>` : ''}</div>` : '') +
+      `<div class="rc-ex rc-mine"><small>${tr('Aapka jawab', 'Your answer')}</small>${has ? esc(u) : '<i>' + tr('(kuch likha/bola nahi)', '(nothing written or spoken)') + '</i>'}</div>` +
+      `<div class="rc-ex" style="margin-top:8px"><small>${tr('Sahi answer', 'Model answer')}</small>${esc(model)}</div>` +
+      `<div class="rc-hn" style="margin-top:8px">${tr('Ye check keywords se hota hai (AI nahi), isliye alag shabdon me diya sahi jawab bhi "Aadha" dikh sakta hai. Final faisla aapka.', 'The check is keyword-based (not AI), so a correct answer in different words can look partial. You make the final call.')}</div>`;
   }
   const fmT = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   function mkPick(n) {
@@ -762,7 +786,7 @@ const QA_NEW_EN = [
   function mockView(h) {
     let f = '';
     if (!MK) {
-      h += `<div class="rc-note">${tr('Asli interview jaisa: random sawal aur har sawal par 90 second ka timer. Pehle jawab likho ya 🎙️ se bolo, phir answer dekho aur khud ko 1 se 5 rating do. Star kiye aur abhi yaad na hue sawal pehle aate hain.', 'Like a real interview: random questions with a 90 second timer each. Type or speak your answer first, then see the answer and rate yourself 1 to 5. Starred and not-yet-known questions come first.')}</div>`;
+      h += `<div class="rc-note">${tr('Asli interview jaisa: random sawal aur har sawal par 90 second ka timer. Pehle jawab likho ya 🎙️ se bolo, phir Submit dabao. Result ke saath rating khud lag jati hai, chaho to badal lo. Star kiye aur abhi yaad na hue sawal pehle aate hain.', 'Like a real interview: random questions with a 90 second timer each. Type or speak your answer first, then tap Submit. A rating is suggested automatically and you can change it. Starred and not-yet-known questions come first.')}</div>`;
       h += `<div class="rc-chips">${[5, 10, 15].map(n => `<button class="rc-chip${n === MKn ? ' on' : ''}" data-a="mkn" data-x="${n}">${n} ${tr('sawal', 'questions')}</button>`).join('')}</div>`;
       if (B.mock.length) h += `<div class="rc-hn" style="margin:8px 0 4px">${tr('Pichle mock', 'Recent mocks')}</div><div class="rc-ls">${B.mock.slice(0, 3).map(m => `<div><span class="t">${new Date(m.ts).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })} · ${m.n} ${tr('sawal', 'questions')}</span><span class="n">${m.avg}/5</span></div>`).join('')}</div>`;
       f = `<button class="rc-go" data-a="mks">🎤 ${tr('Mock shuru karo', 'Start mock')}</button>`;
@@ -777,7 +801,7 @@ const QA_NEW_EN = [
       const k = MK.i, qi = MK.q[k], x = QA[L()][qi];
       h += `<div class="rc-pbar"><i style="width:${Math.round(k / MK.q.length * 100)}%"></i></div><div class="rc-cn"><span>${tr('Sawal', 'Question')} ${k + 1} / ${MK.q.length}</span><button class="rc-chip" data-a="mka">✕ ${tr('Band karo', 'End')}</button></div>`;
       h += `<div class="rc-card"><span class="rc-cap">${esc(x[0])}</span><div class="rc-nm">${esc(x[1])}</div>` + (MK.rev ? `${revHTML(MK.ans[k] || '', qi, x[2])}<div style="margin-top:10px">${stBtn(qi)}</div>` : `<div class="rc-tm" id="rcTm">⏱ 1:30</div><div class="rc-hn">${tr('Pehle zor se bolo, phir answer dekho.', 'Say your answer out loud first, then see the answer.')}</div>${ansInput(MK.draft || '')}`) + '</div>';
-      f = MK.rev ? `<div class="rc-rl"><span>${tr('1 = kuch nahi aaya', '1 = blank')}</span><span>${tr('5 = perfect', '5 = perfect')}</span></div><div class="rc-rate">${[1, 2, 3, 4, 5].map(n => `<button data-a="mkr" data-y="${n}" class="${n === gradeBoth(MK.ans[k] || '', qi).sug ? 'sug' : ''}">${n}</button>`).join('')}</div>` : `<button class="rc-go" data-a="mkv">${tr('Answer dikhao', 'Show answer')}</button>`;
+      f = MK.rev ? `<div class="rc-rl"><span>${tr('Apni rating badlo (1 = kuch nahi aaya, 5 = perfect)', 'Change your rating (1 = blank, 5 = perfect)')}</span></div><div class="rc-rate">${[1, 2, 3, 4, 5].map(n => `<button data-a="mkp" data-y="${n}" class="${n === MK.pick ? 'sel' : ''}">${n}</button>`).join('')}</div><button class="rc-go" data-a="mkr" data-y="${MK.pick || 1}">${k === MK.q.length - 1 ? tr('Result dekho', 'See result') : tr('Next sawal', 'Next question')} →</button>` : `<div class="rc-sbm"><button class="rc-gh" data-a="mkv" data-y="skip">🤷 ${tr('Pata nahi', 'Skip')}</button><button class="rc-go" data-a="mkv">✅ ${tr('Submit jawab', 'Submit answer')}</button></div>`;
     }
     return { b: h, f };
   }
@@ -799,7 +823,7 @@ const QA_NEW_EN = [
       } else {
         const x = Q[ivCur];
         h += `<div class="rc-card"><span class="rc-cap">${esc(x[0])}</span><div class="rc-nm">${esc(x[1])}</div>${ivRev ? `${revHTML(ivDraft, ivCur, x[2])}` : `<div class="rc-hn">${tr('Pehle apne shabdon me bolo, phir "Show answer" dabao.', 'Answer in your own words first, then tap "Show answer".')}</div>${ansInput(ivDraft)}`}<div style="margin-top:10px">${stBtn(ivCur)}</div></div>`;
-        f = ivRev ? `<div class="rc-yn" style="margin-top:0"><button class="n" data-a="ivp" data-y="0">${tr('Dobara padhunga', 'Review again')}</button><button class="y" data-a="ivp" data-y="1">${tr('Yaad hai ✓', 'Got it ✓')}</button></div>` : `<button class="rc-go" data-a="ivs">Show answer</button>`;
+        f = ivRev ? `<div class="rc-yn" style="margin-top:0"><button class="n" data-a="ivp" data-y="0">${tr('Dobara padhunga', 'Review again')}</button><button class="y" data-a="ivp" data-y="1">${tr('Yaad hai ✓', 'Got it ✓')}</button></div>` : `<div class="rc-sbm"><button class="rc-gh" data-a="ivs" data-y="skip">🤷 ${tr('Pata nahi', 'Skip')}</button><button class="rc-go" data-a="ivs">✅ ${tr('Submit jawab', 'Submit answer')}</button></div>`;
       }
     }
     return { b: h, f };
@@ -990,7 +1014,8 @@ const QA_NEW_EN = [
       }
       case 'mkn': MKn = +x; rend(true); break;
       case 'mks': MK = { q: mkPick(MKn), i: 0, rev: false, t0: Date.now(), rate: [], tt: [], ans: [], draft: '' }; rend(); bx.querySelector('.rc-bd').scrollTop = 0; break;
-      case 'mkv': micStop(); MK.ans[MK.i] = MK.draft || ''; MK.draft = ''; MK.tt[MK.i] = Math.round((Date.now() - MK.t0) / 1000); MK.rev = true; rend(true); break;
+      case 'mkv': if (y !== 'skip' && !(MK.draft || '').trim()) { toast(tr('Pehle kuch likho ya bolo', 'Write or speak something first')); break; } micStop(); MK.ans[MK.i] = MK.draft || ''; MK.draft = ''; MK.pick = gradeBoth(MK.ans[MK.i], MK.q[MK.i]).sug; MK.tt[MK.i] = Math.round((Date.now() - MK.t0) / 1000); MK.rev = true; rend(); bx.querySelector('.rc-bd').scrollTop = 0; break;
+      case 'mkp': MK.pick = +y; rend(true); break;
       case 'mkr':
         MK.rate[MK.i] = +y; MK.i++; MK.rev = false; MK.t0 = Date.now();
         if (MK.i >= MK.q.length) { B.mock.unshift({ ts: Date.now(), n: MK.q.length, avg: Math.round(MK.rate.reduce((p, c) => p + c, 0) / MK.q.length * 10) / 10 }); B.mock = B.mock.slice(0, 10); sv(BK, B); }
@@ -1008,7 +1033,7 @@ const QA_NEW_EN = [
       }
       case 'pn': PS.i++; PS.a = null; rend(); bx.querySelector('.rc-bd').scrollTop = 0; break;
       case 'pr': PS.q = []; rend(); bx.querySelector('.rc-bd').scrollTop = 0; break;
-      case 'ivs': micStop(); ivRev = true; rend(); break;
+      case 'ivs': if (y !== 'skip' && !ivDraft.trim()) { toast(tr('Pehle kuch likho ya bolo', 'Write or speak something first')); break; } micStop(); ivRev = true; rend(); bx.querySelector('.rc-bd').scrollTop = 0; break;
       case 'ivp': B.known[ivCur] = y === '1'; sv(BK, B); ivCur = ivPick(ivCur); ivRev = false; ivDraft = ''; rend(); bx.querySelector('.rc-bd').scrollTop = 0; break;
       case 'mic': micToggle(); break;
       case 'ivr': B.known = {}; sv(BK, B); ivCur = -1; rend(); break;
