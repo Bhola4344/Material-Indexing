@@ -1,5 +1,5 @@
-/* recall-addon.js v3 : STORE BRAIN (Hinglish + English, mobile friendly)
-   Tabs: Drill | Brainstorm | Interview (list, practice, mock, star) | Practice (numbers, SAP) | Updates
+/* recall-addon.js v5 : STORE BRAIN (Hinglish + English, mobile friendly)
+   Tabs: Drill | Brainstorm | Interview (list, practice, mock, star) | Practice (numbers, SAP) | Lines (where materials are used, quiz, games incl. Store Match) | Updates
    Everything stays in localStorage. Old keys (recallSet, recallData) still work.
    Live news: 1) your Apps Script (?action=getNews, optional)  2) rss2json  3) allorigins. */
 (function () {
@@ -10,7 +10,8 @@
   const sv = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const S = ld(SK, { on: true, days: 1, mode: 'time', time: '11:00', n: 5, dead: false, style: 'mix', news: true, lang: 'hi', big: false });
   const D = ld(DK, { st: {}, next: 0, snz: 0, dk: '', stats: { streak: 0, last: '', ans: 0, ok: 0, best: 0 } });
-  const B = ld(BK, { known: {}, sc: 0, tot: 0, ideas: [], wrong: {}, star: {}, mock: [], prac: { num: { ok: 0, tot: 0 }, sap: { ok: 0, tot: 0 } } });
+  const B = ld(BK, { known: {}, sc: 0, tot: 0, ideas: [], wrong: {}, star: {}, mock: [], prac: { num: { ok: 0, tot: 0 }, sap: { ok: 0, tot: 0 } }, ln: { ok: 0, tot: 0, blitz: 0, ord: 0, sd: 0, bad: {} } });
+  B.ln = Object.assign({ ok: 0, tot: 0, blitz: 0, ord: 0, sd: 0, bad: {} }, B.ln); if (!B.ln.bad || typeof B.ln.bad !== 'object') B.ln.bad = {};
   const N = ld(NK, { t: {}, seen: 0, ts: 0 });
   const t0 = Date.now(), today = () => new Date().toDateString(), esc = s => lmEsc(s), LT = ['A', 'B', 'C', 'D'];
   const shuf = a => { a = a.slice(); for (let k = a.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; } return a; };
@@ -385,7 +386,8 @@ const QA_NEW_EN = [
     sc: { l: 'Supply chain', q: 'supply chain India logistics' },
     sap: { l: 'SAP', q: 'SAP S/4HANA inventory materials management' },
     saf: { l: 'Safety', q: 'warehouse safety OR chemical storage OR godown fire India' },
-    ind: { l: 'Plywood / Panel', q: 'plywood OR "wood panel" OR MDF industry India' }
+    ind: { l: 'Plywood / Panel', q: 'plywood OR "wood panel" OR MDF industry India' },
+    pnl: { l: 'MDF / PB lines', q: 'MDF OR "particle board" OR "thin MDF" production line machinery' }
   };
   const SEED = [
     { t: ['Inventory turns badhe, SKU kam hue', 'Inventory turns up, SKU count down'], s: 'MMH', l: 'https://www.mmh.com/article/warehouse_dc_operations_survey_2026_inventory_improvements_in_focus/technology', ts: Date.UTC(2026, 11, 20), d: ['2026 Warehouse/DC survey: average inventory turns 7.2 (pichle saal 6.3), average SKU count 8,987 (pehle 9,565).', '2026 Warehouse/DC survey: average inventory turns 7.2 (6.3 last year), average SKU count 8,987 (9,565 before).'] },
@@ -486,8 +488,8 @@ const QA_NEW_EN = [
 .rc-tt{flex:1;min-width:0}.rc-tt b{display:block;font-size:15px;font-weight:700;letter-spacing:-.2px}.rc-tt span{font-size:11.5px;color:var(--muted)}
 .rc-i{width:40px;height:40px;border-radius:10px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-size:14px;flex-shrink:0}
 .rc-i:active{border-color:var(--accent);color:var(--accent)}.rc-i.on{background:var(--accent);border-color:var(--accent);color:#fff}
-.rc-tabs{position:relative;display:grid;grid-template-columns:repeat(5,1fr);margin:0 16px 8px;padding:3px;background:var(--surface2);border:1px solid var(--border);border-radius:12px;--i:0;flex-shrink:0}
-.rc-pill{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/5);border-radius:9px;background:var(--accent);transform:translateX(calc(var(--i)*100%));transition:transform .32s cubic-bezier(.34,1.3,.64,1);pointer-events:none}
+.rc-tabs{position:relative;display:grid;grid-template-columns:repeat(6,1fr);margin:0 16px 8px;padding:3px;background:var(--surface2);border:1px solid var(--border);border-radius:12px;--i:0;flex-shrink:0}
+.rc-pill{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/6);border-radius:9px;background:var(--accent);transform:translateX(calc(var(--i)*100%));transition:transform .32s cubic-bezier(.34,1.3,.64,1);pointer-events:none}
 .rc-tabs button{position:relative;z-index:1;height:44px;border:0;background:transparent;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:700 10.5px 'Inter',sans-serif;color:var(--muted);transition:color .25s;padding:0}
 .rc-tabs button i{font-style:normal;font-size:16px;line-height:1}.rc-tabs button.on{color:#fff}
 .rc-bd{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:4px 16px 14px;scrollbar-width:none}.rc-bd::-webkit-scrollbar{display:none}
@@ -640,11 +642,18 @@ const QA_NEW_EN = [
 .rc-go,.rc-gh{height:50px;border-radius:14px}.rc-go{letter-spacing:.2px}.rc-two,.rc-sbm{align-items:stretch}.rc-ft .rc-two .rc-go,.rc-ft .rc-two .rc-gh,.rc-ft .rc-sbm .rc-go,.rc-ft .rc-sbm .rc-gh{margin-top:0;height:50px}.rc-ft .rc-rate+.rc-go{margin-top:10px}
 .rc-qa{border-radius:16px;box-shadow:0 2px 8px rgba(15,23,42,.05)}.rc-op button{border-radius:14px;box-shadow:0 2px 6px rgba(15,23,42,.05)}
 .rc-box{border-radius:16px;box-shadow:0 4px 14px rgba(15,23,42,.06)}.rc-chip{box-shadow:0 1px 3px rgba(15,23,42,.05)}.rc-yn button{height:50px;border-radius:14px}
+.rc-sg.t4{grid-template-columns:repeat(4,1fr)}.rc-sg.t4::before{width:calc((100% - 6px)/4)}.rc-sg.t4 button{padding:0 2px;font-size:11.5px}
+.rc-src{display:inline-block;font:700 11px 'Inter',sans-serif;color:var(--accent);text-decoration:none;word-break:break-word;line-height:1.4}.rc-src.g{color:var(--muted);font-weight:600}
+.rc-wp{display:inline-block;font:600 11.5px 'Inter',sans-serif;font-style:normal;padding:4px 10px;border-radius:20px;margin:6px 6px 0 0;background:rgba(8,145,178,.09);color:var(--accent2);border:1px solid rgba(8,145,178,.3)}
+.rc-fact{margin:12px 0 4px;padding:12px 14px;border-radius:14px;border:1.5px solid rgba(180,83,9,.35);background:rgba(180,83,9,.07);font-size:13px;line-height:1.5}.rc-fact small{display:block;font:700 10px 'Inter',sans-serif;letter-spacing:.5px;text-transform:uppercase;color:var(--amber);margin-bottom:4px}
+.rc-bx.big .rc-fact,.rc-bx.big .rc-src{font-size:14.5px}
+@media(max-width:420px){.rc-tabs{margin-left:10px;margin-right:10px}.rc-tabs button{font-size:9px;letter-spacing:-.2px;min-width:0}.rc-tabs button i{font-size:15px}.rc-sg.t4 button{font-size:10.5px}}
+@media(max-width:340px){.rc-tabs button{font-size:8px}}
 @media(prefers-reduced-motion:reduce){.rc-bx,.rc-an,.rc-rs,.rc-ex,.rc-toast{animation:none!important}.rc-pill,.rc-sg::before,.rc-pg i,.rc-pbar i{transition:none!important}}`;
   document.head.appendChild(st);
   document.body.insertAdjacentHTML('beforeend', '<div id="rcBk"><div class="rc-bx" id="rcBx"></div></div>');
   const bx = $('rcBx'), gp = k => GAP[k] === 1 ? 'tomorrow' : 'in ' + GAP[k] + ' days', visible = () => $('rcBk').style.display === 'flex';
-  const TABS = [['drill', '🧠', 'Drill'], ['brain', '🧩', 'Brainstorm'], ['iv', '💼', 'Interview'], ['prac', '🎯', 'Practice'], ['news', '📰', 'Updates']];
+  const TABS = [['drill', '🧠', 'Drill'], ['brain', '🧩', 'Brainstorm'], ['iv', '💼', 'Interview'], ['prac', '🎯', 'Practice'], ['ln', '🏭', 'Lines'], ['news', '📰', 'Updates']];
 
   // ================= VIEWS: DRILL =================
   function statsHTML() {
@@ -880,6 +889,401 @@ const QA_NEW_EN = [
     return { b: h, f: '' };
   }
 
+  // ================= LINES: where each material / machine is used (info from the internet + games) =================
+  const LK = ['pb', 'mdf', 'thin', 'lam'];
+  const LS = { pb: 'PB', mdf: 'MDF', thin: 'Thin MDF/HDF', lam: 'Pre-lam' };
+  const LI = { pb: '🪵', mdf: '🌫️', thin: '📄', lam: '🎨' };
+  const LSRC = {
+    tkm: ['TKM: knives & wear parts for panel plants', 'https://www.tkmgroup.com/en_ca/products/industrial-knives-for-the-wood-industry/knives-und-wear-parts-for-the-wood-based-panel-industry.html'],
+    tkw: ['TKM: wear parts list', 'https://www.tkmgroup.com/en/wear-parts'],
+    pbl: ['Particle board line 110-500 m3/day', 'https://607613e92426d068.en.made-in-china.com/product/tADUeubXglWi/China-Particle-Board-Multi-Openings-Production-Line-with-Capacity-of-110-500-M-sup3-Day.html'],
+    pbs: ['Particle board line: 4 sections', 'https://ruifeng.en.made-in-china.com/product/bSZxlVfcCPYM/China-Particle-Board-Machine-for-Chipboard.html'],
+    pbc: ['Chipboard line: density 550-750 kg/m3', 'https://ruifeng.en.made-in-china.com/product/OSwEeczKSPYj/China-Automatic-Particle-Board-Chipboard-Production-Line.html'],
+    flk: ['Flaker, dryer & heating section of a PB line', 'https://xiangyingmachinery.en.made-in-china.com/product/wQMrxJUDqHRS/China-Bx468A-Bx2110-2113-Flaker-Machine-for-The-Particle-Board-Production-Line-Chip-Board-Machinery.html'],
+    wiki: ['Wikipedia: Medium-density fibreboard', 'https://en.wikipedia.org/wiki/Medium-density_fibreboard'],
+    epa: ['US EPA: MDF process (AP-42 10.6.3)', 'https://www3.epa.gov/ttn/chief/old/ap42/ch10/s063/final/c10s0603_sep1998.pdf'],
+    mkt: ['How is MDF made (Materials Market)', 'https://materialsmarket.com/articles/how-is-mdf-made/'],
+    enc: ['Encyclopedia.com: Fiberboard', 'https://www.encyclopedia.com/manufacturing/news-wires-white-papers-and-books/fiberboard'],
+    ipco: ['IPCO: steel belts for wood panels', 'https://app.swapcard.com/event/fiberboard/product/UHJvZHVjdF8zNzg5Nzk='],
+    ipco2: ['IPCO: press belt brochure (LIGNA 2019)', 'https://www.messe.de/apollo/ligna_2019/obs/Binary/A922675/21522_38552_155731125918442700_aeid_205__265_atomfeld_205_265-13136361557311272.pdf'],
+    amm: ['Ammeraal Beltech: belts for panel makers', 'https://ammeraalbeltech.com/en/industries/wood'],
+    ult: ['Ultra-thin MDF/HDF continuous press line', 'https://m.madeinchina.com/mall/show-Continuous-Press-Production-Line-for-Ultra-Thin-MDF-HDF_221708.html'],
+    bio: ['BioResources: thin HDF door skins', 'https://bioresources.cnr.ncsu.edu/resources/property-improvement-of-thin-high-density-fiberboard-panels-used-as-door-skins/'],
+    hom: ['Dieffenbacher: HOMANIT thin board line', 'https://pdf.directindustry.com/pdf/dieffenbacher/homanit-polska-karlino-dieffenbacher-high-capacity-mdf-hdf-thin-board-line/70088-325111.html'],
+    par: ['BioResources: particleboard with UF and PMDI resin', 'https://bioresources.cnr.ncsu.edu/BioRes_01/BioRes_01_2/BioRes_01_2_201_208_Papadapolous_Particlebd_UF_PDMI.pdf'],
+    sie: ['Siempelkamp: short-cycle press line', 'https://www.siempelkamp.com/en/products-and-technologies/machine-and-plant-engineering/wood-based-panel-plants/mdf/laminating/short-cycle-press-line/'],
+    pmdi: ['Patent: PMDI binder in MDF blowline', 'https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/6692670'],
+    parts: ['Refiner plate / segment listings', 'https://m.made-in-china.com/catlist/Woodworking-Machinery-Parts-1964110000.html']
+  };
+  // stage = [name, machine, [hi, en], [materials / spares]]
+  const LN = {
+    pb: { n: 'Particle Board (PB) line',
+      d: ['Chhote logs, branches aur lakdi ke waste se chips, phir flakes, phir glue ke saath press karke particle board banta hai. Line ke 4 section: flake preparation, drying & sifting, glue mixing & blending, forming/press/sanding.', 'Small logs, branches and wood waste become chips, then flakes, then are glued and pressed into particle board. The line has 4 sections: flake preparation, drying & sifting, glue mixing & blending, forming/press/sanding.'],
+      use: ['Furniture, building construction, packaging, gaadi/ship ka interior aur decoration.', 'Furniture, building construction, packaging, vehicle/ship interiors and decoration.'],
+      src: ['pbl', 'pbs', 'flk', 'par'],
+      st: [
+        ['Chipping', 'Drum chipper', ['Lakdi, branches aur waste wood ko chips me katna. Chips chip silo me jaate hain. Chipper section me magnet bhi hota hai.', 'Logs, branches and wood waste are cut into chips, which go to a chip silo. The chipper section also has a magnet.'], ['Chipper knife', 'Counter knife', 'Knife holder / clamp', 'Wear plates', 'Magnet']],
+        ['Flaking', 'Knife-ring flaker', ['Chips ko flakes me todna, phir wet flake silo me rakhna.', 'Chips are cut into flakes and kept in a wet flake silo.'], ['Flaker knife', 'Knife holder', 'Wear shoe']],
+        ['Drying', 'Dryer (hot air / oil)', ['Wet flakes ko dryer me sukhana, moisture 5% se neeche (kahin 2% tak). Dryer hot-air ya oil type hote hain.', 'Wet flakes are dried, with moisture brought under 5% (about 2% in some lines). Dryers are hot-air or oil type.'], ['Heating system']],
+        ['Screening', 'Screen / sifter', ['Sukhe flakes core aur surface me alag hote hain. Bade flakes mill me dobara pisne jaate hain.', 'Dry flakes are separated into core and surface. Oversize flakes go to a mill to be re-crushed.'], ['Screen mesh', 'Mill hammers / beater ledges']],
+        ['Glue blending', 'Glue blender', ['Metering ke baad core aur surface flakes alag-alag blender me glue ke saath milte hain. Glue glue-making section se aati hai.', 'After metering, core and surface flakes are mixed with glue in separate blenders. The glue comes from the glue-making section.'], ['Resin / glue', 'Hardener', 'Wax']],
+        ['Forming', 'Forming station', ['Mat conveyor par flakes ki uniform mat banti hai.', 'Flakes are laid into a uniform mat on the mat conveyor.'], ['Conveyor belt']],
+        ['Pre-press & cut-off', 'Metal remover, pre-press, saws', ['Mat metal remover, pre-press, lengthwise saw aur cross saw se guzarti hai, phir loader tak jaati hai.', 'The mat passes a metal remover, pre-press, lengthwise and cross saws, then goes to the loader.'], ['Metal remover', 'Saw blade', 'Conveyor belt']],
+        ['Hot pressing', 'Hot press', ['Multi-opening (ya continuous) press garmi aur dabaav se glue pakata hai. Multi-opening press ka closing mechanical aur hydraulic dono se sync hota hai.', 'A multi-opening (or continuous) press cures the glue with heat and pressure. The closing of a multi-opening press is synchronised both mechanically and hydraulically.'], ['Steel press belt (continuous press)', 'Hydraulic oil', 'Heating system']],
+        ['Cooling & trimming', 'Star cooler, trimming saw', ['Press ke baad board star cooler me thanda hota hai, phir side trimming saw se size me aata hai.', 'After the press the board cools in a star cooler, then a side trimming saw sizes it.'], ['Saw blade']],
+        ['Sanding & storage', 'Wide-belt sander', ['Wide-belt sander thickness aur surface theek karta hai, phir checking aur godown.', 'A wide-belt sander sets thickness and roughness, then inspection and storage.'], ['Sanding belt']]
+      ] },
+    mdf: { n: 'MDF line',
+      d: ['Lakdi ke chips ko refiner me fibre banate hain. Blowline me resin, wax aur additives milte hain, fibre dry hoti hai, phir mat banakar press hoti hai (dry process).', 'Wood chips are refined into fibre. Resin, wax and additives are added in the blowline, the fibre is dried, then formed into a mat and pressed (dry process).'],
+      use: ['Furniture, building decoration, packaging.', 'Furniture, building decoration, packaging.'],
+      src: ['wiki', 'epa', 'mkt', 'enc', 'ult'],
+      st: [
+        ['Chip making', 'Drum chipper', ['Agar logs ya bada waste ho to chipper se chips bante hain. Bade chips dobara chip hote hain.', 'If logs or large waste are used, a chipper makes the chips. Oversize chips are re-chipped.'], ['Chipper knife', 'Counter knife']],
+        ['Chip prep', 'Chip storage, washing, steaming', ['Chips store hote hain, optional wash hote hain aur steam se naram kiye jaate hain.', 'Chips are stored, optionally washed and softened with steam.'], ['Steam']],
+        ['Refining', 'Refiner (defibrator)', ['Naram chips high steam pressure me 2 discs ke beech fibre me toote jaate hain.', 'Softened chips are torn into fibre between two discs under high steam pressure.'], ['Refiner plate / segment', 'Feed screw', 'Steam']],
+        ['Blowline', 'Blowline', ['Fibre tez bahav me hoti hai aur isi me resin, wax aur additives inject hote hain. Pipe 40 mm se 1500 mm tak chaudi hoti hai.', 'Fibre moves fast and resin, wax and additives are injected here. The pipe widens from 40 mm to 1500 mm.'], ['Resin (UF / PMDI)', 'Wax', 'Hardener']],
+        ['Drying', 'Tube dryer & cyclone', ['Gili fibre lambi tube me flash-dry hoti hai. Cyclone fibre ko gas se alag karta hai, phir dry fibre bin.', 'Wet fibre is flash-dried in a long tube. A cyclone separates the fibre from the gas, then it goes to a dry fibre bin.'], ['Cyclone / filter', 'Heating system']],
+        ['Forming', 'Forming machine (pendistor)', ['Dry fibre ek uniform mat banati hai, jo aam taur par 230-610 mm moti hoti hai.', 'Dry fibre forms a uniform mat, typically 230-610 mm thick.'], ['Conveyor belt', 'Weight / thickness gauge']],
+        ['Pre-press & trim', 'Pre-press, trim saws', ['Mat pre-press hoti hai aur trim hoti hai.', 'The mat is pre-pressed and trimmed.'], ['Saw blade', 'Conveyor belt']],
+        ['Hot pressing', 'Hot press (continuous / multi-daylight)', ['Garmi aur dabaav se resin pakti hai. Continuous press me steel belt hoti hai. Steam ya RF heating aam hai.', 'Heat and pressure cure the resin. A continuous press has steel belts. Steam or RF heating is common.'], ['Steel press belt', 'Hydraulic oil', 'Heating system']],
+        ['Cooling & trimming', 'Star dryer / cooling carousel', ['Board star dryer ya carousel me thanda hota hai, phir trim hota hai.', 'The board cools in a star dryer or carousel, then is trimmed.'], ['Saw blade']],
+        ['Sanding', 'Wide-belt sander', ['Board sand hota hai. Kuch boards laminate bhi hote hain.', 'The board is sanded. Some boards are also laminated.'], ['Sanding belt']]
+      ] },
+    thin: { n: 'Thin MDF / HDF line',
+      d: ['MDF jaisi hi dry-process line, par board bahut patla banta hai. Ek ultra-thin line 0.8-20 mm final thickness deti hai. Press tez chalti hai aur sanding + cut-to-size (CTS) line saath hoti hai.', 'A dry-process line like MDF, but the board is very thin. One ultra-thin line lists 0.8-20 mm final thickness. The press runs fast and a sanding + cut-to-size (CTS) line follows.'],
+      use: ['Door skins (3 mm HDF) aur laminate flooring ka core.', 'Door skins (3 mm HDF) and the core of laminate flooring.'],
+      src: ['ult', 'bio', 'hom', 'wiki'],
+      st: [
+        ['Chips to fibre', 'Chipper, refiner, blowline, dryer', ['MDF jaisa hi: chipper, refiner (fibre), blowline me resin + wax, phir dryer aur cyclone.', 'Same as MDF: chipper, refiner (fibre), resin + wax in the blowline, then dryer and cyclone.'], ['Chipper knife', 'Refiner plate / segment', 'Resin (UF / PMDI)', 'Wax', 'Cyclone / filter']],
+        ['Forming', 'Forming station', ['Patli mat banti hai. Ek study me mat par water aur do release agents spray karke test kiye gaye.', 'A thin mat is formed. One study tested spraying water and two release agents on the mat.'], ['Release agent', 'Weight / thickness gauge']],
+        ['Pre-press', 'Pre-press', ['Mat ko hawa nikalne aur shape dene ke liye pre-press karte hain.', 'The mat is pre-pressed to remove air and give it shape.'], ['Conveyor belt']],
+        ['Continuous pressing', 'Continuous press (high speed)', ['Ultra-thin line me press speed 2500 mm/s tak batayi gayi hai. Steel belt, hydraulic aur heating zaroori hain.', 'An ultra-thin line lists a press speed of up to 2500 mm/s. Steel belts, hydraulics and heating are essential.'], ['Steel press belt', 'Hydraulic oil', 'Heating system']],
+        ['Cooling', 'Star cooler / cooling', ['Master board thanda hota hai.', 'The master board is cooled.'], []],
+        ['Sanding & CTS', 'Sanding line & cut-to-size line', ['Master board sand hota hai aur size me kata jata hai (line 8 ft x 20 ft board tak handle karti hai).', 'The master board is sanded and cut to size (the line handles boards up to 8 ft by 20 ft).'], ['Sanding belt', 'Saw blade']]
+      ] },
+    lam: { n: 'Pre-lam / short-cycle lamination',
+      d: ['Sanded particle board ya MDF/HDF par resin-soaked decorative paper garam (short-cycle) press me chipkaya jata hai. Resin board ke pores me ghusti hai. Optional embossing plate wood jaisi texture deti hai.', 'Resin-soaked decorative paper is bonded onto sanded particle board or MDF/HDF in a hot (short-cycle) press. The resin penetrates the surface pores. An optional embossing plate adds a wood-like texture.'],
+      use: ['Furniture boards (dono taraf finish) aur laminate flooring boards.', 'Furniture boards (finished both sides) and laminate flooring boards.'],
+      src: ['sie'],
+      st: [
+        ['Base board', 'Sanded PB / MDF / HDF', ['Smooth, sanded base board line se aata hai. Sirf sanded boards laminate hote hain.', 'A smooth sanded base board comes from the line. Only sanded boards are laminated.'], []],
+        ['Paper laying', 'Paper feeding', ['Board ke upar (aur neeche) resin-soaked decor paper rakha jata hai.', 'Resin-soaked decor paper is placed on top (and bottom) of the board.'], ['Decor / melamine paper']],
+        ['Short-cycle pressing', 'Short-cycle press', ['Hot press paper ko board se pakka chipka deti hai. Optional embossing plate texture deti hai.', 'The hot press bonds the paper permanently to the board. An optional embossing plate gives texture.'], ['Press plate / embossing plate', 'Hydraulic oil', 'Heating system']],
+        ['Finishing', 'Cut-to-size', ['Furniture boards aksar cut-to-size bikte hain. Flooring boards factory me kaate aur edge prepare kiye jaate hain.', 'Furniture boards are usually sold cut to size. Flooring boards are cut and edge-prepared at the factory.'], ['Saw blade']]
+      ] }
+  };
+  // material / spare entries: n name, m machine area, ln lines, t note, s w=web source / g=general knowledge, u source key, a extra search words
+  const ALL = LK, E = [
+    { n: 'Chipper knife / blade', m: 'Drum chipper', ln: ['pb', 'mdf', 'thin'], re: /(?=.*chip)(?=.*(knife|blade|cutter))/i, a: 'chaaku katne wali', s: 'w', u: 'tkm', t: ['Drum chipper me lakdi aur branches ko chips me katti hai. High-alloy tool steel ki hoti hai aur ghisne par badalni padti hai.', 'Cuts logs and branches into chips in the drum chipper. Made of high-alloy tool steel and replaced as it wears.'] },
+    { n: 'Counter knife / anvil', m: 'Drum chipper', ln: ['pb', 'mdf', 'thin'], re: /(?=.*(counter|anvil|bed))(?=.*knife)/i, a: 'bed knife', s: 'w', u: 'tkm', t: ['Chipper knife ke saamne lagti hai aur katne me support deti hai.', 'Sits opposite the chipper knife and supports the cut.'] },
+    { n: 'Knife holder / clamp', m: 'Drum chipper', ln: ['pb', 'mdf', 'thin'], re: /(?=.*(holder|clamp))(?=.*(knife|chip|flak))/i, a: 'knife clamp', s: 'w', u: 'tkm', t: ['Knife ko rotor par pakad kar rakhta hai. TKM chipper ke machine aur wear parts me knife holder aur clamp ginata hai.', 'Holds the knife on the rotor. TKM lists knife holders and clamps among chipper machine and wear parts.'] },
+    { n: 'Flaker knife', m: 'Knife-ring flaker', ln: ['pb'], re: /(?=.*flak)(?=.*(knife|blade))/i, a: 'ring flaker', s: 'w', u: 'tkm', t: ['Chips ko patle flakes me todti hai. Ye particle board line ka khaas item hai, MDF me nahi aata.', 'Cuts chips into thin flakes. This is specific to the particle board line, not MDF.'] },
+    { n: 'Beater ledge / hammer / wear shoe', m: 'Hammer mill', ln: ['pb', 'mdf'], re: /beater|ledge|mill\s*hammer|hammer\s*(mill|plate|head)|wear\s*shoe/i, a: 'mill', s: 'w', u: 'tkw', t: ['TKM ki panel-industry wear parts list me beater ledges, hammers aur wear shoes aate hain. PB line me bade flakes dobara pisne ke liye mill hota hai.', 'TKM lists beater ledges, hammers and wear shoes as wear parts for the board industry. A PB line has a mill to re-crush oversize flakes.'] },
+    { n: 'Screen / sifter mesh', m: 'Screen / sifter', ln: ['pb'], re: /screen|sieve|sifter|mesh/i, a: 'jaali chalni', s: 'w', u: 'pbl', t: ['Sukhe flakes ko core aur surface me alag karti hai. Oversize flakes mill me jaate hain.', 'Separates dry flakes into core and surface. Oversize flakes go to a mill.'] },
+    { n: 'Metal remover / metal detector', m: 'Metal remover', ln: ['pb', 'mdf'], re: /magnet|metal\s*detect|metal\s*remov/i, a: 'lohe ka', s: 'w', u: 'pbl', t: ['PB line ke chipper section me magnet hota hai aur forming ke baad pre-press se pehle metal remover aata hai.', 'A PB line has a magnet in the chipper section and a metal remover between forming and the pre-press.'] },
+    { n: 'Refiner plate / grinding disc segment', m: 'Refiner', ln: ['mdf', 'thin'], re: /refiner|grinding\s*(disc|plate)|defibr/i, a: 'disc plate', s: 'w', u: 'parts', t: ['Refiner ki 2 discs chips ko fibre banati hain, plate/segment ghista hai. Supplier 44 aur 58 inch ke sets bechte hain.', 'The refiner discs tear chips into fibre and the plate/segment wears. Suppliers list 44 and 58 inch sets.'] },
+    { n: 'Refiner feed screw', m: 'Refiner', ln: ['mdf', 'thin'], re: /(?=.*feed)(?=.*screw)/i, a: 'feeding screw', s: 'w', u: 'ult', t: ['Chips ko refiner me daalti hai. Supplier data me feeding screw ka diameter lagbhag 406 se 500 mm hai.', 'Feeds chips into the refiner. Supplier data lists a feeding screw diameter of about 406 to 500 mm.'] },
+    { n: 'Urea formaldehyde (UF) resin / glue', m: 'Glue blender / blowline', ln: ['pb', 'mdf', 'thin'], re: /resin|glue|\buf\b|formaldehyde|adhesive/i, a: 'gond chipkane wala', s: 'w', u: 'wiki', t: ['PB me flakes ke saath glue blender me milta hai. MDF me refiner ke turant baad blowline me inject hota hai. UF ya isocyanate (PMDI) use hote hain.', 'In PB it is mixed with flakes in the glue blender. In MDF it is injected into the blowline right after the refiner. UF or isocyanate (PMDI) are used.'] },
+    { n: 'PMDI (isocyanate) binder', m: 'Glue blender / blowline', ln: ['pb', 'mdf', 'thin'], re: /pmdi|\bmdi\b|isocyanate/i, a: 'binder', s: 'w', u: 'pmdi', t: ['Moisture-resistant option. MDF blowline me inject hota hai. Ek research study me particleboard me bhi PMDI 2-6% test hua.', 'A moisture-resistant option. Injected in the MDF blowline. One research study also tested PMDI at 2-6% in particleboard.'] },
+    { n: 'Wax emulsion', m: 'Glue blender / blowline', ln: ['pb', 'mdf', 'thin'], re: /\bwax\b|paraffin|slack/i, a: 'moom', s: 'w', u: 'wiki', t: ['Board ki paani se rakshaa badhane ke liye milta hai. MDF me blowline me; ek PB study me 0-1.5% emulsifiable wax test hua.', 'Added to improve water resistance. In MDF it goes in the blowline; one PB study tested 0-1.5% emulsifiable wax.'] },
+    { n: 'Hardener / catalyst', m: 'Glue blender / blowline', ln: ['pb', 'mdf', 'thin'], re: /hardener|catalyst|ammonium/i, a: 'ammonium chloride', s: 'w', u: 'par', t: ['Glue ko pakne me madad karta hai. Ek PB study me UF ke saath ammonium chloride hardener 2% solution me use hua. MDF blowline me bhi hardener inject hone ka zikr hai.', 'Helps the glue cure. A PB study used ammonium chloride as a 2% solution with UF resin. Hardener injection in the MDF blowline is also documented.'] },
+    { n: 'Release agent', m: 'Forming station', ln: ['thin'], re: /release/i, a: 'spray', s: 'w', u: 'bio', t: ['Thin HDF ki mat par spray hota hai. Ek study me water aur do release agents test hue.', 'Sprayed on the thin HDF mat. One study tested water and two release agents.'] },
+    { n: 'Cyclone / filter bag', m: 'Cyclone (after dryer)', ln: ['mdf', 'thin'], re: /cyclone|filter\s*bag|bag\s*filter/i, a: 'dust', s: 'w', u: 'epa', t: ['MDF me dryer ke baad cyclone fibre ko gas stream se alag karta hai.', 'In MDF a cyclone separates the fibre from the gas stream after the dryer.'] },
+    { n: 'Steel press belt', m: 'Hot press', ln: ['pb', 'mdf', 'thin'], re: /(?=.*(press|steel))(?=.*belt)/i, a: 'continuous press patta', s: 'w', u: 'ipco', t: ['Continuous press me mat ko le jaakar dabane wali steel belt. IPCO jaise supplier 1100C, 1500SM aur 1650SM grades dete hain. 1500 mm se chaudi belt 2-3 belts weld karke banti hai.', 'The steel belt that carries and presses the mat in a continuous press. Suppliers like IPCO offer grades 1100C, 1500SM and 1650SM. Belts wider than 1500 mm are made by welding 2-3 belts.'] },
+    { n: 'Hydraulic oil, hoses & seals', m: 'Hot press', ln: ALL, re: /hydraulic|o-?ring|oil\s*seal|hose/i, a: 'press cylinder', s: 'g', u: '', t: ['Press aur loader hydraulic se chalte hain. Multi-opening press ka closing mechanical aur hydraulic dono se sync hota hai. Oil, hose aur seal consumable hain.', 'Presses and loaders run on hydraulics. A multi-opening press closes in sync both mechanically and hydraulically. Oil, hoses and seals are consumables.'] },
+    { n: 'Saw blade (cut-off / edge trim)', m: 'Saws', ln: ['pb', 'mdf', 'thin', 'lam'], re: /\bsaw\b|saw\s*blade|\btct\b/i, a: 'aari blade', s: 'w', u: 'pbl', t: ['PB line me mat ko lengthwise aur cross saw se kaata jata hai aur press ke baad side trimming saw se board size hota hai. Cut-to-size line me bhi saw hoti hai.', 'A PB line cuts the mat with lengthwise and cross saws and trims the board with a side trimming saw after the press. Cut-to-size lines have saws too.'] },
+    { n: 'Sanding belt', m: 'Wide-belt sander', ln: ['pb', 'mdf', 'thin'], re: /(?=.*(sand|abrasive|grit))(?=.*belt)|sanding|abrasive/i, a: 'sander patta', s: 'w', u: 'pbl', t: ['Wide-belt sander board ko final thickness aur smoothness deta hai. Belt consumable hai. Anti-static technology se belt life badhi hai.', 'The wide-belt sander brings the board to final thickness and smoothness. The belt is a consumable, and anti-static technology has improved belt life.'] },
+    { n: 'Conveyor belt (heat resistant)', m: 'Conveyors', ln: ALL, re: /conveyor|(?=.*belt)(?=.*(heat|mat\b|forming))/i, a: 'transport patta', s: 'w', u: 'amm', t: ['Wood fibre, resin, garmi aur dabaav panel plant ki conveyor belts ke liye mushkil hota hai, isliye special belts lagti hain.', 'Wood fibre, resin, heat and pressure are tough on conveyor belts in panel plants, so special belts are used.'] },
+    { n: 'Thermal oil / heating fluid', m: 'Heating system', ln: ALL, re: /thermal|heat\s*transfer|therminol|heating\s*oil/i, a: 'steam boiler', s: 'w', u: 'flk', t: ['Heating energy center dryer, hot press aur glue making section ko garmi deta hai (12-60 MW tak design). Dryer hot-air ya oil type hote hain, MDF presses me steam bhi aam hai.', 'The heating energy center supplies heat to the dryer, hot press and glue-making section (12-60 MW designs). Dryers are hot-air or oil type, and steam is also common in MDF presses.'] },
+    { n: 'Weight / thickness gauge & sensors', m: 'Control & measuring', ln: ['mdf', 'thin', 'pb'], re: /gauge|sensor|probe|load\s*cell|encoder|plc/i, a: 'density profile', s: 'w', u: 'enc', t: ['MDF plants me basis weight gauge, density profile monitor aur thickness gauge se quality control hota hai. PB line PLC se control hoti hai.', 'MDF plants use basis weight gauges, density profile monitors and thickness gauges for control. A PB line is controlled by a PLC.'] },
+    { n: 'Decor / melamine paper', m: 'Short-cycle press', ln: ['lam'], re: /decor|melamine|impregnat|overlay/i, a: 'paper', s: 'w', u: 'sie', t: ['Pre-lam me resin-soaked decorative paper sanded board par short-cycle press me chipkaya jata hai.', 'On the pre-lam line, resin-soaked decorative paper is bonded onto the sanded board in a short-cycle press.'] },
+    { n: 'Press plate / embossing plate', m: 'Short-cycle press', ln: ['lam'], re: /emboss|caul|texture\s*plate|press\s*plate|platen/i, a: 'texture', s: 'w', u: 'sie', t: ['Short-cycle press me optional embossing plate wood jaisi texture deti hai.', 'In the short-cycle press an optional embossing plate gives a wood-like texture.'] },
+    { n: 'Bearings, grease & gear oil', m: 'All rotating machines', ln: ALL, re: /bearing|grease|gear\s*oil|lubric/i, a: 'chikna', s: 'g', u: '', t: ['Refiner, dryer, flaker, sander jaisi har ghoomne wali machine me lagte hain.', 'Used in every rotating machine such as the refiner, dryer, flaker and sander.'] },
+    { n: 'Pallets, strapping & packing', m: 'Packing', ln: ALL, re: /pallet|strap|packing|stretch|corner/i, a: 'wrap', s: 'g', u: '', t: ['Line ke end me board ki stacking, strapping aur packing me.', 'At the end of the line for stacking, strapping and packing boards.'] }
+  ];
+  const GEN = ['All rotating machines', 'Packing', 'Heating system'];
+  const mAll = [...new Set(E.map(e => e.m))];
+  const FACTS = [
+    [['PB lines 110-500 m3/din ki hoti hain aur 4x8, 6x8, 6x9, 6x12 ft ke board banati hain.', 'PB lines run at 110-500 m3/day and make 4x8, 6x8, 6x9 and 6x12 ft boards.'], 'pbl'],
+    [['PB ke dryer ke baad flakes ki moisture 5% se neeche rakhi jati hai (kahin lagbhag 2%).', 'After the PB dryer, flake moisture is kept under 5% (about 2% in some lines).'], 'flk'],
+    [['Particle board ki density lagbhag 550-750 kg/m3 hoti hai.', 'Particle board density is about 550-750 kg/m3.'], 'pbc'],
+    [['MDF ki density aam taur par 600-800 kg/m3 hoti hai.', 'MDF typically has a density of 600-800 kg/m3.'], 'wiki'],
+    [['MDF blowline 40 mm se badhkar 1500 mm tak chaudi hoti hai.', 'The MDF blowline widens from 40 mm to 1500 mm.'], 'wiki'],
+    [['Pressing se pehle MDF mat aam taur par 230-610 mm moti hoti hai.', 'Before pressing, an MDF mat is typically 230-610 mm thick.'], 'wiki'],
+    [['Blowline me resin 100 bar tak ke pressure se inject ho sakti hai.', 'Resin can be injected into the blowline at pressures up to 100 bar.'], 'wiki'],
+    [['IPCO press belt ki tolerance poori belt par sirf 50 micron (0.05 mm) hoti hai.', 'An IPCO press belt holds a tolerance of just 50 microns (0.05 mm) over the entire belt.'], 'ipco2'],
+    [['Ultra-thin MDF/HDF line me final thickness 0.8-20 mm aur press speed 2500 mm/s tak batayi gayi hai.', 'An ultra-thin MDF/HDF line lists 0.8-20 mm final thickness and a press speed up to 2500 mm/s.'], 'ult'],
+    [['3 mm thin HDF door skin ki study me best recipe 20% hardwood, 80% softwood aur 5% se kam bark thi.', 'In a study of 3 mm thin HDF door skins, the best recipe was 20% hardwood, 80% softwood and under 5% bark.'], 'bio'],
+    [['HOMANIT ki ek thin HDF line ki saalana capacity lagbhag 2,50,000 m3 hai.', 'One HOMANIT thin HDF line has an annual capacity of about 250,000 m3.'], 'hom'],
+    [['Pressurized refiner 30,000-3,00,000 m3 saalana ki MDF/HDF lines me use hota hai.', 'A pressurized refiner serves MDF/HDF lines of 30,000-300,000 m3 per year.'], 'ult'],
+    [['Ek PB research study me UF resin 7-13% aur PMDI 2-6% (oven-dry wood weight par) test hui, press 180 C par 3 minute. Ye lab study hai, plant ki recipe alag ho sakti hai.', 'One PB research study tested UF resin at 7-13% and PMDI at 2-6% (on oven-dry wood weight), pressed at 180 C for 3 minutes. It is a lab study, so plant recipes can differ.'], 'par'],
+    [['Short-cycle press sanded PB aur MDF/HDF par resin-soaked paper chipkati hai. Optional embossing plate texture deti hai.', 'A short-cycle press bonds resin-soaked paper onto sanded PB and MDF/HDF. An optional embossing plate adds texture.'], 'sie'],
+    [['Heating energy center dryer, hot press aur glue making ko garmi deta hai (12-60 MW tak).', 'The heating energy center feeds the dryer, hot press and glue making (12-60 MW).'], 'flk']
+  ];
+  const BZO = [['🪵', ['Sirf Particle Board', 'Only Particle Board']], ['🌫️', ['Sirf MDF / Thin MDF-HDF', 'Only MDF / Thin MDF-HDF']], ['🎨', ['Sirf Pre-lam', 'Only Pre-lam']], ['🤝', ['PB aur MDF dono', 'Both PB and MDF']]];
+  const BZL = [
+    ['Knife-ring flaker', 0, ['PB line me chips ko flakes banati hai.', 'Turns chips into flakes on the PB line.']],
+    ['Flaker knife', 0, ['Flaker ki knife PB line ka item hai.', 'The flaker knife belongs to the PB line.']],
+    ['Wet flake silo', 0, ['PB me dryer se pehle flakes wet flake silo me rakhe jaate hain.', 'In PB, flakes wait in a wet flake silo before the dryer.']],
+    ['Core and surface flake sifter', 0, ['PB me sukhe flakes core aur surface me alag hote hain.', 'In PB, dry flakes are split into core and surface.']],
+    ['Glue blender for core and surface flakes', 0, ['PB me flakes alag blender me glue se milte hain.', 'In PB, flakes are mixed with glue in blenders.']],
+    ['Refiner (defibrator)', 1, ['MDF/HDF me chips ko fibre banata hai.', 'Turns chips into fibre in MDF/HDF.']],
+    ['Refiner plate', 1, ['Refiner ki disc plate fibre line ka spare hai.', 'The refiner plate is a spare of the fibre line.']],
+    ['Blowline with resin injection', 1, ['MDF ka khaas hissa jaha resin aur wax inject hote hain.', 'The MDF-specific section where resin and wax are injected.']],
+    ['Pendistor (fibre mat former)', 1, ['MDF forming me fibre ko mat me bichata hai.', 'Spreads fibre into a mat in MDF forming.']],
+    ['Tube dryer with cyclone', 1, ['MDF me fibre tube dryer me sukhti hai aur cyclone alag karta hai.', 'In MDF, fibre is dried in a tube dryer and separated by a cyclone.']],
+    ['Release agent spray on the fibre mat', 1, ['Thin HDF study me mat par spray hota hai.', 'Sprayed on the mat in the thin HDF study.']],
+    ['Ultra-thin continuous press (0.8-20 mm)', 1, ['Ultra-thin MDF/HDF line ka press hai.', 'Press of an ultra-thin MDF/HDF line.']],
+    ['Short-cycle press', 2, ['Resin-soaked paper ko board par chipkati hai.', 'Bonds resin-soaked paper onto the board.']],
+    ['Resin-soaked decor paper', 2, ['Pre-lam line ka material hai.', 'A material of the pre-lam line.']],
+    ['Embossing plate (wood texture)', 2, ['Short-cycle press me optional texture plate.', 'Optional texture plate in a short-cycle press.']],
+    ['Drum chipper', 3, ['PB aur MDF/HDF dono lines ke key equipment me aata hai.', 'Listed as key equipment of both PB and MDF/HDF lines.']],
+    ['Steel press belt', 3, ['IPCO belts particle board, MDF aur OSB teeno ke liye.', 'IPCO belts serve particle board, MDF and OSB.']],
+    ['Wide-belt sander', 3, ['PB me sanding section hai aur MDF bhi sand hota hai.', 'PB has a sanding section and MDF is sanded too.']],
+    ['Star cooler / cooling carousel', 3, ['PB me star cooler, MDF me star dryer ya cooling carousel.', 'A star cooler in PB, a star dryer or cooling carousel in MDF.']],
+    ['Chipper knife', 3, ['Chipper dono lines me chips banata hai.', 'The chipper makes chips on both lines.']]
+  ];
+
+  // ---- state ----
+  let lm = 'exp', lnK = 'pb', lnQ = '', lnF = 'q', lf = 0, LQ = null, gm = 'ord', OG = null, BZ = null, SD = null;
+  const mLines = ln => ln.map(k => LI[k] + ' ' + LS[k]).join(' · ');
+  const srcA = u => LSRC[u] ? `<a class="rc-src" href="${esc(LSRC[u][1])}" target="_blank" rel="noopener noreferrer">🌐 ${esc(LSRC[u][0])} ↗</a>` : '';
+  const srcB = e => e.s === 'w' && e.u ? srcA(e.u) : `<span class="rc-src g">📘 ${tr('Aam jankari. Maintenance se confirm karo', 'General knowledge. Confirm with maintenance')}</span>`;
+  const eFind = name => E.find(e => e.re.test(name || ''));
+  const stItems = () => { try { return Array.isArray(itemMaster) ? itemMaster : []; } catch (e) { return []; } };
+  const sapOf = i => String(i.sap == null ? '' : i.sap).trim();
+  const eCard = e => `<div class="rc-qa"><div class="rc-qh" role="button" tabindex="0"><span>${esc(e.n)}</span><em class="rc-tag" style="margin:0;font-style:normal">${esc(e.m)}</em></div><div class="rc-ans"><div class="rc-ch" style="margin-bottom:8px">${e.ln.length === 4 ? `<span class="rc-pill2 sap">${tr('Saari lines', 'All lines')}</span>` : e.ln.map(k => `<span class="rc-pill2 sap">${LI[k]} ${LS[k]}</span>`).join('')}</div>${esc(pk(e.t))}<div style="margin-top:8px">${srcB(e)}</div></div></div>`;
+  const lnNote = () => `<div class="rc-note">${tr('Ye jankari internet ke supplier, research aur reference pages se li gayi hai. Aapke plant ki machine ya recipe alag ho sakti hai, isliye maintenance se confirm karo.', 'This info is collected from supplier, research and reference pages on the internet. Your plant machines or recipe may differ, so confirm with maintenance.')}</div>`;
+
+  // ---- Explore ----
+  function expHTML() {
+    const k = LN[lnK], fc = FACTS[lf % FACTS.length];
+    let h = `<div class="rc-chips">${LK.map(x => `<button class="rc-chip${x === lnK ? ' on' : ''}" data-a="l_k" data-x="${x}">${LI[x]} ${LS[x]}</button>`).join('')}</div>`;
+    h += `<div class="rc-box"><span class="rc-tag">${esc(k.n)}</span><div style="font-size:13px;line-height:1.55">${esc(pk(k.d))}</div><div class="rc-us" style="margin-top:10px">🏷️ <b>${tr('Board kaha use hota hai', 'Where the board is used')}:</b> ${esc(pk(k.use))}</div></div>`;
+    h += `<div class="rc-hn" style="margin:4px 0 8px"><b>${tr('Process: tap karke dekho', 'Process: tap to open')}</b></div>`;
+    h += k.st.map((s, i) => `<div class="rc-qa"><div class="rc-qh" role="button" tabindex="0"><span>${i + 1}. ${esc(s[0])}</span><em class="rc-tag" style="margin:0;font-style:normal;max-width:45%;text-align:center">${esc(s[1])}</em></div><div class="rc-ans">${esc(pk(s[2]))}${s[3].length ? `<div style="margin-top:8px"><small class="rc-hn">${tr('Yaha lagne wale material / spare', 'Materials / spares used here')}</small><div>${s[3].map(w => `<i class="rc-wp">${esc(w)}</i>`).join('')}</div></div>` : ''}</div></div>`).join('');
+    h += `<div class="rc-fact"><small>💡 ${tr('Kya aap jaante ho?', 'Did you know?')}</small>${esc(pk(fc[0]))}<div style="margin-top:6px">${srcA(fc[1])}</div><button class="rc-chip" data-a="l_fact" style="margin-top:8px">🎲 ${tr('Agla fact', 'Next fact')}</button></div>`;
+    h += `<div class="rc-hn" style="margin:12px 0 6px"><b>🌐 ${tr('Internet sources', 'Internet sources')}</b></div>` + k.src.map(u => `<div style="margin-bottom:6px">${srcA(u)}</div>`).join('');
+    h += `<button class="rc-gh" data-a="l_news" style="width:100%;margin-top:10px">📰 ${tr('Live industry khabar dekho', 'See live industry news')}</button>` + lnNote();
+    return { b: h, f: '' };
+  }
+  // ---- Find (search + store scan) ----
+  function findHTML() {
+    const q = lnQ.trim().toLowerCase();
+    const es = E.filter(e => !q || (e.n + ' ' + e.m + ' ' + (e.a || '') + ' ' + e.t[0] + ' ' + e.t[1]).toLowerCase().includes(q));
+    let h = es.map(eCard).join('') || `<div class="rc-note">${tr('Kuch nahi mila. Chipper, refiner, belt, resin jaisa kuch likho.', 'Nothing found. Try chipper, refiner, belt or resin.')}</div>`;
+    if (q.length >= 2) {
+      const its = stItems().filter(i => String(i.name || '').toLowerCase().includes(q) || sapOf(i).toLowerCase().includes(q)).slice(0, 8);
+      if (its.length) h += `<div class="rc-hn" style="margin:12px 0 6px"><b>🏬 ${tr('Aapke store ke items', 'Items in your store')}</b></div>` + its.map(i => { const e = eFind(i.name); return `<div class="rc-nw"><b>${esc(i.name)}</b><p>SAP ${esc(sapOf(i))}${U(i) ? ' · ' + esc(U(i)) : ''}</p>${e ? `<div class="rc-us">🏭 <b>${esc(e.m)}</b> · ${mLines(e.ln)}</div>` : `<div class="rc-us" style="background:rgba(180,83,9,.1)">${tr('Match nahi mila, maintenance se pucho', 'No match found, ask maintenance')}</div>`}</div>`; }).join('');
+    }
+    return h;
+  }
+  function scanHTML() {
+    const its = stItems(); if (!its.length) return `<div class="rc-e"><div class="big">🏬</div><b>${tr('Store data abhi load nahi hua', 'Store data not loaded yet')}</b>${tr('Items load hone ke baad dobara try karo.', 'Try again after the items load.')}</div>`;
+    const g = {}; let none = 0;
+    its.forEach(i => { const e = eFind(i.name); if (e) (g[e.m] = g[e.m] || []).push(i); else none++; });
+    const ks = Object.keys(g).sort((a, b) => g[b].length - g[a].length);
+    return `<div class="rc-note">${tr('Item ke naam me keyword milane se ye guess hota hai, 100% sahi nahi. ', 'This is a keyword guess from item names, not 100% exact. ')}<b>${its.length - none}/${its.length}</b> ${tr('items match hue.', 'items matched.')}</div>` +
+      (ks.map(m => `<div class="rc-qa"><div class="rc-qh" role="button" tabindex="0"><span>${esc(m)}</span><em class="rc-tag" style="margin:0;font-style:normal">${g[m].length} ${tr('items', 'items')}</em></div><div class="rc-ans">${g[m].slice(0, 15).map(i => `<div class="rc-hn">• ${esc(i.name)} <small>(${esc(sapOf(i))})</small></div>`).join('')}${g[m].length > 15 ? `<div class="rc-hn">+ ${g[m].length - 15} ${tr('aur', 'more')}</div>` : ''}</div></div>`).join('') || `<div class="rc-note">${tr('Koi item match nahi hua.', 'No item matched.')}</div>`);
+  }
+  function findView() {
+    let h = `<div class="rc-chips"><button class="rc-chip${lnF === 'q' ? ' on' : ''}" data-a="l_fm" data-x="q">🔎 ${tr('Material dhundho', 'Search material')}</button><button class="rc-chip${lnF === 's' ? ' on' : ''}" data-a="l_fm" data-x="s">🏬 ${tr('Store scan', 'Store scan')}</button></div>`;
+    if (lnF === 's') return { b: h + scanHTML() + lnNote(), f: '' };
+    h += `<input class="rc-in" id="rcLf" type="search" placeholder="${esc(tr('Jaise: chipper knife, refiner, resin, belt...', 'e.g. chipper knife, refiner, resin, belt...'))}" value="${esc(lnQ)}"><div id="rcLl">${findHTML()}</div>` + lnNote();
+    return { b: h, f: '' };
+  }
+  // ---- Quiz: where is this material used ----
+  function lnMkQuiz(n) {
+    const out = [], real = E.filter(e => !GEN.includes(e.m)), rnd = a => a[Math.floor(Math.random() * a.length)];
+    const optsM = right => shuf([right].concat(shuf(mAll.filter(m => m !== right && !GEN.includes(m))).slice(0, 3))).map(m => ({ t: m, ok: m === right }));
+    const stReal = stItems().map(i => ({ i, e: eFind(i.name) })).filter(x => x.e && !GEN.includes(x.e.m));
+    const kinds = shuf(['a', 'a', 'a', 'b', 'b', 'b', 'c', 'c', 's', 's']).slice(0, n);
+    kinds.forEach(kd => {
+      const why = e => pk(e.t) + ' → ' + e.m + ' (' + mLines(e.ln) + ')';
+      if (kd === 's' && stReal.length) {
+        const x = rnd(stReal);
+        out.push({ tag: tr('Aapke store se', 'From your store'), q: tr(`Aapke store ka item "${x.i.name}" (SAP ${sapOf(x.i)}) kis machine / section me lagta hai?`, `Your store item "${x.i.name}" (SAP ${sapOf(x.i)}) is used in which machine / section?`), o: optsM(x.e.m), e: why(x.e) });
+      } else if (kd === 'c') {
+        const one = E.filter(e => e.ln.length === 1), e = rnd(one);
+        out.push({ tag: tr('Material → Line', 'Material → Line'), q: tr(`"${e.n}" kis line me lagta hai?`, `Which line uses "${e.n}"?`), o: shuf(LK).map(k => ({ t: LI[k] + ' ' + LS[k], ok: k === e.ln[0] })), e: why(e) });
+      } else if (kd === 'b') {
+        const e = rnd(real), seen = new Set([e.n]), d = [];
+        shuf(real.filter(x => x.m !== e.m)).forEach(x => { if (d.length < 3 && !seen.has(x.n)) { seen.add(x.n); d.push(x); } });
+        out.push({ tag: tr('Machine → Material', 'Machine → Material'), q: tr(`"${e.m}" me kaunsa material / spare lagta hai?`, `Which material / spare is used in "${e.m}"?`), o: shuf([{ t: e.n, ok: true }].concat(d.map(x => ({ t: x.n, ok: false })))), e: why(e) });
+      } else {
+        const e = rnd(E);
+        out.push({ tag: tr('Material → Machine', 'Material → Machine'), q: tr(`"${e.n}" kis machine / section me lagta hai?`, `Which machine / section uses "${e.n}"?`), o: GEN.includes(e.m) ? shuf([e.m].concat(shuf(mAll.filter(m => m !== e.m)).slice(0, 3))).map(m => ({ t: m, ok: m === e.m })) : optsM(e.m), e: why(e) });
+      }
+    });
+    return { q: out, i: 0, a: null, ok: 0 };
+  }
+  function quizView() {
+    if (!LQ) LQ = lnMkQuiz(10);
+    const st = B.ln, acc = st.tot ? Math.round(st.ok / st.tot * 100) : 0, n = LQ.q.length;
+    let h = `<div class="rc-pbar"><i style="width:${Math.round(LQ.i / n * 100)}%"></i></div><div class="rc-note">${tr('Material ya machine dekhkar batao kahan lagta hai. Overall sahi', 'Say where a material or machine is used. Overall accuracy')}: <b>${acc}%</b> (${st.ok}/${st.tot})</div>`, f = '';
+    if (LQ.i >= n) {
+      const p = Math.round(LQ.ok / n * 100), msg = p >= 90 ? tr('Zabardast! 🎉', 'Excellent! 🎉') : p >= 60 ? tr('Achha, practice jaari rakho', 'Good, keep practising') : tr('Explore tab padho aur dobara try karo', 'Read the Explore tab and try again');
+      h += `<div class="rc-sc"><div class="ring" style="--p:${p}"><div><b>${LQ.ok}/${n}</b><span>${tr('sahi', 'correct')}</span></div></div><p>${msg}</p></div>`;
+      f = `<button class="rc-go" data-a="l_qr">${tr('Naya round', 'New round')}</button>`;
+    } else {
+      const q = LQ.q[LQ.i];
+      h += `<div class="rc-box"><span class="rc-tag">${esc(q.tag)} · ${LQ.i + 1}/${n}</span><h4>${esc(q.q)}</h4><div class="rc-op col">` + q.o.map((o, k) => {
+        const c = LQ.a !== null ? (o.ok ? 'ok' : k === LQ.a ? 'bad' : '') : '';
+        return `<button data-a="l_qo" data-x="${k}" class="${c}"${LQ.a !== null ? ' disabled' : ''}><b>${LQ.a !== null && o.ok ? '✓' : LQ.a !== null && k === LQ.a ? '✕' : LT[k]}</b><span>${esc(o.t)}</span></button>`;
+      }).join('') + '</div>' + (LQ.a !== null ? `<div class="rc-ex"><small>${q.o[LQ.a].ok ? tr('✓ Sahi', '✓ Correct') : '✕ ' + tr('Sahi jawab', 'Right answer') + ': ' + LT[q.o.findIndex(o => o.ok)]}</small>${esc(q.e)}</div>` : '') + '</div>';
+      if (LQ.a !== null) f = `<button class="rc-go" data-a="l_qn">${LQ.i < n - 1 ? tr('Next question', 'Next question') : tr('Result dekho', 'See result')} →</button>`;
+    }
+    return { b: h, f };
+  }
+  // ---- Games ----
+  function ordStart(k) { const n = LN[k].st.length; let ix = shuf([...Array(n).keys()]), g = 0; while (ix.every((v, i) => v === i) && g++ < 10) ix = shuf(ix); OG = { k, ix, nx: 0, miss: 0, t0: Date.now(), t: 0 }; }
+  function ordHTML() {
+    let h = '';
+    if (!OG) {
+      h += `<div class="rc-note">${tr('Line chuno aur process ke steps sahi order me tap karo (pehla step pehle). Galat tap par miss ginta hai.', 'Pick a line and tap the process steps in the right order (first step first). Wrong taps count as misses.')} ${B.ln.ord ? '🏆 ' + tr('Best score', 'Best score') + ': <b>' + B.ln.ord + '</b>' : ''}</div><div class="rc-op col">` + LK.map(k => `<button data-a="l_os" data-x="${k}"><b>${LI[k]}</b><span>${esc(LN[k].n)} · ${LN[k].st.length} ${tr('steps', 'steps')}</span></button>`).join('') + '</div>';
+      return { b: h, f: '' };
+    }
+    const k = LN[OG.k], n = k.st.length;
+    h += `<div class="rc-pbar"><i style="width:${Math.round(OG.nx / n * 100)}%"></i></div><div class="rc-cn"><span>${esc(k.n)}</span><span class="rc-cat s">${tr('Miss', 'Misses')}: ${OG.miss}</span></div>`;
+    if (OG.nx > 0) h += '<div class="rc-ls" style="margin-bottom:10px">' + k.st.slice(0, OG.nx).map((s, i) => `<div><span class="m ok">${i + 1}</span><span class="t">${esc(s[0])}</span><span class="n">${esc(s[1])}</span></div>`).join('') + '</div>';
+    if (OG.nx >= n) {
+      const sc = Math.max(0, 100 - OG.miss * 10), stars = OG.miss === 0 ? '⭐⭐⭐' : OG.miss <= 2 ? '⭐⭐' : '⭐';
+      h += `<div class="rc-sc"><div class="ring" style="--p:${sc}"><div><b>${sc}</b><span>${tr('score', 'score')}</span></div></div><p>${stars} ${OG.miss === 0 ? tr('Perfect order!', 'Perfect order!') : tr('Process pura hua', 'Process complete')}</p><small>⏱ ${fmT(OG.t)} · ${tr('Best', 'Best')} ${B.ln.ord}</small></div>`;
+      return { b: h, f: `<div class="rc-two e"><button class="rc-gh" data-a="l_or">${tr('Line badlo', 'Change line')}</button><button class="rc-go" data-a="l_os" data-x="${OG.k}">${tr('Dobara', 'Play again')}</button></div>` };
+    }
+    h += `<div class="rc-q">👆 ${tr('Agla step kaunsa hai?', 'Which step comes next?')}</div><div class="rc-op col">` + OG.ix.filter(i => i >= OG.nx).map(i => `<button data-a="l_oo" data-x="${i}"><b>?</b><span>${esc(k.st[i][0])}<small>${esc(k.st[i][1])}</small></span></button>`).join('') + '</div>';
+    return { b: h, f: `<button class="rc-gh" data-a="l_or" style="width:100%">✕ ${tr('Chhodo', 'Quit')}</button>` };
+  }
+  function blzStart() { BZ = { q: shuf(BZL).slice(0, 10), i: 0, a: null, ok: 0, st: 0, bs: 0 }; }
+  function blzHTML() {
+    if (!BZ) blzStart();
+    const n = BZ.q.length; let h = `<div class="rc-pbar"><i style="width:${Math.round(BZ.i / n * 100)}%"></i></div>`, f = '';
+    if (BZ.i >= n) {
+      const p = Math.round(BZ.ok / n * 100);
+      h += `<div class="rc-sc"><div class="ring" style="--p:${p}"><div><b>${BZ.ok}/${n}</b><span>${tr('sahi', 'correct')}</span></div></div><p>${p >= 90 ? tr('Line master! 🎉', 'Line master! 🎉') : p >= 60 ? tr('Achha khela', 'Well played') : tr('Explore tab se seekho, dobara khelo', 'Learn from Explore, then play again')}</p><small>🔥 ${tr('Best streak', 'Best streak')}: ${BZ.bs} · 🏆 ${tr('Best score', 'Best score')}: ${B.ln.blitz}/10</small></div>`;
+      return { b: h, f: `<button class="rc-go" data-a="l_br">${tr('Naya game', 'New game')}</button>` };
+    }
+    const q = BZ.q[BZ.i];
+    h += `<div class="rc-cn"><span>${tr('Line Blitz', 'Line Blitz')} ${BZ.i + 1}/${n}</span><span class="rc-cat n">🔥 ${tr('Streak', 'Streak')} ${BZ.st}</span></div>`;
+    h += `<div class="rc-card"><span class="rc-cap">${tr('Kaunsi line?', 'Which line?')}</span><div class="rc-nm">${esc(q[0])}</div></div><div class="rc-op col">` + BZO.map((o, k) => {
+      const c = BZ.a !== null ? (k === q[1] ? 'ok' : k === BZ.a ? 'bad' : '') : '';
+      return `<button data-a="l_bo" data-x="${k}" class="${c}"${BZ.a !== null ? ' disabled' : ''}><b>${BZ.a !== null && k === q[1] ? '✓' : BZ.a !== null && k === BZ.a ? '✕' : o[0]}</b><span>${esc(pk(o[1]))}</span></button>`;
+    }).join('') + '</div>';
+    if (BZ.a !== null) { h += `<div class="rc-ex"><small>${BZ.a === q[1] ? tr('✓ Sahi', '✓ Correct') : '✕ ' + tr('Sahi jawab', 'Right answer') + ': ' + pk(BZO[q[1]][1])}</small>${esc(pk(q[2]))}</div>`; f = `<button class="rc-go" data-a="l_bn">${BZ.i < n - 1 ? tr('Next', 'Next') : tr('Result dekho', 'See result')} →</button>`; }
+    return { b: h, f };
+  }
+
+  // ---- Store Match: real items from your item master -> machine -> line(s) ----
+  const sdKey = i => sapOf(i) || String(i.name || '');
+  const sdSets = () => { const o = []; for (let m = 1; m < 16; m++) o.push(LK.filter((k, b) => m & (1 << b))); return o; };
+  const sdLbl = ln => ln.length === LK.length ? tr('Saari lines', 'All lines') : mLines(ln);
+  const sdSame = (a, b) => a.length === b.length && a.every(k => b.includes(k));
+  function sdPool() {
+    const ok = stItems().filter(i => i && i.name && !B.ln.bad[sdKey(i)]).map(i => ({ i, e: eFind(i.name) })).filter(x => x.e && !GEN.includes(x.e.m));
+    const has = ok.filter(x => { try { return stk(x.i); } catch (e) { return false; } });
+    return has.length >= 8 ? has : ok;
+  }
+  function sdStart() {
+    const p = sdPool(), seen = new Set(), pick = [];
+    shuf(p).forEach(x => { const k = x.e.n; if (pick.length < 8 && !seen.has(k)) { seen.add(k); pick.push(x); } });
+    const all = sdSets();
+    const q = pick.map(x => {
+      const e = x.e, o0 = shuf([e.m].concat(shuf(mAll.filter(m => m !== e.m && !GEN.includes(m))).slice(0, 3))).map(m => ({ t: m, ok: m === e.m }));
+      const wrong = shuf(all.filter(l => !sdSame(l, e.ln)).sort((a, b) => Math.abs(a.length - e.ln.length) - Math.abs(b.length - e.ln.length) + (Math.random() - .5))).slice(0, 3);
+      const o1 = shuf([e.ln.slice()].concat(wrong)).map(l => ({ t: sdLbl(l), ok: sdSame(l, e.ln) }));
+      return { i: x.i, e, o0, o1 };
+    });
+    SD = { q, n: 0, s: 0, a: null, sc: 0, st: 0, bs: 0, r: [], t0: Date.now() };
+  }
+  function sdHTML() {
+    if (!SD) sdStart();
+    const n = SD.q.length;
+    if (!n) return { b: `<div class="rc-e"><div class="big">🏬</div><b>${tr('Store ke items match nahi hue', 'No store items matched')}</b>${tr('Items load hone ke baad ya naam me chipper, belt, resin, bearing jaise keyword hone par game chalega.', 'The game works once items are loaded and names contain keywords like chipper, belt or resin.')}</div>`, f: '' };
+    const max = n * 2;
+    let h = `<div class="rc-pbar"><i style="width:${Math.round((SD.n * 2 + SD.s) / max * 100)}%"></i></div>`;
+    if (SD.n >= n) {
+      const p = Math.round(SD.sc / max * 100);
+      h += `<div class="rc-sc"><div class="ring" style="--p:${p}"><div><b>${SD.sc}/${max}</b><span>${tr('points', 'points')}</span></div></div><p>${p >= 90 ? tr('Store master! 🎉', 'Store master! 🎉') : p >= 60 ? tr('Achha khela', 'Well played') : tr('Explore ya Find tab padho, dobara khelo', 'Read Explore or Find, then play again')}</p><small>🔥 ${tr('Best streak', 'Best streak')}: ${SD.bs} · 🏆 ${tr('Best', 'Best')}: ${B.ln.sd}/${max}</small></div>`;
+      h += `<div class="rc-hn" style="margin:12px 0 6px"><b>${tr('Is round ke items', 'Items of this round')}</b></div><div class="rc-ls">` + SD.q.map((q, k) => `<div><span class="m ${SD.r[k] && SD.r[k][0] && SD.r[k][1] ? 'ok' : ''}">${SD.r[k] ? (SD.r[k][0] ? '✓' : '✕') + (SD.r[k][1] ? '✓' : '✕') : '–'}</span><span class="t">${esc(q.i.name)}</span><span class="n">${esc(q.e.m)}</span></div>`).join('') + '</div>' + lnNote();
+      return { b: h, f: `<button class="rc-go" data-a="l_sr">${tr('Naya round', 'New round')}</button>` };
+    }
+    const q = SD.q[SD.n], it = q.i, e = q.e, o = SD.s === 0 ? q.o0 : q.o1;
+    const bin = U(it), stock = it.curr_stock != null && String(it.curr_stock).trim() !== '' ? esc(String(it.curr_stock)) : '';
+    h += `<div class="rc-cn"><span>${tr('Item', 'Item')} ${SD.n + 1}/${n} · ${SD.s === 0 ? tr('Step 1: Machine', 'Step 1: Machine') : tr('Step 2: Line', 'Step 2: Line')}</span><span class="rc-cat n">🔥 ${tr('Streak', 'Streak')} ${SD.st}</span></div>`;
+    h += `<div class="rc-card"><span class="rc-cap">🏬 ${tr('Aapke store ka item', 'Your store item')}</span><div class="rc-nm">${esc(it.name)}</div><div class="rc-ch" style="margin-top:6px"><span class="rc-pill2 sap">SAP ${esc(sapOf(it))}</span>${bin ? `<span class="rc-pill2 sap">📍 ${esc(bin)}</span>` : ''}${stock ? `<span class="rc-pill2 sap">📦 ${stock}</span>` : ''}</div></div>`;
+    if (SD.s === 1) h += `<div class="rc-us" style="margin-bottom:8px">🏭 <b>${esc(e.m)}</b></div>`;
+    h += `<div class="rc-q">${SD.s === 0 ? tr('Ye item kis machine / section me lagta hai?', 'Which machine / section uses this item?') : tr('Aur ye kin lines me lagta hai?', 'And which lines use it?')}</div><div class="rc-op col">` + o.map((x, k) => {
+      const c = SD.a !== null ? (x.ok ? 'ok' : k === SD.a ? 'bad' : '') : '';
+      return `<button data-a="l_so" data-x="${k}" class="${c}"${SD.a !== null ? ' disabled' : ''}><b>${SD.a !== null && x.ok ? '✓' : SD.a !== null && k === SD.a ? '✕' : LT[k]}</b><span>${esc(x.t)}</span></button>`;
+    }).join('') + '</div>';
+    let f = `<button class="rc-gh" data-a="l_sr" style="width:100%">✕ ${tr('Chhodo / naya round', 'Quit / new round')}</button>`;
+    if (SD.a !== null) {
+      const right = o.find(x => x.ok).t, good = o[SD.a].ok;
+      h += `<div class="rc-ex"><small>${good ? tr('✓ Sahi', '✓ Correct') : '✕ ' + tr('Sahi jawab', 'Right answer') + ': ' + esc(right)}</small>`;
+      if (SD.s === 1 || !good) h += `${esc(pk(e.t))}<div class="rc-us" style="margin-top:8px">🏭 <b>${esc(e.m)}</b> · ${esc(sdLbl(e.ln))}</div><div style="margin-top:8px">${srcB(e)}</div>`;
+      if (SD.s === 1) h += `<div style="margin-top:8px"><button class="rc-chip" data-a="l_sx">🚫 ${tr('Ye match galat hai, hata do', 'Wrong match, remove this')}</button></div>`;
+      h += '</div>';
+      f = `<button class="rc-go" data-a="l_sn">${SD.s === 0 ? tr('Step 2: Line', 'Step 2: Line') : SD.n < n - 1 ? tr('Next item', 'Next item') : tr('Result dekho', 'See result')} →</button>`;
+    }
+    return { b: h, f };
+  }
+  function gameView() {
+    let h = `<div class="rc-chips"><button class="rc-chip${gm === 'ord' ? ' on' : ''}" data-a="l_gm" data-x="ord">🧩 ${tr('Process Order', 'Process Order')}</button><button class="rc-chip${gm === 'blz' ? ' on' : ''}" data-a="l_gm" data-x="blz">⚡ Line Blitz</button><button class="rc-chip${gm === 'sd' ? ' on' : ''}" data-a="l_gm" data-x="sd">🏬 ${tr('Store Match', 'Store Match')}</button></div>`;
+    const v = gm === 'ord' ? ordHTML() : gm === 'sd' ? sdHTML() : blzHTML();
+    return { b: h + v.b, f: v.f };
+  }
+  function lnView() {
+    const T = [['exp', '📖', tr('Explore', 'Explore')], ['find', '🔎', tr('Find', 'Find')], ['quiz', '🎯', 'Quiz'], ['game', '🎮', 'Game']];
+    let h = `<div class="rc-hs" style="margin-top:6px"><span class="rc-sg t4" style="--i:${T.findIndex(t => t[0] === lm)};flex:1">${T.map(t => `<button class="${t[0] === lm ? 'on' : ''}" data-a="l_m" data-x="${t[0]}">${t[1]} ${t[2]}</button>`).join('')}</span></div>`;
+    const v = lm === 'exp' ? expHTML() : lm === 'find' ? findView() : lm === 'quiz' ? quizView() : gameView();
+    return { b: h + v.b, f: v.f };
+  }
+  function lnAct(a, x, y) {
+    const top = () => { const b = bx.querySelector('.rc-bd'); if (b) b.scrollTop = 0; };
+    const vib = ok => { try { navigator.vibrate && navigator.vibrate(ok ? 20 : [30, 40, 30]); } catch (e) {} };
+    switch (a) {
+      case 'l_m': lm = x; if (lm === 'quiz' && !LQ) LQ = lnMkQuiz(10); rend(); top(); break;
+      case 'l_k': lnK = x; rend(true); break;
+      case 'l_fact': lf = (lf + 1) % FACTS.length; rend(true); break;
+      case 'l_fm': lnF = x; rend(); break;
+      case 'l_news': tab = 'news'; nt = 'pnl'; nerr = ''; N.seen = Date.now(); sv(NK, N); dot(); getNews(nt); rend(); top(); break;
+      case 'l_qo': { const q = LQ.q[LQ.i], k = +x, ok = q.o[k].ok; LQ.a = k; if (ok) LQ.ok++; B.ln.tot++; if (ok) B.ln.ok++; sv(BK, B); vib(ok); rend(true); const ex = bx.querySelector('.rc-ex'); if (ex) ex.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); break; }
+      case 'l_qn': LQ.i++; LQ.a = null; rend(); top(); break;
+      case 'l_qr': LQ = lnMkQuiz(10); rend(); top(); break;
+      case 'l_gm': gm = x; rend(); break;
+      case 'l_os': ordStart(x); rend(); top(); break;
+      case 'l_or': OG = null; rend(); top(); break;
+      case 'l_oo': {
+        if (!OG) break;
+        if (+x === OG.nx) { OG.nx++; vib(true); if (OG.nx >= LN[OG.k].st.length) { OG.t = Math.round((Date.now() - OG.t0) / 1000); const sc = Math.max(0, 100 - OG.miss * 10); if (sc > B.ln.ord) B.ln.ord = sc; sv(BK, B); } }
+        else { OG.miss++; vib(false); toast(tr('Ye step abhi nahi, dobara socho', 'Not this step yet, think again')); }
+        rend(true); break;
+      }
+      case 'l_bo': { const q = BZ.q[BZ.i], k = +x, ok = k === q[1]; BZ.a = k; if (ok) { BZ.ok++; BZ.st++; BZ.bs = Math.max(BZ.bs, BZ.st); } else BZ.st = 0; vib(ok); rend(true); const ex = bx.querySelector('.rc-ex'); if (ex) ex.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); break; }
+      case 'l_bn': BZ.i++; BZ.a = null; if (BZ.i >= BZ.q.length && BZ.ok > B.ln.blitz) { B.ln.blitz = BZ.ok; sv(BK, B); } rend(); top(); break;
+      case 'l_br': blzStart(); rend(); top(); break;
+      case 'l_sr': sdStart(); rend(); top(); break;
+      case 'l_so': {
+        if (!SD || SD.a !== null) break;
+        const q = SD.q[SD.n], o = SD.s === 0 ? q.o0 : q.o1, k = +x, ok = o[k].ok;
+        SD.a = k; (SD.r[SD.n] = SD.r[SD.n] || [false, false])[SD.s] = ok;
+        if (ok) { SD.sc++; SD.st++; SD.bs = Math.max(SD.bs, SD.st); } else SD.st = 0;
+        B.ln.tot++; if (ok) B.ln.ok++; sv(BK, B); vib(ok); rend(true);
+        const ex = bx.querySelector('.rc-ex'); if (ex) ex.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); break;
+      }
+      case 'l_sn': {
+        if (!SD) break;
+        if (SD.s === 0) SD.s = 1; else { SD.n++; SD.s = 0; if (SD.n >= SD.q.length && SD.sc > B.ln.sd) { B.ln.sd = SD.sc; sv(BK, B); } }
+        SD.a = null; rend(); top(); break;
+      }
+      case 'l_sx': {
+        if (!SD) break;
+        B.ln.bad[sdKey(SD.q[SD.n].i)] = 1; sv(BK, B); toast(tr('Is item ko match se hata diya', 'Item removed from matching'));
+        SD.n++; SD.s = 0; SD.a = null; if (SD.n >= SD.q.length && SD.sc > B.ln.sd) { B.ln.sd = SD.sc; sv(BK, B); } rend(); top(); break;
+      }
+    }
+  }
+
   // ================= VIEWS: SETTINGS =================
   function setHTML() {
     const sel = (k, arr, f) => `<select data-k="${k}">${arr.map(v => `<option value="${v}"${S[k] == v ? ' selected' : ''}>${f(v)}</option>`).join('')}</select>`;
@@ -902,11 +1306,11 @@ const QA_NEW_EN = [
   }
 
   // ================= RENDER =================
-  const SUB = { drill: 'Rare item memory drill', brain: 'Scenario brainstorm', iv: 'Interview prep', prac: 'Numbers and SAP practice', news: 'Live industry updates' };
+  const SUB = { drill: 'Rare item memory drill', brain: 'Scenario brainstorm', iv: 'Interview prep', prac: 'Numbers and SAP practice', ln: 'Where materials are used', news: 'Live industry updates' };
   bx.setAttribute('role', 'dialog'); bx.setAttribute('aria-modal', 'true'); bx.setAttribute('aria-label', 'Store Brain');
   function rend(keep) {
     const o = bx.querySelector('.rc-bd'), sc = o ? o.scrollTop : 0, en = S.lang === 'en';
-    const v = showSet ? { b: setHTML(), f: '<button class="rc-go" data-a="set">Save &amp; back</button>' } : tab === 'drill' ? drillView() : tab === 'brain' ? brainView() : tab === 'iv' ? ivView() : tab === 'prac' ? pracView() : newsView();
+    const v = showSet ? { b: setHTML(), f: '<button class="rc-go" data-a="set">Save &amp; back</button>' } : tab === 'drill' ? drillView() : tab === 'brain' ? brainView() : tab === 'iv' ? ivView() : tab === 'prac' ? pracView() : tab === 'ln' ? lnView() : newsView();
     bx.className = 'rc-bx' + (S.big ? ' big' : '');
     bx.innerHTML = '<div class="rc-stripe"></div><div class="rc-h"><div class="rc-lg">🧠</div><div class="rc-tt"><b>STORE BRAIN</b><span>' + (showSet ? 'Settings' : SUB[tab]) + '</span></div>' +
       `<button class="rc-i rc-lang" data-a="lang" data-x="${en ? 'hi' : 'en'}" aria-label="Language">${en ? 'HI' : 'EN'}</button><button class="rc-i${showSet ? ' on' : ''}" data-a="set" aria-label="Settings">⚙️</button><button class="rc-i" data-a="snz" aria-label="Close">✕</button></div>` +
@@ -1002,7 +1406,7 @@ const QA_NEW_EN = [
         break;
       }
       case 'bsr': if (confirm(tr('Score aur dobara-karne wali list reset karein?', 'Reset the score and the revisit list?'))) { B.sc = 0; B.tot = 0; B.wrong = {}; sv(BK, B); bStart(); rend(true); } break;
-      case 'rall': if (confirm(tr('Brainstorm score, Interview "yaad hai" marks, mock history aur Practice stats reset karein? Aapke ideas aur star kiye sawal bache rahenge.', 'Reset Brainstorm score, Interview "known" marks, mock history and Practice stats? Your ideas and starred questions will be kept.'))) { B.sc = 0; B.tot = 0; B.wrong = {}; B.known = {}; B.mock = []; B.prac = { num: { ok: 0, tot: 0 }, sap: { ok: 0, tot: 0 } }; sv(BK, B); ivCur = -1; MK = null; bStart(); rend(true); toast(tr('Reset ho gaya', 'Reset done')); } break;
+      case 'rall': if (confirm(tr('Brainstorm score, Interview "yaad hai" marks, mock history aur Practice stats reset karein? Aapke ideas aur star kiye sawal bache rahenge.', 'Reset Brainstorm score, Interview "known" marks, mock history and Practice stats? Your ideas and starred questions will be kept.'))) { B.sc = 0; B.tot = 0; B.wrong = {}; B.known = {}; B.mock = []; B.prac = { num: { ok: 0, tot: 0 }, sap: { ok: 0, tot: 0 } }; B.ln = { ok: 0, tot: 0, blitz: 0, ord: 0, sd: 0, bad: B.ln.bad || {} }; LQ = null; OG = null; BZ = null; SD = null; sv(BK, B); ivCur = -1; MK = null; bStart(); rend(true); toast(tr('Reset ho gaya', 'Reset done')); } break;
       case 'ivm': ivM = x; ivCur = -1; ivDraft = ''; rend(); break;
       case 'ivc': ivC = x; ivCur = -1; ivDraft = ''; rend(); break;
       case 'ivk': case 'ivst': {
@@ -1039,6 +1443,7 @@ const QA_NEW_EN = [
       case 'ivr': B.known = {}; sv(BK, B); ivCur = -1; rend(); break;
       case 'nt': nt = x; nerr = ''; getNews(nt); rend(); break;
       case 'nref': getNews(nt, true); break;
+      default: if (a && a.indexOf('l_') === 0) lnAct(a, x, y);
     }
   });
   bx.addEventListener('keydown', e => {
@@ -1048,6 +1453,7 @@ const QA_NEW_EN = [
     if (e.target.id === 'rcQs') { ivQ = e.target.value; const l = $('rcQl'); if (l) l.innerHTML = ivListHTML(); }
     else if (e.target.id === 'rcIa') bdraft = e.target.value;
     else if (e.target.id === 'rcAns') setDraft(e.target.value);
+    else if (e.target.id === 'rcLf') { lnQ = e.target.value; const l = $('rcLl'); if (l) l.innerHTML = findHTML(); }
   });
   bx.addEventListener('change', e => {
     const k = e.target.dataset.k; if (!k) return;
