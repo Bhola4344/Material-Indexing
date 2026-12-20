@@ -4125,7 +4125,8 @@ function renderAlertList() {
     { k:'re',   c:'re',   n:re,         l:'Reorder' }
   ], alertFilter);
   const show = all.filter(i => (alertFilter === 'all' || lvState(i).k === alertFilter) &&
-    nsHit(alertQ, i.name + ' ' + i.sap + ' ' + (i.location || '')));
+    nsHit(alertQ, i.name + ' ' + i.sap + ' ' + (i.location || '')))
+    .sort((a, b) => lvStockNum(a) - lvStockNum(b));
   const list = document.getElementById('notifList');
   if (!all.length) { list.innerHTML = `<div class="notif-empty">✅ No stock alerts</div>`; return; }
   const box = nsShell(list, 'al', alertQ, 'alSearch');
@@ -4968,7 +4969,15 @@ function renderMovList() {
     if (movFilter !== 'all' && m.k !== movFilter) return false;
     const it = movItem(m.sap);
     return nsHit(movQ, (it ? it.name : m.name) + ' ' + m.sap + ' ' + (it && it.location || ''));
-  }).sort((a, b) => movFilter === 'fa' ? b.last - a.last : a.last - b.last);
+  }).sort((a, b) => {
+    if (movFilter === 'fa' || movFilter === 'sl') {
+      const sa = movItem(a.sap), sb = movItem(b.sap);
+      const qa = sa ? lvStockNum(sa) : (parseFloat(a.stock) || 0);
+      const qb = sb ? lvStockNum(sb) : (parseFloat(b.stock) || 0);
+      return (qa - qb) || (movFilter === 'fa' ? b.last - a.last : a.last - b.last);
+    }
+    return a.last - b.last;
+  });
   const box = nsShell(list, 'mv', movQ, 'mvSearch');
 mvShow = show.map(m => m.sap); movFoot();
   if (!show.length) { box._h = ''; box.innerHTML = '<div class="notif-empty">Kuch nahi mila</div>'; return; }
@@ -8113,19 +8122,21 @@ if (can('admin') && sessionStorage.getItem('userRole') === 'admin') {
   };
 });
 
-// ── notification tabs: left/right swipe (slot + list saath, Bin ke sub-tabs pehle) ──
+// ── notification tabs: left/right swipe ──
+// sub-tab badle = sirf list slide, main tab badle = list + filter bar dono slide
 (function () {
   const list = document.getElementById('notifList');
-  const els = [list, document.querySelector('.notif-slot')];
+  const slot = document.querySelector('.notif-slot');
+  const els = [list, slot];
   const ORDER = visTabs();
-  const css = o => els.forEach(e => Object.assign(e.style, o));
-  // d = +1 (left swipe, aage) / -1 (right swipe, peeche)
+  const css = (t, o) => t.forEach(e => Object.assign(e.style, o));
   const SUB = {
     bin:   { k: () => STK_SUBS, get: () => stkSub, set: v => { stkSub = v; } },
     alert: { k: () => ['all', 'crit', 're'], get: () => alertFilter, set: v => { alertFilter = v; } },
     phys:  { k: () => ['all', 's', 'e'], get: () => physFilter, set: v => { physFilter = v; physAsk = null; } },
     mov:   { k: () => ['all', 'fa', 'sl', 'nm', 'dd'], get: () => movFilter, set: v => { movFilter = v; movLimit = 150; } }
   };
+  // d = +1 (left swipe, aage) / -1 (right swipe, peeche)
   const nav = d => {
     const s = SUB[activeNotifTab];
     if (s) { const a = s.k(), i = a.indexOf(s.get()) + d; if (i >= 0 && i < a.length) return { ns: a[i] }; }
@@ -8134,6 +8145,9 @@ if (can('admin') && sessionStorage.getItem('userRole') === 'admin') {
     const t = SUB[nt], a = t && t.k();
     return { nt, ns: a ? a[d > 0 ? 0 : a.length - 1] : null };
   };
+  // sirf sub-tab badal raha ho to sirf list, warna dono
+  const targets = n => (n && !n.nt) ? [list] : els;
+
   let x0 = 0, y0 = 0, dx = 0, t0 = 0, mode = null, ok = false;
 
   els.forEach(el => {
@@ -8142,7 +8156,7 @@ if (can('admin') && sessionStorage.getItem('userRole') === 'admin') {
       const t = e.touches[0];
       x0 = t.clientX; y0 = t.clientY; dx = 0; t0 = Date.now(); mode = null;
       ok = !e.target.closest('input,textarea,select');
-      css({ transition: 'none' });
+      css(els, { transition: 'none' });
     }, { passive: true });
 
     el.addEventListener('touchmove', e => {
@@ -8154,29 +8168,32 @@ if (can('admin') && sessionStorage.getItem('userRole') === 'admin') {
       }
       if (mode !== 'h') return;
       dx = mx;
-      const pull = nav(dx < 0 ? 1 : -1) ? dx : dx * 0.25;
-      css({ transform: 'translateX(' + pull + 'px)', opacity: String(1 - Math.min(Math.abs(pull) / 600, .35)) });
+      const n = nav(dx < 0 ? 1 : -1), tg = targets(n);
+      const pull = n ? dx : dx * 0.25;
+      css(tg, { transform: 'translateX(' + pull + 'px)', opacity: String(1 - Math.min(Math.abs(pull) / 600, .35)) });
+      // direction badli ho to dusre element ko wapas jagah par rakho
+      css(els.filter(x => !tg.includes(x)), { transform: '', opacity: '' });
     }, { passive: true });
 
     function end() {
       if (mode !== 'h') { mode = null; return; }
       const w = list.clientWidth || 320, dt = Math.max(Date.now() - t0, 1);
-      const left = dx < 0, n = nav(left ? 1 : -1);
+      const left = dx < 0, n = nav(left ? 1 : -1), tg = targets(n);
       const go = n && (Math.abs(dx) / dt > 0.45 || Math.abs(dx) > w * 0.25);
       mode = null;
-      css({ transition: 'transform .18s ease, opacity .18s ease' });
+      css(els, { transition: 'transform .18s ease, opacity .18s ease' });
       if (go) {
-        css({ transform: 'translateX(' + (left ? -w : w) + 'px)', opacity: '0' });
+        css(tg, { transform: 'translateX(' + (left ? -w : w) + 'px)', opacity: '0' });
         setTimeout(() => {
-          css({ transition: 'none' });
+          css(els, { transition: 'none' });
           if (n.ns) SUB[n.nt || activeNotifTab].set(n.ns);
           if (n.nt) switchNotifTab(n.nt); else renderActiveNotifTab();
-          css({ transform: 'translateX(' + (left ? w : -w) + 'px)' });
+          css(tg, { transform: 'translateX(' + (left ? w : -w) + 'px)' });
           list.getBoundingClientRect();
-          css({ transition: 'transform .22s cubic-bezier(.25,.8,.3,1), opacity .22s', transform: 'translateX(0)', opacity: '1' });
+          css(tg, { transition: 'transform .22s cubic-bezier(.25,.8,.3,1), opacity .22s', transform: 'translateX(0)', opacity: '1' });
         }, 180);
       } else {
-        css({ transform: 'translateX(0)', opacity: '1' });
+        css(els, { transform: 'translateX(0)', opacity: '1' });
       }
       dx = 0;
     }
