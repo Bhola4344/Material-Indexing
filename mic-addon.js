@@ -7,9 +7,9 @@
 
   const style = document.createElement('style');
   style.textContent =
-    '#micBtn{position:absolute;right:44px;top:50%;transform:translateY(-50%);width:30px;height:30px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--accent);display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .15s,color .15s}' +
+    '#micBtn{position:absolute;right:40px;top:50%;transform:translateY(-50%);width:30px;height:30px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--accent);display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .15s,color .15s}' +
     '#micBtn:active{transform:translateY(-50%) scale(.9)}#micBtn.live{color:var(--red)}#micBtn svg{width:19px;height:19px}' +
-    '#searchWrap #clearSearch{right:78px}#searchWrap #searchBox{padding-right:112px}';
+    '#searchWrap #clearSearch{right:74px}#searchWrap #searchBox{padding-right:74px}#searchWrap #searchBox:not(:placeholder-shown){padding-right:104px}#searchWrap #searchBox::placeholder{font-size:15px}';
   document.head.appendChild(style);
 
   const btn = document.createElement('button');
