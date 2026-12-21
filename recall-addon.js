@@ -652,49 +652,49 @@ const QA_NEW_EN = [
 @media(prefers-reduced-motion:reduce){.rc-bx,.rc-an,.rc-rs,.rc-ex,.rc-toast{animation:none!important}.rc-pill,.rc-sg::before,.rc-pg i,.rc-pbar i{transition:none!important}}`;
   document.head.appendChild(st);
   document.body.insertAdjacentHTML('beforeend', '<div id="rcBk"><div class="rc-bx" id="rcBx"></div></div>');
-  const bx = $('rcBx'), gp = k => GAP[k] === 1 ? 'tomorrow' : 'in ' + GAP[k] + ' days', visible = () => $('rcBk').style.display === 'flex';
+  const bx = $('rcBx'), gp = k => GAP[k] === 1 ? tr('kal', 'tomorrow') : tr(GAP[k] + ' din baad', 'in ' + GAP[k] + ' days'), visible = () => $('rcBk').style.display === 'flex';
   const TABS = [['drill', '🧠', 'Drill'], ['brain', '🧩', 'Brainstorm'], ['iv', '💼', 'Interview'], ['prac', '🎯', 'Practice'], ['ln', '🏭', 'Lines'], ['news', '📰', 'Updates']];
 
   // ================= VIEWS: DRILL =================
   function statsHTML() {
     const s = D.stats, mast = Object.values(D.st).filter(x => x.l >= 3).length, acc = s.ans ? Math.round(s.ok / s.ans * 100) : 0;
-    return `<div class="rc-sts"><div><b>🔥 ${live()}</b><span>Day streak</span></div><div><b>${acc}%</b><span>Accuracy</span></div><div><b>${mast}</b><span>Mastered</span></div></div>`;
+    return `<div class="rc-sts"><div><b>🔥 ${live()}</b><span>${tr('Din ki streak', 'Day streak')}</span></div><div><b>${acc}%</b><span>${tr('Sahi jawab', 'Accuracy')}</span></div><div><b>${mast}</b><span>${tr('Pakke yaad', 'Mastered')}</span></div></div>`;
   }
   const trk = () => !R.free && !R.retry;
   function qView() {
-    const q = R.q[R.i], cm = { sl: ['s', 'Slow moving'], nm: ['n', 'Non moving'], dd: ['d', 'Dead stock'] }[q.cat] || ['s', 'Slow moving'];
+    const q = R.q[R.i], cm = { sl: ['s', tr('Dheere chalne wala', 'Slow moving')], nm: ['n', tr('Na chalne wala', 'Non moving')], dd: ['d', 'Dead stock'] }[q.cat] || ['s', tr('Dheere chalne wala', 'Slow moving')];
     let h = '<div class="rc-pg">' + R.q.map((_, k) => `<i class="${k < R.i ? (R.res[k].ok ? 'd' : 'x') : k === R.i ? (R.a ? (R.res[k].ok ? 'd' : 'x') : 'c') : ''}"></i>`).join('') + '</div>';
-    h += `<div class="rc-cn"><span>Question ${R.i + 1} of ${R.q.length}${R.free ? '<em class="rc-mode">PRACTICE</em>' : R.retry ? '<em class="rc-mode">RETRY</em>' : ''}</span><span class="rc-cat ${cm[0]}">${cm[1]}</span></div>`;
-    if (q.type === 'i') h += `<div class="rc-card"><span class="rc-cap">Bin</span><div class="rc-big">${esc(q.loc)}</div><div class="rc-ch"><span class="rc-pill2 sap">📦 ${q.cnt} item${q.cnt > 1 ? 's' : ''} in stock here</span></div></div>`;
-    else h += `<div class="rc-card"><span class="rc-cap">Item</span><div class="rc-nm">${esc(q.name)}</div><div class="rc-ch"><span class="rc-pill2 sap">${esc(q.sap)}</span><span class="rc-pill2 dy">🕒 Last issued ${q.days} days ago</span>${q.lv ? `<span class="rc-pill2 lv">🏅 Level ${q.lv}</span>` : ''}</div></div>`;
-    if (R.h && q.an) h += `<div class="rc-an"><i>💡</i><div><small>Anchor${q.anFast ? ' · fast moving' : ''}</small><b>${esc(q.an)}</b> is kept in the same bin</div></div>`;
-    if (!R.a) h += '<div class="rc-hs">' + (q.an && !R.h ? '<button class="rc-hb" data-a="hint">💡 Anchor hint</button>' : '') + (!R.f ? '<button class="rc-hb" data-a="fifty">✂️ 50 : 50</button>' : '') + '</div>';
-    h += `<div class="rc-q">${q.type === 'i' ? '📦 Which item is kept in this bin?' : '📍 Which bin is it kept in?'}</div><div class="rc-op${q.type === 'i' ? ' col' : ''}">` + q.o.map((o, k) => {
+    h += `<div class="rc-cn"><span>${tr('Sawaal', 'Question')} ${R.i + 1} / ${R.q.length}${R.free ? '<em class="rc-mode">PRACTICE</em>' : R.retry ? '<em class="rc-mode">RETRY</em>' : ''}</span><span class="rc-cat ${cm[0]}">${cm[1]}</span></div>`;
+    if (q.type === 'i') h += `<div class="rc-card"><span class="rc-cap">Bin</span><div class="rc-big">${esc(q.loc)}</div><div class="rc-ch"><span class="rc-pill2 sap">📦 ${tr('Yahan ' + q.cnt + ' item stock me', q.cnt + ' item' + (q.cnt > 1 ? 's' : '') + ' in stock here')}</span></div></div>`;
+    else h += `<div class="rc-card"><span class="rc-cap">Item</span><div class="rc-nm">${esc(q.name)}</div><div class="rc-ch"><span class="rc-pill2 sap">${esc(q.sap)}</span><span class="rc-pill2 dy">🕒 ${tr('Aakhri issue ' + q.days + ' din pehle', 'Last issued ' + q.days + ' days ago')}</span>${q.lv ? `<span class="rc-pill2 lv">🏅 Level ${q.lv}</span>` : ''}</div></div>`;
+    if (R.h && q.an) h += `<div class="rc-an"><i>💡</i><div><small>Anchor${q.anFast ? ' · fast moving' : ''}</small><b>${esc(q.an)}</b> ${tr('isi bin me rakha hai', 'is kept in the same bin')}</div></div>`;
+    if (!R.a) h += '<div class="rc-hs">' + (q.an && !R.h ? '<button class="rc-hb" data-a="hint">💡 ' + tr('Ishara dekho', 'Anchor hint') + '</button>' : '') + (!R.f ? '<button class="rc-hb" data-a="fifty">✂️ 50 : 50</button>' : '') + '</div>';
+    h += `<div class="rc-q">${q.type === 'i' ? tr('📦 Is bin me kaunsa item rakha hai?', '📦 Which item is kept in this bin?') : tr('📍 Ye kis bin me rakha hai?', '📍 Which bin is it kept in?')}</div><div class="rc-op${q.type === 'i' ? ' col' : ''}">` + q.o.map((o, k) => {
       const c = R.a ? (o.v === q.ans ? 'ok' : o.v === R.a ? 'bad' : '') : (R.f && q.rm && q.rm.includes(k) ? 'rm' : '');
       return `<button data-a="o" data-x="${k}" class="${c}"${R.a || c === 'rm' ? ' disabled' : ''}><b>${R.a && o.v === q.ans ? '✓' : R.a && o.v === R.a ? '✕' : LT[k]}</b><span>${esc(o.t)}${o.s ? `<small>${esc(o.s)}</small>` : ''}</span></button>`;
     }).join('') + '</div>';
     let f;
     if (R.a) {
       const r = R.res[R.i];
-      h += `<div class="rc-rs ${r.ok ? 'ok' : 'no'}"><div class="ic">${r.ok ? '✓' : '✕'}</div><div><strong>${r.ok ? 'Correct!' : 'Not quite. ' + (q.type === 'i' ? 'It is ' + esc(q.name) : 'It is in ' + esc(q.loc))}</strong><span>${r.ok && r.hint ? 'Hint used, so the level stays. ' : ''}${trk() ? 'Next review: ' + gp(r.l) : 'Practice only, progress not saved'}</span></div></div>`;
-      f = `<div class="rc-two"><button class="rc-gh" data-a="open">🔎 Open item</button><button class="rc-go" data-a="next">${R.i === R.q.length - 1 ? 'See result' : 'Next question'} →</button></div>`;
-    } else f = '<div class="rc-sk"><button data-a="snz">⏰ Remind me later</button><button data-a="skip">Skip today</button></div>';
+      h += `<div class="rc-rs ${r.ok ? 'ok' : 'no'}"><div class="ic">${r.ok ? '✓' : '✕'}</div><div><strong>${r.ok ? tr('Sahi jawab!', 'Correct!') : tr('Galat. ', 'Not quite. ') + (q.type === 'i' ? tr('Sahi item: ', 'It is ') + esc(q.name) : tr('Sahi bin: ', 'It is in ') + esc(q.loc))}</strong><span>${r.ok && r.hint ? tr('Hint liya, isliye level wahi rahega. ', 'Hint used, so the level stays. ') : ''}${trk() ? tr('Agla review: ', 'Next review: ') + gp(r.l) : tr('Sirf practice, progress save nahi hogi', 'Practice only, progress not saved')}</span></div></div>`;
+      f = `<div class="rc-two"><button class="rc-gh" data-a="open">🔎 ${tr('Item kholo', 'Open item')}</button><button class="rc-go" data-a="next">${R.i === R.q.length - 1 ? tr('Result dekho', 'See result') : tr('Agla sawaal', 'Next question')} →</button></div>`;
+    } else f = `<div class="rc-sk"><button data-a="snz">⏰ ${tr('Baad me yaad dilao', 'Remind me later')}</button><button data-a="skip">${tr('Aaj chhodo', 'Skip today')}</button></div>`;
     return { b: h, f };
   }
   function doneView() {
     const ok = R.res.filter(r => r.ok).length, p = Math.round(ok / R.q.length * 100), wrong = R.q.length - ok;
-    const msg = p === 100 ? 'Perfect memory! 🎉' : p >= 60 ? 'Nice work, keep it up' : 'Tough ones. They will come back soon';
-    const h = `<div class="rc-sc"><div class="ring" style="--p:${p}"><div><b>${ok}/${R.q.length}</b><span>correct</span></div></div><p>${msg}</p><small>🔥 ${live()} day streak</small></div><div class="rc-ls">` +
+    const msg = p === 100 ? tr('Zabardast yaaddasht! 🎉', 'Perfect memory! 🎉') : p >= 60 ? tr('Badhiya, aise hi karte raho', 'Nice work, keep it up') : tr('Mushkil the. Ye jaldi dobara aayenge', 'Tough ones. They will come back soon');
+    const h = `<div class="rc-sc"><div class="ring" style="--p:${p}"><div><b>${ok}/${R.q.length}</b><span>${tr('sahi', 'correct')}</span></div></div><p>${msg}</p><small>🔥 ${live()} ${tr('din ki streak', 'day streak')}</small></div><div class="rc-ls">` +
       R.q.map((q, k) => `<div><span class="m ${R.res[k].ok ? 'ok' : 'no'}">${R.res[k].ok ? '✓' : '✕'}</span><span class="t">${esc(q.type === 'i' ? q.loc + ' · ' + q.name : q.name)}</span><span class="n">${trk() ? gp(R.res[k].l) : ''}</span></div>`).join('') + '</div>';
-    const f = wrong && !R.retry ? `<div class="rc-two e"><button class="rc-gh" data-a="retry">🔁 Retry missed (${wrong})</button><button class="rc-go" data-a="fin">Done</button></div>` : '<button class="rc-go" data-a="fin">Done</button>';
+    const f = wrong && !R.retry ? `<div class="rc-two e"><button class="rc-gh" data-a="retry">🔁 ${tr('Galat wale dobara', 'Retry missed')} (${wrong})</button><button class="rc-go" data-a="fin">${tr('Ho gaya', 'Done')}</button></div>` : `<button class="rc-go" data-a="fin">${tr('Ho gaya', 'Done')}</button>`;
     return { b: h, f };
   }
   function emptyView() {
     const free = pool(true).length;
     const h = statsHTML() + (!movList.length
-      ? '<div class="rc-e"><div class="big">📒</div><b>No ledger data yet</b>Upload a ledger from Download &amp; Upload → Ledger. Slow and non moving items will appear here.</div>'
-      : '<div class="rc-e"><div class="big">🎉</div><b>All caught up</b>No items are due right now.<br>' + (free ? 'You can still practice any time.' : 'Check back tomorrow.') + '</div>');
-    return { b: h, f: free ? '<button class="rc-go" data-a="free">🎲 Free practice</button>' : '' };
+      ? `<div class="rc-e"><div class="big">📒</div><b>${tr('Abhi ledger data nahi hai', 'No ledger data yet')}</b>${tr('Download &amp; Upload → Ledger se ledger upload karo. Slow aur non moving items yahan dikhenge.', 'Upload a ledger from Download &amp; Upload → Ledger. Slow and non moving items will appear here.')}</div>`
+      : `<div class="rc-e"><div class="big">🎉</div><b>${tr('Sab ho gaya', 'All caught up')}</b>${tr('Abhi koi item due nahi hai.', 'No items are due right now.')}<br>${free ? tr('Practice kabhi bhi kar sakte ho.', 'You can still practice any time.') : tr('Kal dobara dekhna.', 'Check back tomorrow.')}</div>`);
+    return { b: h, f: free ? '<button class="rc-go" data-a="free">🎲 ' + tr('Free practice karo', 'Free practice') + '</button>' : '' };
   }
   const drillView = () => (!R || !R.q.length) ? emptyView() : R.i >= R.q.length ? doneView() : qView();
 
