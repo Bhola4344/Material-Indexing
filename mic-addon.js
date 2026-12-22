@@ -17,8 +17,7 @@
 
   /* ── sunne ke baad item master se milakar sahi karo ── */
   // yahan apne hisaab se jodo: 'jo galat likhta hai': 'sahi shabd'
-  const ALIAS = { baring: 'bearing', wearing: 'bearing', belting: 'belt', walve: 'valve', wall: 'valve',
-    bering: 'bearing', beering: 'bearing', kapling: 'coupling', copling: 'coupling', gasgit: 'gasket', sencer: 'sensor', waser: 'washer' };
+  const ALIAS = { baring: 'bearing', wearing: 'bearing', belting: 'belt', walve: 'valve', wall: 'valve' };
   const FILL = new Set(['search', 'dikhao', 'dikha', 'chahiye', 'wala', 'wali', 'please', 'ka', 'ki', 'ke', 'hai', 'karo']);
   const NUM = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
     ek: 1, teen: 3, char: 4, chaar: 4, paanch: 5, panch: 5, che: 6, chhe: 6, saat: 7, aath: 8, nau: 9,
