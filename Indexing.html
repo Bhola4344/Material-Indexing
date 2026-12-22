@@ -1923,23 +1923,30 @@ body.loading .header-stripe::before {
 .user-area > * { flex-shrink: 0; }
 @media (max-width: 480px) {
   .header-top { padding: 12px 10px 0; }
-  .user-area { gap: 4px; }
+  .user-area { gap: 7px; }
 
   /* header ke sab button ek size */
   .user-area > button,
   #bellBtn {
-    width: 30px !important;
-    height: 30px !important;
+    width: 34px !important;
+    height: 34px !important;
     padding: 0 !important;
+    border-radius: 10px !important;
+    font-size: 18px !important;   /* emoji icon (Brain Storm) */
   }
+
+  /* andar ke svg icon */
+  .user-area > button svg,
+  #bellBtn svg { width: 18px; height: 18px; }
 
   /* user: sirf initials */
   #meChip { padding: 2px; }
+  #meChip i { width: 28px; height: 28px; font-size: 11.5px; }
   #meN { display: none; }
 
   /* logout: sirf icon */
   #logoutBtn .lg-tx { display: none; }
-  #logoutBtn svg { width: 15px; height: 15px; }
+  #logoutBtn svg { width: 17px; height: 17px; }
 }
 @media (max-width: 340px) {
   .logo-text { display: none; }
