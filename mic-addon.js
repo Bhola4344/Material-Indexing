@@ -282,6 +282,7 @@
     const [FR, TO] = $$('.gp-s');
     let pending = null;   // search hua item, abhi add nahi: {qty, from, to}
     let last = null;      // abhi abhi add hua item
+    let waiting = false;   // "naya" bol diya, ab item ka naam aana hai
     let noAuto = false, snap = null, on = false, rec = null, quiet = 0;
     const hint = Q.placeholder;
 
@@ -364,11 +365,17 @@
     const N = '(\\d+(?:\\.\\d+)?|' + Object.keys(WORDS).join('|') + ')';
     const val = w => (w in WORDS ? WORDS[w] : +w);
 
-    const IT = '(?:items?|itam|aitem|aitam|iten|atom)';
-    const NEW = new RegExp('\\b(?:(?:(?:add|ad|aid|ed|and)\\s+)?(?:new|naya|nayaa|nya|naiya|neya|niya|nayi|next|agla|agala)(?:\\s+(?:wala\\s+)?' + IT + ')?' +
-      '|(?:dusra|doosra|dusara|doosara|dusre|another|second)\\s+' + IT +
-      '|(?:(?:ek|aik|1|one)\\s+(?:aur|or|our)|(?:aur|or)\\s+(?:ek|aik|1|one))(?!\\s*(?:series|seris|siris))(?:\\s+' + IT + ')?' +
-      '|(?:add|ad)\\s+' + IT + ')\\b', 'g');
+    /* ── Gate Pass ke voice rules ── */
+    // naya item sirf inse search hoga: naya / new / add new / add naya / search naya
+    const NEW = /\b(?:(?:add|ad|aid|and|ed|search|serch|sarch|surch)\s+(?:a\s+)?)?(?:new|neu|knew|naya|nayaa|nya|naiya|neya|niya|nia|nayi|naye)\b(?:\s+(?:items?|itam|aitem|aitam|iten|atom)\b)?/g;
+    // poora form saaf: clear / reset (akela bhi), delete / remove ke saath "all / sab / form" zaroori
+    const CLR = '(?:clear|cleer|clare|clar|claer|cler|klear|kleer|klier|clean|reset|re set|riset|resat)';
+    const DEL = '(?:delete|delet|dilit|dilet|delit|remove|hatao|hata)';
+    const ALL = '(?:all|aal|ol|oll|hall|sab|sara|saara|pura|poora|form|from|farm|list)';
+    const TAIL = '(?:\\s+(?:' + ALL + '|kar|karo|kardo|karde|kare|kr|do|de|dijiye|item|items))*';
+    const CLEAR = new RegExp('^(?:ok\\s+)?(?:(?:' + ALL + '|item|items)\\s+)*(?:' + CLR + TAIL + '|' + DEL + TAIL + '\\s+' + ALL + TAIL + ')$');
+    const ALL_DEL = new RegExp('^(?:ok\\s+)?(?:' + ALL + '\\s+)+(?:item\\s+|items\\s+)?' + DEL + TAIL + '$');
+    const isClear = t => { const x = t.toLowerCase().replace(/[.?!,\-]+/g, ' ').replace(/\s+/g, ' ').trim(); return CLEAR.test(x) || ALL_DEL.test(x); };
 
     /* location sirf teen: N001 (main store), N004 (C34, sub store), N007 (C3) */
     const C = '\\b(?:c|see|sea|si)\\s*';
@@ -431,9 +438,10 @@
       // naya item bolne ke saare tareeke: ye item ka naam nahi hai
       const fresh = () => { v.fresh = true; return ' '; };
       s = s.replace(/\b(?:aik|eik)\b/g, 'ek');          // "ek" sirf qty hai
+      s = s.replace(/\b(?:search|serch|sarch|surch)\b(?!\s+(?:a\s+)?(?:new|naya))/g, ' ');
       s = s.replace(NEW, fresh)
         .replace(/\bset\s+(?:karo|kar do|kardo|ho\s*(?:jaye|jaaye|jao|gaya))\b/g, ' ')
-        .replace(/\b(?:(?:add|ad|aid)(?:\s+kar(?:o| do)?|\s+kardo)?|ok|okay|haan|yes|done|(?:theek|thik|thick|sahi)(?:\s+hai)?)\b/g, () => { v.add = true; return ' '; })
+        .replace(/\b(?:(?:add|ad|aid)(?:\s+kar(?:o| do)?|\s+kardo)?|ok|okk|oke|okey|okay|haan|yes|done|(?:theek|thik|thick|sahi)(?:\s+hai)?)\b/g, () => { v.add = true; return ' '; })
         .replace(/\b(?:bhej(?:na|o| do)?|kar do|kardo|karo)\b/g, ' ');
       if (v.qty != null || v.from || v.to) s = s.replace(/\b(?:set|ho|jaye|jaaye|jao|location|store|kar|rakho|lagao|bhi|and|hai)\b/g, ' ');
       s = s.replace(/\s+/g, ' ').trim()
@@ -442,8 +450,9 @@
       if (/^(?:bas|band|band ho jao|stop|mic band)$/.test(s)) v.cmd = 'stop';
       else if (/^(?:nahi|nahin|no|galat|cancel|hatao|hata do|remove|delete)(?: hai)?$/.test(s)) v.cmd = 'cancel';
       else {
-        const p = ['pehla|pehle wala|pahla|first', 'dusra|doosra|second', 'teesra|tisra|third', 'chautha|fourth']
-          .findIndex(x => new RegExp('^(?:' + x + ')(?: wala)?$').test(s));
+        const p = ['pehla|pehle|pahla|first|number (?:1|one|ek)', 'dusra|doosra|dusara|doosara|dusre|second|number (?:2|two|do)',
+          'teesra|tisra|thisra|tisara|teesara|teesre|third|number (?:3|three|teen)', 'chautha|chotha|fourth|number (?:4|four|char)']
+          .findIndex(x => new RegExp('^(?:' + x + ')(?: (?:wala|number|no|item|select))*$').test(s));
         if (p >= 0) v.pos = p;
       }
       // "1816 3 series" ko "3 series 1816"
@@ -458,23 +467,58 @@
       else say('List me wo number nahi hai');
     }
 
+    /* "person name amit kumar" → naam wala box */
+    const PERSON = /^(?:(?:ok|add)\s+)?(?:person|persan|persen|parson|pearson|prson|pershan|purson)(?:s)?(?:\s*(?:ka|ke))?(?:\s*(?:name|nem|neme|naam|nam))?(?![a-z])\s*(.*)$/i;
+    let waitName = false;   // sirf "person name" bola, naam agli baar aayega
+    function personBox() {
+      const all = $$('input').filter(x => !x.closest('.gp-sr,.gp-it') && /^(text|search)?$/.test(x.getAttribute('type') || ''));
+      return all.find(x => /person|name|naam/i.test([x.id, x.name, x.className, x.placeholder, x.getAttribute('aria-label')].join(' '))) || all[0];
+    }
+    function setPerson(raw) {
+      const name = raw.replace(/^(?:(?:is|hai|likho|likh do)\s+)+/i, '').replace(/(?:\s+(?:hai|likho|likh do|likh|set karo|karo|dalo|daal do))+$/i, '')
+        .replace(/[.?!,]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b[a-z]/g, c => c.toUpperCase());
+      waitName = !name;
+      if (!name) return say('Naam bolo');
+      const el = personBox();
+      if (!el) return say('Naam wala box nahi mila');
+      set(el, name, 'input');
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      say('Person: ' + name);
+    }
+
+    // form ke saare item hatao (From, To aur naam waise hi rehte hain)
+    function clearAll() {
+      const total = rows().length;
+      for (let n = total; n > 0 && rows().length; n--) rows()[0].el.querySelector('[data-a="d"]').click();
+      pending = last = null; waiting = waitName = false;
+      set(Q, '', 'input');
+      say(total ? 'Form clear ✓' : 'Form pehle se khali hai');
+    }
+
     function handle(alts) {
+      if (alts.some(isClear)) { waitName = false; return clearAll(); }
+      const person = alts.map(a => a.trim().match(PERSON)).find(Boolean);
+      if (person) return setPerson(person[1]);
+      if (waitName) {
+        if (/^(?:bas|band|stop|cancel|nahi)$/i.test(alts[0])) { waitName = false; if (!/^(?:cancel|nahi)$/i.test(alts[0])) stop(); return; }
+        return setPerson(alts[0]);
+      }
       const all = alts.map(parse);
       const weight = v => 2 * ((v.qty != null) + !!v.from + !!v.to) + !!v.cmd + (v.pos >= 0) + v.add + 2 * v.fresh;
       const v = all.reduce((a, b) => (weight(b) > weight(a) ? b : a));
       if (v.cmd === 'stop') return stop();
       if (v.cmd === 'cancel') return cancel();
 
-      // akela "dusra" jab list saamne na ho = naya item
-      if (v.pos === 1 && !(pending && results().length > 1)) { v.pos = -1; v.fresh = true; }
-      if (v.fresh && !v.item) {
-        pending = last = null;
-        set(Q, '', 'input');
-        if (v.from) setLoc(FR, v.from);
-        if (v.to) setLoc(TO, v.to);
-        if (v.qty != null) pending = { qty: v.qty };
-        say('Naya item bolo');
-        return;
+      if (v.fresh) {
+        waiting = true; pending = last = null;
+        if (!v.item) {
+          set(Q, '', 'input');
+          if (v.from) setLoc(FR, v.from);
+          if (v.to) setLoc(TO, v.to);
+          if (v.qty != null) pending = { qty: v.qty };
+          say('Item ka naam ya number bolo');
+          return;
+        }
       }
 
       // location/qty ke saath bacha hua faltu shabd item nahi hai
@@ -496,34 +540,50 @@
       // From aur To dono bole to upar bhi wahi bhar do (agle items ke liye)
       if (v.from && v.to) [[FR, v.from], [TO, v.to]].forEach(([sel, code]) => { sel.value = optionOf(sel, code) ?? sel.value; });
 
-      if (v.pos >= 0) { Object.assign(pending || {}, extra); if (pending) choose(v.pos); return; }
+      // form me item ho to "naya" bole bina search nahi; khali form me kuch bhi bolo to item search
+      if (v.item && !waiting && rows().length) { say('Naya item ke liye pehle "naya" bolo'); return; }
+
+      // dusra / teesra = list ka wahi number; ok / add = pehla (ya akela) item
+      if (v.pos >= 0 || (v.add && !v.item)) {
+        if (results().length) {
+          waiting = false;
+          pending = Object.assign(pending || {}, extra);
+          choose(Math.max(v.pos, 0));
+        } else if (v.pos < 0 && last && findLast()) { apply(extra); tell(); }
+        else say('Pehle "naya" bolkar item search karo');
+        return;
+      }
 
       if (v.item) {                                   // naya item
         const texts = all.map(x => x.item).filter(Boolean);
-        last = null; pending = null; noAuto = false;
+        last = null; noAuto = false;
+        const held = pending && !v.fresh ? {} : pending || {};   // "naya 5 nag" ki qty yaad rakho
+        pending = null;
         const ui = { showList: gpList, openOne: x => set(Q, x, 'input') };
         if (!numberSearch(texts, ui)) {
           const t = pick(texts);
           if (!t) return;
           set(Q, t, 'input');
         }
-        pending = extra;
-        if ((v.qty != null || v.add) && !noAuto && results().length === 1) choose(0);
-        else if (results().length) say('Suna: ' + alts[0] + ' · ok, qty ya From/To bolo');
+        pending = Object.assign(held, extra);
+        const n = results().length;
+        if (n) waiting = false;
+        if (n && (v.add || (n === 1 && pending.qty != null && !noAuto))) choose(0);
+        else if (n) say('Suna: ' + alts[0] + ' · ok / dusra, qty ya From/To bolo');
         return;
       }
 
       if (pending) {
         Object.assign(pending, extra);
         if (results().length === 1) choose(0);
-        else say(results().length ? 'Pehla / dusra bolo ya tap karo' : 'Item nahi mila, dobara bolo');
+        else say(results().length ? 'Ok / dusra / teesra bolo ya tap karo' : 'Item ka naam bolo');
       } else if (last && findLast()) {
         apply(extra); tell();
       } else if (v.from || v.to) {                    // item se pehle location: upar wale From/To me
         if (v.from) setLoc(FR, v.from);
         if (v.to) setLoc(TO, v.to);
         say('From ' + FR.value + ' → To ' + TO.value);
-      } else say('Pehle item ka naam ya number bolo');
+      } else say('Naya item ke liye "naya" bolo');
     }
 
     function cancel() {
@@ -625,7 +685,7 @@
       if (now === open) return;
       open = now;
       if (open) { stopMain(); if (mobile) timer = setTimeout(start, 400); }
-      else { off(); pending = last = null; DD.style.display = 'none'; }
+      else { off(); pending = last = null; waiting = waitName = false; DD.style.display = 'none'; }
     }
     new MutationObserver(sync).observe(gp, { attributes: true, attributeFilter: ['class'] });
     sync();
