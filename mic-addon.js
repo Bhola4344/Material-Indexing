@@ -24,6 +24,190 @@
 
   const toast = m => { if (typeof showToast === 'function') showToast(m, 'red'); };
 
+  /* ── sunne ke baad item master se milakar sahi karo ── */
+  // yahan apne hisaab se jodo: 'jo galat likhta hai': 'sahi shabd'
+  const ALIAS = { baring: 'bearing', wearing: 'bearing', belting: 'belt', walve: 'valve', wall: 'valve' };
+  const FILL = new Set(['search', 'dikhao', 'dikha', 'chahiye', 'wala', 'wali', 'please', 'ka', 'ki', 'ke', 'hai', 'karo']);
+  const NUM = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
+    ek: 1, teen: 3, char: 4, chaar: 4, paanch: 5, panch: 5, che: 6, chhe: 6, saat: 7, aath: 8, nau: 9,
+    ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
+    twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+
+  let cache = null;
+  function data() {
+    const list = typeof itemMaster !== 'undefined' ? itemMaster : [];
+    if (cache && cache.list === list && cache.len === list.length) return cache;
+    const vocab = new Map();
+    const rows = list.map(i => {
+      const name = String(i.name || '').toLowerCase();
+      (name.match(/[a-z]{3,}/g) || []).forEach(w => vocab.set(w, (vocab.get(w) || 0) + 1));
+      return { flat: name.replace(/[-\s\/]/g, ''), sap: String(i.sap) };
+    });
+    return (cache = { list, len: list.length, vocab, rows });
+  }
+
+  const has = (r, t) => r.flat.includes(t) || r.sap.includes(t);
+  const sound = w => w[0] + w.slice(1).replace(/ph/g, 'f').replace(/ck|q|c/g, 'k').replace(/z/g, 's').replace(/w/g, 'v')
+    .replace(/[aeiouyh]/g, '').replace(/(.)\1+/g, '$1');
+
+  function dist(a, b) {
+    let p = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const c = [i];
+      for (let j = 1; j <= b.length; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      p = c;
+    }
+    return p[b.length];
+  }
+
+  // shabd master me nahi hai to sabse milta-julta shabd
+  function fix(t, d) {
+    if (/\d/.test(t) || t.length < 4 || d.rows.some(r => has(r, t))) return t;
+    let best = t, top = 0;
+    d.vocab.forEach((n, w) => {
+      if (w[0] !== t[0] && sound(w) !== sound(t)) return;
+      if (Math.abs(w.length - t.length) > 2) return;
+      const e = dist(t, w), same = sound(w) === sound(t);
+      if (e > (t.length >= 6 ? 2 : 1) && !(same && e <= 3)) return;
+      const score = 100 - e * 20 + (same ? 15 : 0) + Math.min(n, 10);
+      if (score > top) { top = score; best = w; }
+    });
+    return best;
+  }
+
+  // "six two zero five" → 6205, "s k f" → skf, "double zero" → 00
+  function tokens(text, joinDigits) {
+    const raw = text.toLowerCase().replace(/(\d),(?=\d)/g, '$1').replace(/[.?!,]+(\s|$)/g, ' ').split(/[\s\-]+/).filter(Boolean);
+    const out = [];
+    let prev = '', times = 1;
+    for (let i = 0; i < raw.length; i++) {
+      let w = raw[i], type = '';
+      if (w === 'double' || w === 'triple') { times = w === 'double' ? 2 : 3; continue; }
+      if (FILL.has(w)) continue;
+      w = ALIAS[w] || w;
+      if (w in NUM) {
+        let n = NUM[w];
+        if (n >= 20 && NUM[raw[i + 1]] > 0 && NUM[raw[i + 1]] < 10) n += NUM[raw[++i]];
+        w = String(n); type = 'num';
+      } else if (/^\d+$/.test(w)) type = joinDigits ? 'num' : '';
+      else if (/^[a-z]$/.test(w)) type = 'abc';
+      w = w.repeat(times); times = 1;
+      if (type && type === prev) out[out.length - 1] += w; else out.push(w);
+      prev = type;
+    }
+    return out;
+  }
+
+  // saare alternatives me se wo chuno jo master se sabse achha mile
+  function pick(alts) {
+    const d = data();
+    let best = null;
+    alts.forEach((a, rank) => [true, false].forEach(join => {
+      const t = tokens(a, join).map(x => fix(x, d));
+      if (!t.length) return;
+      let most = 0, count = 0, row = null;
+      d.rows.forEach(r => {
+        const n = t.reduce((s, x) => s + (has(r, x) ? 1 : 0), 0);
+        if (n > most) { most = n; count = 1; row = r; } else if (n && n === most) count++;
+      });
+      const score = (most / t.length) * 1000 + most * 100 + (count ? 10 : 0) - rank;
+      if (!best || score > best.score) best = { score, t, most, row };
+    }));
+    if (!best) return '';
+    // sab shabd ek saath na milein to jo milte hain wahi rakho
+    const t = best.most && best.most < best.t.length ? best.t.filter(x => has(best.row, x)) : best.t;
+    return t.join(' ');
+  }
+
+  /* ── SAP number: "3 series me 21843" → 3000021843, sirf "5065" → har series ── */
+  // "series" ki koi bhi spelling: seris, seried, siris, sirij, serious, ceries...
+  function isSeries(w) {
+    if (/^(cities|siri)$/.test(w)) return true;
+    // master ka apna shabd (jaise servo) series nahi maana jayega
+    return /^(s|sh|c|z)[aeiouy]{1,2}r[a-z]{0,5}$/.test(w) && (w === 'series' || !data().vocab.has(w));
+  }
+  const SNUM = { do: '2', to: '2', tin: '3', tree: '3', free: '3', van: '1' };
+  const SKIP = /\b(?:me|mein|main|may|mai|sap|code|number|item|no)\b/g;
+
+  // sirf number wale bol → ek digit string, warna ''
+  function digitsOf(text) {
+    const t = tokens(text.toLowerCase().replace(SKIP, ' '), true);
+    return t.length && t.every(x => /^\d+$/.test(x)) ? t.join('') : '';
+  }
+
+  function seriesOf(text) {
+    const w = text.toLowerCase().replace(/(\d)(?=[a-z]{3})/g, '$1 ').replace(/([a-z]{3})(?=\d)/g, '$1 ').split(/[\s\-]+/);
+    const at = w.findIndex(isSeries);
+    if (at < 0) return null;
+    let a = w.slice(0, at).join(' '), b = w.slice(at + 1).join(' ');
+    if (!a.trim()) {                       // "series 5 me 11"
+      const q = b.trim().split(/\s+/);
+      a = q.shift() || '';
+      b = q.join(' ');
+    }
+    const head = a.trim().split(/\s+/).map(w => SNUM[w] || w).join(' ');
+    const pre = digitsOf(head), num = digitsOf(b);
+    if (!/^[1-9]\d?$/.test(pre) || !num || pre.length + num.length > 10) return null;
+    return { sap: pre + num.padStart(10 - pre.length, '0'), num };
+  }
+
+  // series (1 ya 2 digit) + zero + bola hua number
+  function sameNumber(list, num) {
+    const n = num.replace(/^0+(?=\d)/, '');
+    return list.filter(i => {
+      const sap = String(i.sap).trim();
+      return sap.length === 10 && sap.endsWith(n) && /^[1-9]\d?0+$/.test(sap.slice(0, 10 - n.length));
+    });
+  }
+
+  function showList(items, query) {
+    box.value = query;
+    document.getElementById('clearSearch').classList.add('visible');
+    resetToEmptyState();
+    openDropdown(items.slice(0, 25), query);
+  }
+
+  function openOne(sap) {
+    box.value = sap;
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  // number wala bol tha to yahin sambhal lo, warna false
+  function numberSearch(alts) {
+    const list = typeof itemMaster !== 'undefined' ? itemMaster : [];
+    if (!list.length) return false;
+    const exists = sap => list.some(i => String(i.sap).trim() === sap);
+
+    const ser = alts.map(seriesOf).filter(Boolean);
+    if (ser.length) {
+      const hit = ser.find(x => exists(x.sap));
+      if (hit) { openOne(hit.sap); say('SAP ' + hit.sap); return true; }
+      showList(sameNumber(list, ser[0].num), ser[0].sap);
+      say(ser[0].sap + ' master me nahi hai');
+      return true;
+    }
+
+    const nums = alts.map(digitsOf).filter(Boolean);
+    if (!nums.length) return false;
+    const full = nums.find(n => n.length === 10 && exists(n));
+    if (full) { openOne(full); say('SAP ' + full); return true; }
+
+    // pehle wo andaaza jiska SAP ya description master me mile
+    const look = n => {
+      const bySap = sameNumber(list, n);
+      const re = new RegExp('(^|\\D)' + n + '(\\D|$)');
+      const byName = list.filter(i => !bySap.includes(i) && re.test(String(i.name)));
+      return bySap.concat(byName);
+    };
+    const num = nums.find(n => look(n).length) || nums[0];
+    const found = look(num);
+    if (found.length === 1) { openOne(String(found[0].sap).trim()); say('SAP ' + found[0].sap); }
+    else { showList(found, num); say(num + ': ' + found.length + ' item mile'); }
+    return true;
+  }
+
+  const say = m => { if (typeof showToast === 'function') showToast(m, 'blue'); };
+
   function done() {
     rec = null;
     btn.classList.remove('live');
@@ -42,16 +226,18 @@
     box.blur();
     rec = new SR();
     rec.lang = 'en-IN';
-    rec.interimResults = false;
+    rec.interimResults = true;
+    rec.maxAlternatives = 5;
     rec.onresult = ev => {
-      let text = ev.results[0][0].transcript.trim().replace(/[.?!]+$/, '');
-      const digits = text.replace(/[\s,\-]/g, '');
-      if (/^\d+$/.test(digits)) {
-        text = digits;
-      }
+      const res = ev.results[0];
+      if (!res.isFinal) { box.placeholder = res[0].transcript; return; }
+      const alts = Array.from(res, x => x.transcript.trim()).filter(Boolean);
+      if (numberSearch(alts)) return;
+      const text = pick(alts);
       if (!text) return;
       box.value = text;
       box.dispatchEvent(new Event('input', { bubbles: true }));
+      if (typeof showToast === 'function') showToast('Suna: ' + alts[0] + (text !== alts[0].toLowerCase() ? ' → ' + text : ''), 'blue');
     };
     rec.onerror = ev => {
       if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') toast('Mic ki permission do');
