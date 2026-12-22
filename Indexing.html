@@ -3455,6 +3455,11 @@ body.loading .upload-zone { opacity: 0.45; }
           <div class="b"><small>Non Moving</small><input type="number" id="lgNon" value="180" min="1" inputmode="numeric"><span>days over</span></div>
           <div class="c"><small>Dead Stock</small><input type="number" id="lgDead" value="365" min="1" inputmode="numeric"><span>days over</span></div>
         </div>
+<label class="sw-row" style="margin:8px 0 0">
+  <input type="checkbox" id="lgAutoLv">
+  <span class="t"><b>Auto update Min / Max</b><small>Alert wale items ke levels naye ledger se save honge</small></span>
+  <span class="k"></span>
+</label>
       </div>
     </div>
   </div>
@@ -4790,6 +4795,47 @@ function resetLedgerUpload() {
   document.querySelectorAll('#lgStepsList .step').forEach(s => s.classList.remove('active', 'done'));
   document.getElementById('ledgerUploadFile').value = '';
 }
+const lgAutoEl = document.getElementById('lgAutoLv');
+lgAutoEl.checked = localStorage.getItem('lgAutoLv') === '1';
+lgAutoEl.onchange = () => localStorage.setItem('lgAutoLv', lgAutoEl.checked ? '1' : '0');
+
+async function amAutoSave(agg, gMin, gMax) {
+  if (!lgAutoEl.checked || !can('alert')) return;
+  const box = document.createElement('div');
+  box.textContent = '⏳ Min/Max update ho rahe hain…';
+  document.getElementById('lgResultMsg').appendChild(box);
+
+  await loadLevels();   // sheet se latest alerts
+  const days = Math.max(7, Math.round((gMax - gMin) / 86400000) + 1);
+  const start = Date.now();
+  let total = 0, done = 0;
+
+  Object.keys(levelsMap).forEach(sap => {
+    if (!agg[sap]) return;                 // ledger me nahi, to purana hi rahega
+    const pd = Math.round(agg[sap].qty / days * 1000) / 1000;
+    const old = levelsMap[sap];
+    const min = Math.ceil(pd * 7);
+    const reorder = Math.ceil(pd * 10) + min;
+    const max = reorder + Math.ceil(pd * 30);
+    if (min === old.min && reorder === old.reorder && max === old.max) return;
+    total++;
+    pushLevels(sap, { ...old, min, reorder, max, ts: Date.now() });
+    binQueue.then(() => { box.textContent = '⏳ Min/Max save: ' + (++done) + ' / ' + total + ' (app band mat karo)'; });
+  });
+
+  if (!total) { box.textContent = 'Min/Max: koi badlav nahi'; return; }
+  renderStats();
+  if (currentItem && !document.getElementById('alMin')) renderAlertBox();
+  await binQueue;
+
+  try {   // sheet se confirm karo
+    const rows = await fetch(`${API}?action=getLevels`).then(r => r.json());
+    const ok = rows.filter(r => Number(r.ts) >= start).length;
+    box.textContent = (ok >= total ? '✅ ' : '⚠️ ') + 'Min/Max sheet me update: ' + Math.min(ok, total) + ' / ' + total;
+  } catch (e) {
+    box.textContent = '⚠️ Min/Max bheje gaye, par sheet se confirm nahi hua';
+  }
+}
 
 function handleLedgerUpload(input) {
   const file = input.files[0];
@@ -4909,6 +4955,7 @@ function handleLedgerUpload(input) {
 
       if (res && res.status === 'ok') lgFinishSuccess(total, rows.length, skipped, msg);
       else lgFinishError('Sheet me save confirm nahi hua. Data is device par saved hai, thodi der baad dobara upload karein.');
+      await amAutoSave(agg, gMin, gMax);
     } catch (err) {
       console.error(err);
       lgFinishError('File process nahi ho payi.');
@@ -11990,7 +12037,8 @@ function handleOtherStockUpload(input) {
 }
 </script>
 <script src="recall-addon.js"></script>   <!-- Quize -->
-  <script src="mic-addon.js"></script>   <!-- Mic search -->
+<script src="mic-addon.js"></script>   <!-- Mic search -->
+<script src="theme-addon.js"></script>   <!-- Theme -->
 </body>
 
 </html>
