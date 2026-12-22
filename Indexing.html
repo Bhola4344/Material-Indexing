@@ -1921,11 +1921,28 @@ body.loading .header-stripe::before {
 #adminBtn:active { border-color: var(--accent); background: rgba(37,99,235,.06); }
 
 .user-area > * { flex-shrink: 0; }
-@media (max-width: 400px) {
-  #meChip { display: none; }
-}
 @media (max-width: 480px) {
-  .user-area { gap: 6px; }
+  .header-top { padding: 12px 10px 0; }
+  .user-area { gap: 4px; }
+
+  /* header ke sab button ek size */
+  .user-area > button,
+  #bellBtn {
+    width: 30px !important;
+    height: 30px !important;
+    padding: 0 !important;
+  }
+
+  /* user: sirf initials */
+  #meChip { padding: 2px; }
+  #meN { display: none; }
+
+  /* logout: sirf icon */
+  #logoutBtn .lg-tx { display: none; }
+  #logoutBtn svg { width: 15px; height: 15px; }
+}
+@media (max-width: 340px) {
+  .logo-text { display: none; }
 }
 body.loading .btn-dl,
 body.loading .upload-zone { opacity: 0.45; }
@@ -3240,7 +3257,7 @@ body.loading .upload-zone { opacity: 0.45; }
 
   <div id="meChip"><i id="meI">G</i><span id="meN">Guest</span></div>
   <button class="hb out" id="logoutBtn" onclick="logout()">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg>Logout
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg><span class="lg-tx">Logout</span>
   </button>
 </div>
       </div>
