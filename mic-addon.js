@@ -1,26 +1,17 @@
-/* Main search box ke liye mic (voice search) addon */
+/* Main search aur Gate Pass search ke liye mic (voice search) addon */
 (function () {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const box = document.getElementById('searchBox');
-  const scan = document.getElementById('scanBtn');
-  if (!box || !scan || document.getElementById('micBtn')) return;
+  if (document.getElementById('micBtn')) return;
 
   const style = document.createElement('style');
   style.textContent =
     '#micBtn{position:absolute;right:40px;top:50%;transform:translateY(-50%);width:30px;height:30px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--accent);display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .15s,color .15s}' +
     '#micBtn:active{transform:translateY(-50%) scale(.9)}#micBtn.live{color:var(--red)}#micBtn svg{width:19px;height:19px}' +
-    '#searchWrap #clearSearch{right:74px}#searchWrap #searchBox{padding-right:74px}#searchWrap #searchBox:not(:placeholder-shown){padding-right:104px}#searchWrap #searchBox::placeholder{font-size:15px}';
+    '#searchWrap #clearSearch{right:74px}#searchWrap #searchBox{padding-right:74px}#searchWrap #searchBox:not(:placeholder-shown){padding-right:104px}#searchWrap #searchBox::placeholder{font-size:15px}' +
+    '#gpOv .gp-sr button.gp-mic{right:42px}#gpOv .gp-sr button.gp-mic.live{color:var(--red)}#gpOv .gp-sr input{padding-right:80px}';
   document.head.appendChild(style);
 
-  const btn = document.createElement('button');
-  btn.id = 'micBtn';
-  btn.type = 'button';
-  btn.setAttribute('aria-label', 'Speak to search');
-  btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
-  scan.parentNode.insertBefore(btn, scan);
-
-  const hint = box.placeholder;
-  let rec = null;
+  const MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
 
   const toast = m => { if (typeof showToast === 'function') showToast(m, 'red'); };
 
@@ -160,20 +151,8 @@
     });
   }
 
-  function showList(items, query) {
-    box.value = query;
-    document.getElementById('clearSearch').classList.add('visible');
-    resetToEmptyState();
-    openDropdown(items.slice(0, 25), query);
-  }
-
-  function openOne(sap) {
-    box.value = sap;
-    box.dispatchEvent(new Event('input', { bubbles: true }));
-  }
-
   // number wala bol tha to yahin sambhal lo, warna false
-  function numberSearch(alts) {
+  function numberSearch(alts, ui) {
     const list = typeof itemMaster !== 'undefined' ? itemMaster : [];
     if (!list.length) return false;
     const exists = sap => list.some(i => String(i.sap).trim() === sap);
@@ -181,8 +160,8 @@
     const ser = alts.map(seriesOf).filter(Boolean);
     if (ser.length) {
       const hit = ser.find(x => exists(x.sap));
-      if (hit) { openOne(hit.sap); say('SAP ' + hit.sap); return true; }
-      showList(sameNumber(list, ser[0].num), ser[0].sap);
+      if (hit) { ui.openOne(hit.sap); say('SAP ' + hit.sap); return true; }
+      ui.showList(sameNumber(list, ser[0].num), ser[0].sap);
       say(ser[0].sap + ' master me nahi hai');
       return true;
     }
@@ -190,7 +169,7 @@
     const nums = alts.map(digitsOf).filter(Boolean);
     if (!nums.length) return false;
     const full = nums.find(n => n.length === 10 && exists(n));
-    if (full) { openOne(full); say('SAP ' + full); return true; }
+    if (full) { ui.openOne(full); say('SAP ' + full); return true; }
 
     // pehle wo andaaza jiska SAP ya description master me mile
     const look = n => {
@@ -201,65 +180,333 @@
     };
     const num = nums.find(n => look(n).length) || nums[0];
     const found = look(num);
-    if (found.length === 1) { openOne(String(found[0].sap).trim()); say('SAP ' + found[0].sap); }
-    else { showList(found, num); say(num + ': ' + found.length + ' item mile'); }
+    if (found.length === 1) { ui.openOne(String(found[0].sap).trim()); say('SAP ' + found[0].sap); }
+    else { ui.showList(found, num); say(num + ': ' + found.length + ' item mile'); }
     return true;
   }
 
   const say = m => { if (typeof showToast === 'function') showToast(m, 'blue'); };
 
-  function done() {
-    rec = null;
-    btn.classList.remove('live');
-    box.placeholder = hint;
+  // ek search box par mic lagao; showList batata hai ki number wali list kahan dikhani hai
+  function addMic(box, scan, showList, setup) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    setup(btn);
+    btn.setAttribute('aria-label', 'Speak to search');
+    btn.innerHTML = MIC;
+    scan.parentNode.insertBefore(btn, scan);
+
+    const hint = box.placeholder;
+    let rec = null;
+    const type = v => { box.value = v; box.dispatchEvent(new Event('input', { bubbles: true })); };
+    const ui = { showList, openOne: type };
+
+    function done() {
+      rec = null;
+      btn.classList.remove('live');
+      box.placeholder = hint;
+    }
+
+    function stop() {
+      if (!rec) return;
+      rec.onresult = rec.onerror = rec.onend = null;
+      try { rec.abort(); } catch (e) {}
+      done();
+    }
+
+    function start() {
+      if (!SR) { toast('Is browser me voice search nahi chalta, Chrome me kholo'); return; }
+      box.blur();
+      rec = new SR();
+      rec.lang = 'en-IN';
+      rec.interimResults = true;
+      rec.maxAlternatives = 5;
+      rec.onresult = ev => {
+        const res = ev.results[0];
+        if (!res.isFinal) { box.placeholder = res[0].transcript; return; }
+        const alts = Array.from(res, x => x.transcript.trim()).filter(Boolean);
+        if (numberSearch(alts, ui)) return;
+        const text = pick(alts);
+        if (!text) return;
+        type(text);
+        if (typeof showToast === 'function') showToast('Suna: ' + alts[0] + (text !== alts[0].toLowerCase() ? ' → ' + text : ''), 'blue');
+      };
+      rec.onerror = ev => {
+        if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') toast('Mic ki permission do');
+        else if (ev.error === 'no-speech') toast('Awaaz nahi aayi, dobara bolo');
+        else if (ev.error !== 'aborted') toast('Mic me dikkat: ' + ev.error);
+      };
+      rec.onend = done;
+      try {
+        rec.start();
+        btn.classList.add('live');
+        type('');
+        box.placeholder = 'Sun raha hoon…';
+      } catch (e) { done(); }
+    }
+
+    btn.addEventListener('click', () => (rec ? stop() : start()));
+    scan.addEventListener('click', stop);
+    box.addEventListener('focus', stop);
+    return stop;
   }
 
-  function stop() {
-    if (!rec) return;
-    rec.onresult = rec.onerror = rec.onend = null;
-    try { rec.abort(); } catch (e) {}
-    done();
+  /* ── main search ── */
+  const box = document.getElementById('searchBox');
+  const scan = document.getElementById('scanBtn');
+  if (box && scan) {
+    addMic(box, scan, (items, query) => {
+      box.value = query;
+      document.getElementById('clearSearch').classList.add('visible');
+      resetToEmptyState();
+      openDropdown(items.slice(0, 25), query);
+    }, btn => { btn.id = 'micBtn'; });
+
+    // awaaz se search me box focus me nahi hota, isliye bahar tap par list yahan se band hoti hai
+    document.addEventListener('pointerdown', e => {
+      if (document.activeElement !== box && !e.target.closest('#dropdown,#searchWrap') && typeof closeDropdown === 'function') closeDropdown();
+    });
   }
 
-  function start() {
-    if (!SR) { toast('Is browser me voice search nahi chalta, Chrome me kholo'); return; }
-    box.blur();
-    rec = new SR();
-    rec.lang = 'en-IN';
-    rec.interimResults = true;
-    rec.maxAlternatives = 5;
-    rec.onresult = ev => {
-      const res = ev.results[0];
-      if (!res.isFinal) { box.placeholder = res[0].transcript; return; }
-      const alts = Array.from(res, x => x.transcript.trim()).filter(Boolean);
-      if (numberSearch(alts)) return;
-      const text = pick(alts);
-      if (!text) return;
-      box.value = text;
-      box.dispatchEvent(new Event('input', { bubbles: true }));
-      if (typeof showToast === 'function') showToast('Suna: ' + alts[0] + (text !== alts[0].toLowerCase() ? ' → ' + text : ''), 'blue');
+  /* ── gate pass search: item + qty + From/To, bol kar ──
+     Indexing ko chhede bina: list ke row par click aur fields me value daal kar */
+  const gp = document.getElementById('gpOv');
+  const Q = gp && gp.querySelector('.gp-sr input');
+  const SC = gp && gp.querySelector('.gp-sr button');
+  const DD = document.querySelector('.gp-dd');
+  if (Q && SC && DD) gatePass();
+
+  function gatePass() {
+    const $$ = s => Array.from(gp.querySelectorAll(s));
+    const [FR, TO] = $$('.gp-s');
+    let pending = null;   // search hua item, abhi add nahi: {qty, from, to}
+    let last = null;      // abhi abhi add hua item
+    let noAuto = false, snap = null, on = false, rec = null, quiet = 0;
+    const hint = Q.placeholder;
+
+    const rows = () => $$('.gp-it').map(el => {
+      const [f, t] = el.querySelectorAll('.gp-rt select');
+      return { el, sap: el.querySelector('.gp-sap').textContent.trim(), f, t, q: el.querySelector('.gp-q input') };
+    });
+    const set = (field, value, type) => { field.value = value; field.dispatchEvent(new Event(type, { bubbles: true })); };
+    const results = () => DD.style.display === 'none' && !pending ? [] : Array.from(DD.querySelectorAll('.dd-item'));
+    const tell = () => {
+      const r = last && findLast();
+      if (r) say(r.el.querySelector('.gp-n').textContent + ' · qty ' + r.q.value + ' · ' + r.f.value + ' → ' + r.t.value);
     };
-    rec.onerror = ev => {
-      if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') toast('Mic ki permission do');
-      else if (ev.error === 'no-speech') toast('Awaaz nahi aayi, dobara bolo');
-      else if (ev.error !== 'aborted') toast('Mic me dikkat: ' + ev.error);
-    };
-    rec.onend = done;
-    try {
-      rec.start();
+    const findLast = () => rows().find(r => r.sap === last.sap && r.f.value === last.f && r.t.value === last.t);
+
+    function apply(r, v) {
+      if (v.qty != null) set(r.q, Math.round((last.base + v.qty) * 1000) / 1000, 'input');
+      if (v.from) set(r.f, v.from, 'change');
+      if (v.to) set(r.t, v.to, 'change');
+      last.f = r.f.value; last.t = r.t.value;
+    }
+
+    // list par tap ho ya mic se click: add se pehle aur baad me
+    DD.addEventListener('click', e => {
+      if (!e.target.closest('.dd-item')) return;
+      const v = pending || {};
+      snap = { v, old: rows().map(r => +r.q.value), f: FR.value, t: TO.value };
+      if (v.from) FR.value = v.from;
+      if (v.to) TO.value = v.to;
+    }, true);
+    DD.addEventListener('click', () => {
+      if (!snap) return;
+      const { v, old, f, t } = snap;
+      snap = null; FR.value = f; TO.value = t; pending = null;
+      const now = rows();
+      const i = now.length > old.length ? now.length - 1 : now.findIndex((r, k) => +r.q.value !== old[k]);
+      if (i < 0) return;
+      const r = now[i];
+      last = { sap: r.sap, f: r.f.value, t: r.t.value, base: old[i] || 0, merged: i < old.length };
+      apply(r, v);
+      tell();
+    });
+
+    function gpList(items, query) {
+      const q = String(query);
+      const full = itemMaster;
+      const exact = items.every(i => String(i.sap).includes(q) || String(i.name).includes(q));
+      noAuto = !exact;                    // bola hua series wala SAP master me nahi
+      try {
+        itemMaster = items.slice(0, 25);
+        set(Q, exact ? q : q.replace(/^[1-9]\d?0+/, ''), 'input');
+      } finally { itemMaster = full; }
+    }
+
+    /* ── bola hua samajhna ── */
+    const WORDS = { ...NUM, do: 2, paanch: 5, das: 10, bees: 20, pachas: 50 };
+    const UNIT = 'nag|nug|pcs|pc|piece|pieces|peace|nos|qty|quantity|set|chahiye';
+    const N = '(\\d+(?:\\.\\d+)?|' + Object.keys(WORDS).join('|') + ')';
+    const val = w => (w in WORDS ? WORDS[w] : +w);
+    const LOC = [
+      ['N004', /\b(?:n[\s-]*(?:0|zero|o)*[\s-]*(?:4|four)|(?:c|see|sea|si)[\s-]*(?:34|thirty[\s-]*four|three[\s-]*four|3[\s-]+4))\b/g],
+      ['N007', /\b(?:n[\s-]*(?:0|zero|o)*[\s-]*(?:7|seven)|(?:c|see|sea|si)[\s-]*(?:3|three|tree))\b/g],
+      ['N001', /\b(?:n[\s-]*(?:0|zero|o)*[\s-]*(?:1|one)|(?:main|mein|bada)[\s-]*store|main(?=\s+(?:se|from)\b))\b/g]
+    ];
+
+    function parse(text) {
+      let s = ' ' + text.toLowerCase().replace(/[,?!]+|\.(?!\d)/g, ' ') + ' ';
+      const v = { qty: null, from: '', to: '', add: false, cmd: '', pos: -1 };
+      LOC.forEach(([code, re]) => { s = s.replace(re, ' @' + code + ' '); });
+      s = s.replace(/(@N\d+)\s+(?:2|two|tu|too)\s+(?=@)/g, '$1 to ');
+
+      const w = s.split(/\s+/).filter(Boolean), free = [];
+      for (let i = 0; i < w.length; i++) {
+        if (w[i][0] !== '@') continue;
+        const code = w[i].slice(1), prev = w[i - 1], next = w[i + 1];
+        let side = '';
+        if (prev === 'from' || /^(se|from)$/.test(next)) side = 'from';
+        else if (prev === 'to' || /^(ko|me|mein|main|tak|bhejna|bhejo)$/.test(next)) side = 'to';
+        else if (next === 'to' && w.slice(i + 2).some(x => x[0] === '@')) side = 'from';
+        if (side) v[side] = code; else free.push(code);
+        if (/^(se|from|ko|me|mein|main|tak|to)$/.test(next)) w[i + 1] = '';
+        if (/^(from|to)$/.test(prev)) w[i - 1] = '';
+        w[i] = '';
+      }
+      free.forEach(code => {
+        if (free.length > 1 && !v.from) v.from = code; else if (!v.to) v.to = code; else v.from = code;
+      });
+      s = ' ' + w.filter(Boolean).join(' ') + ' ';
+
+      const take = re => { s = s.replace(re, (m, n) => { v.qty = val(n); return ' '; }); };
+      take(new RegExp('\\b(?:qty|quantity|qnty|q t y|cutie)\\s*' + N + '\\b(?:\\s*(?:' + UNIT + ')\\b)?'));
+      if (v.qty == null) take(new RegExp('\\b(?=(?:\\d{1,3}|[a-z]+)\\b)' + N + '\\s*(?:' + UNIT + ')\\b'));
+
+      s = s.replace(/\b(?:add(?:\s+kar(?:o| do)?|\s+kardo)?|ok|okay|haan|yes|done|(?:theek|thik|thick|sahi)(?:\s+hai)?)\b/g, () => { v.add = true; return ' '; })
+        .replace(/\b(?:bhej(?:na|o| do)?|kar do|kardo|karo)\b/g, ' ').replace(/\s+/g, ' ').trim()
+        .replace(/^(?:(?:aur|phir|fir|se|ko|to)\b\s*)+|(?:\s*\b(?:aur|phir|fir|se|ko|to|me|mein|wala))+$/g, '').trim();
+
+      if (/^(?:bas|band|band ho jao|stop|mic band)$/.test(s)) v.cmd = 'stop';
+      else if (/^(?:nahi|nahin|no|galat|cancel|hatao|hata do|remove|delete)(?: hai)?$/.test(s)) v.cmd = 'cancel';
+      else {
+        const p = ['pehla|pehle wala|pahla|first', 'dusra|doosra|second', 'teesra|tisra|third', 'chautha|fourth']
+          .findIndex(x => new RegExp('^(?:' + x + ')(?: wala)?$').test(s));
+        if (p >= 0) v.pos = p;
+      }
+      // "1816 3 series" ko "3 series 1816"
+      s = s.replace(/^(\d{3,})\s+(\d{1,2})\s*(?:ke\s+)?(?:series|seris|siris)$/, '$2 series $1');
+      v.item = v.cmd || v.pos >= 0 ? '' : s;
+      return v;
+    }
+
+    function choose(k) {
+      const list = results();
+      if (list[k]) list[k].click();
+      else say('List me wo number nahi hai');
+    }
+
+    function handle(alts) {
+      const all = alts.map(parse);
+      const weight = v => (v.qty != null) + !!v.from + !!v.to + !!v.cmd + (v.pos >= 0);
+      const v = all.reduce((a, b) => (weight(b) > weight(a) ? b : a));
+      if (v.cmd === 'stop') return stop();
+      if (v.cmd === 'cancel') return cancel();
+
+      // sirf chhota number = qty (jab koi item saamne ho)
+      if (v.qty == null && (pending || last)) {
+        const w = v.item;
+        if (w in WORDS || /^\d{1,3}(\.\d+)?$/.test(w)) { v.qty = val(w); v.item = ''; }
+      }
+      const extra = {};
+      if (v.qty != null) extra.qty = v.qty;
+      if (v.from) extra.from = v.from;
+      if (v.to) extra.to = v.to;
+
+      if (v.pos >= 0) { Object.assign(pending || {}, extra); if (pending) choose(v.pos); return; }
+
+      if (v.item) {                                   // naya item
+        const texts = all.map(x => x.item).filter(Boolean);
+        last = null; pending = null; noAuto = false;
+        const ui = { showList: gpList, openOne: x => set(Q, x, 'input') };
+        if (!numberSearch(texts, ui)) {
+          const t = pick(texts);
+          if (!t) return;
+          set(Q, t, 'input');
+        }
+        pending = extra;
+        if ((v.qty != null || v.add) && !noAuto && results().length === 1) choose(0);
+        else if (results().length) say('Suna: ' + alts[0] + ' · ok, qty ya From/To bolo');
+        return;
+      }
+
+      if (pending) {
+        Object.assign(pending, extra);
+        if (results().length === 1) choose(0);
+        else say(results().length ? 'Pehla / dusra bolo ya tap karo' : 'Item nahi mila, dobara bolo');
+      } else if (last) {
+        const r = findLast();
+        if (r) { apply(r, extra); tell(); }
+      } else say('Pehle item ka naam ya number bolo');
+    }
+
+    function cancel() {
+      if (pending) { pending = null; set(Q, '', 'input'); say('Cancel ✓'); return; }
+      const r = last && findLast();
+      if (!r) return;
+      if (last.merged) { set(r.q, last.base, 'input'); say('Pichhli qty wapas ✓'); }
+      else r.el.querySelector('[data-a="d"]').click();
+      last = null;
+    }
+
+    /* ── mic: ek baar dabao, "bas" bolne ya dobara dabane tak chalu ── */
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'gp-mic';
+    btn.setAttribute('aria-label', 'Speak to search');
+    btn.innerHTML = MIC;
+    SC.parentNode.insertBefore(btn, SC);
+
+    function stop() {
+      on = false;
+      if (rec) { rec.onresult = rec.onerror = rec.onend = null; try { rec.abort(); } catch (e) {} rec = null; }
+      btn.classList.remove('live');
+      Q.placeholder = hint;
+    }
+
+    function listen() {
+      if (!on) return;
+      rec = new SR();
+      rec.lang = 'en-IN';
+      rec.interimResults = true;
+      rec.maxAlternatives = 5;
+      rec.onresult = ev => {
+        const res = ev.results[0];
+        if (!res.isFinal) { Q.placeholder = res[0].transcript; return; }
+        quiet = 0;
+        Q.placeholder = 'Sun raha hoon…';
+        const alts = Array.from(res, x => x.transcript.trim()).filter(Boolean);
+        if (alts.length) handle(alts);
+      };
+      rec.onerror = ev => {
+        if (ev.error === 'no-speech') { if (++quiet >= 3) { stop(); say('Mic band ho gaya'); } return; }
+        if (ev.error === 'aborted') return;
+        stop();
+        toast(ev.error === 'not-allowed' || ev.error === 'service-not-allowed' ? 'Mic ki permission do' : 'Mic me dikkat: ' + ev.error);
+      };
+      rec.onend = () => { rec = null; if (on) setTimeout(() => { if (on && !rec) listen(); }, 250); };
+      try { rec.start(); } catch (e) { stop(); }
+    }
+
+    btn.addEventListener('click', () => {
+      if (on) return stop();
+      if (!SR) return toast('Is browser me voice search nahi chalta, Chrome me kholo');
+      Q.blur();
+      on = true; quiet = 0;
       btn.classList.add('live');
-      box.value = '';
-      box.dispatchEvent(new Event('input', { bubbles: true }));
-      box.placeholder = 'Sun raha hoon…';
-    } catch (e) { done(); }
+      Q.placeholder = 'Sun raha hoon…';
+      listen();
+    });
+    SC.addEventListener('click', stop);
+    Q.addEventListener('focus', stop);
+    Q.addEventListener('input', e => { if (e.isTrusted) pending = null; });   // haath se likha to purani baat bhool jao
+    document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+    document.addEventListener('pointerdown', e => {
+      if (!e.target.closest('.gp-dd,.gp-sr')) DD.style.display = 'none';
+    });
+    new MutationObserver(() => {
+      if (!gp.classList.contains('show')) { stop(); pending = last = null; DD.style.display = 'none'; }
+    }).observe(gp, { attributes: true, attributeFilter: ['class'] });
   }
-
-  // awaaz se search me box focus me nahi hota, isliye bahar tap par list yahan se band hoti hai
-  document.addEventListener('pointerdown', e => {
-    if (document.activeElement !== box && !e.target.closest('#dropdown,#searchWrap') && typeof closeDropdown === 'function') closeDropdown();
-  });
-
-  btn.addEventListener('click', () => (rec ? stop() : start()));
-  scan.addEventListener('click', stop);
-  box.addEventListener('focus', stop);
 })();
