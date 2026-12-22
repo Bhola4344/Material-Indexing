@@ -366,12 +366,12 @@
     const val = w => (w in WORDS ? WORDS[w] : +w);
 
     /* ── Gate Pass ke voice rules ── */
-    // naya item sirf inse search hoga: naya / new / add new / add naya / search naya
-    const NEW = /\b(?:(?:add|ad|aid|and|ed|search|serch|sarch|surch)\s+(?:a\s+)?)?(?:new|neu|knew|naya|nayaa|nya|naiya|neya|niya|nia|nayi|naye)\b(?:\s+(?:items?|itam|aitem|aitam|iten|atom)\b)?/g;
+    // item search sirf inse: item / naya / new / add new / add naya / search naya
+    const NEW = /\b(?:(?:add|ad|aid|and|ed|search|serch|sarch|surch)\s+(?:a\s+)?)?(?:new|neu|knew|naya|nayaa|nya|naiya|neya|niya|nia|nayi|naye)\b(?:\s+(?:items?|itam|aitem|aitam|iten|atom)\b)?|(?<!\b(?:pehla|dusra|doosra|teesra|tisra|thisra|chautha|first|second|third|ek|sab|all)\s)\b(?:item|itam|aitem|aitam|iten|atom)\b/g;
     // poora form saaf: clear / reset (akela bhi), delete / remove ke saath "all / sab / form" zaroori
-    const CLR = '(?:clear|cleer|clare|clar|claer|cler|klear|kleer|klier|clean|reset|re set|riset|resat)';
+    const CLR = '(?:clear|cleer|clare|clar|claer|cler|klear|kleer|klier|klar|clr|clia|cliar|kilear|klr|clean|reset|resett|re set|rest|re sit|resit|reeset|riset|risat|risit|resat|reshet)';
     const DEL = '(?:delete|delet|dilit|dilet|delit|remove|hatao|hata)';
-    const ALL = '(?:all|aal|ol|oll|hall|sab|sara|saara|pura|poora|form|from|farm|list)';
+    const ALL = '(?:all|aal|ol|oll|hall|sab|sara|saara|pura|poora|form|from|farm|foram|forum|forn|fom|frm|foarm|phorm|foam|firm|only|onli|list)';
     const TAIL = '(?:\\s+(?:' + ALL + '|kar|karo|kardo|karde|kare|kr|do|de|dijiye|item|items))*';
     const CLEAR = new RegExp('^(?:ok\\s+)?(?:(?:' + ALL + '|item|items)\\s+)*(?:' + CLR + TAIL + '|' + DEL + TAIL + '\\s+' + ALL + TAIL + ')$');
     const ALL_DEL = new RegExp('^(?:ok\\s+)?(?:' + ALL + '\\s+)+(?:item\\s+|items\\s+)?' + DEL + TAIL + '$');
@@ -486,6 +486,18 @@
       say('Person: ' + name);
     }
 
+    // bole hue shabdon me se kam se kam 60% ek hi item me milein tabhi list kholo
+    function goodMatch(texts) {
+      const d = data();
+      return texts.some(a => [true, false].some(join => {
+        const t = tokens(a, join).map(x => fix(x, d));
+        return t.length > 0 && d.rows.some(r => t.filter(x => has(r, x)).length / t.length >= 0.6);
+      }));
+    }
+
+    let askClear = 0;       // clear poochha kab; 10 second me "haan" chahiye
+    const YES = /^(?:(?:haan|han|ha|yes|ji|confirm)(?:\s+(?:haan|ji|clear|karo|kar do))*)[.!]?$/i;
+
     // form ke saare item hatao (From, To aur naam waise hi rehte hain)
     function clearAll() {
       const total = rows().length;
@@ -496,7 +508,16 @@
     }
 
     function handle(alts) {
-      if (alts.some(isClear)) { waitName = false; return clearAll(); }
+      const asked = askClear && Date.now() - askClear < 10000;
+      askClear = 0;
+      if (asked && alts.some(a => YES.test(a.trim()))) return clearAll();
+      if (asked && /^(?:nahi|nahin|no|cancel)\b/i.test(alts[0])) return say('Clear cancel ✓');
+      if (alts.some(isClear)) {
+        waitName = waiting = false;
+        if (!rows().length) return clearAll();
+        askClear = Date.now();
+        return say('Sab ' + rows().length + ' item hataun? "haan" bolo');
+      }
       const person = alts.map(a => a.trim().match(PERSON)).find(Boolean);
       if (person) return setPerson(person[1]);
       if (waitName) {
@@ -540,8 +561,8 @@
       // From aur To dono bole to upar bhi wahi bhar do (agle items ke liye)
       if (v.from && v.to) [[FR, v.from], [TO, v.to]].forEach(([sel, code]) => { sel.value = optionOf(sel, code) ?? sel.value; });
 
-      // form me item ho to "naya" bole bina search nahi; khali form me kuch bhi bolo to item search
-      if (v.item && !waiting && rows().length) { say('Naya item ke liye pehle "naya" bolo'); return; }
+      // "item" ya "naya" bole bina koi search nahi (faltu baatein ignore)
+      if (v.item && !waiting) { say('Suna: ' + alts[0] + ' · search ke liye "item" bolo'); return; }
 
       // dusra / teesra = list ka wahi number; ok / add = pehla (ya akela) item
       if (v.pos >= 0 || (v.add && !v.item)) {
@@ -550,7 +571,7 @@
           pending = Object.assign(pending || {}, extra);
           choose(Math.max(v.pos, 0));
         } else if (v.pos < 0 && last && findLast()) { apply(extra); tell(); }
-        else say('Pehle "naya" bolkar item search karo');
+        else say('Pehle "item" bolkar search karo');
         return;
       }
 
@@ -560,15 +581,16 @@
         const held = pending && !v.fresh ? {} : pending || {};   // "naya 5 nag" ki qty yaad rakho
         pending = null;
         const ui = { showList: gpList, openOne: x => set(Q, x, 'input') };
+        waiting = false;
         if (!numberSearch(texts, ui)) {
+          if (!goodMatch(texts)) { pending = null; say('Suna: ' + alts[0] + ' · item nahi mila, "item" bolkar dobara bolo'); return; }
           const t = pick(texts);
           if (!t) return;
           set(Q, t, 'input');
         }
         pending = Object.assign(held, extra);
         const n = results().length;
-        if (n) waiting = false;
-        if (n && (v.add || (n === 1 && pending.qty != null && !noAuto))) choose(0);
+        if (n && (v.add || (n === 1 && !noAuto && (pending.qty != null || pending.from || pending.to)))) choose(0);
         else if (n) say('Suna: ' + alts[0] + ' · ok / dusra, qty ya From/To bolo');
         return;
       }
@@ -583,7 +605,7 @@
         if (v.from) setLoc(FR, v.from);
         if (v.to) setLoc(TO, v.to);
         say('From ' + FR.value + ' → To ' + TO.value);
-      } else say('Naya item ke liye "naya" bolo');
+      } else say('Search ke liye "item" bolo');
     }
 
     function cancel() {
@@ -685,7 +707,7 @@
       if (now === open) return;
       open = now;
       if (open) { stopMain(); if (mobile) timer = setTimeout(start, 400); }
-      else { off(); pending = last = null; waiting = waitName = false; DD.style.display = 'none'; }
+      else { off(); pending = last = null; askClear = 0; waiting = waitName = false; DD.style.display = 'none'; }
     }
     new MutationObserver(sync).observe(gp, { attributes: true, attributeFilter: ['class'] });
     sync();
