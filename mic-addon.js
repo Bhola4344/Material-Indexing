@@ -17,7 +17,8 @@
 
   /* ── sunne ke baad item master se milakar sahi karo ── */
   // yahan apne hisaab se jodo: 'jo galat likhta hai': 'sahi shabd'
-  const ALIAS = { baring: 'bearing', wearing: 'bearing', belting: 'belt', walve: 'valve', wall: 'valve' };
+  const ALIAS = { baring: 'bearing', wearing: 'bearing', belting: 'belt', walve: 'valve', wall: 'valve',
+    bering: 'bearing', beering: 'bearing', kapling: 'coupling', copling: 'coupling', gasgit: 'gasket', sencer: 'sensor', waser: 'washer' };
   const FILL = new Set(['search', 'dikhao', 'dikha', 'chahiye', 'wala', 'wali', 'please', 'ka', 'ki', 'ke', 'hai', 'karo']);
   const NUM = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
     ek: 1, teen: 3, char: 4, chaar: 4, paanch: 5, panch: 5, che: 6, chhe: 6, saat: 7, aath: 8, nau: 9,
@@ -254,8 +255,9 @@
   /* ── main search ── */
   const box = document.getElementById('searchBox');
   const scan = document.getElementById('scanBtn');
+  let stopMain = () => {};
   if (box && scan) {
-    addMic(box, scan, (items, query) => {
+    stopMain = addMic(box, scan, (items, query) => {
       box.value = query;
       document.getElementById('clearSearch').classList.add('visible');
       resetToEmptyState();
@@ -363,6 +365,12 @@
     const N = '(\\d+(?:\\.\\d+)?|' + Object.keys(WORDS).join('|') + ')';
     const val = w => (w in WORDS ? WORDS[w] : +w);
 
+    const IT = '(?:items?|itam|aitem|aitam|iten|atom)';
+    const NEW = new RegExp('\\b(?:(?:(?:add|ad|aid|ed|and)\\s+)?(?:new|naya|nayaa|nya|naiya|neya|niya|nayi|next|agla|agala)(?:\\s+(?:wala\\s+)?' + IT + ')?' +
+      '|(?:dusra|doosra|dusara|doosara|dusre|another|second)\\s+' + IT +
+      '|(?:(?:ek|aik|1|one)\\s+(?:aur|or|our)|(?:aur|or)\\s+(?:ek|aik|1|one))(?!\\s*(?:series|seris|siris))(?:\\s+' + IT + ')?' +
+      '|(?:add|ad)\\s+' + IT + ')\\b', 'g');
+
     /* location sirf teen: N001 (main store), N004 (C34, sub store), N007 (C3) */
     const C = '\\b(?:c|see|sea|si)\\s*';
     const Z = '(?:(?:0|zero|oh|o|double|triple)\\s*)';
@@ -384,8 +392,8 @@
     const UNIT_RE = new RegExp('^(?:' + UNIT + '|ke)$');
 
     function parse(text) {
-      let s = ' ' + text.toLowerCase().replace(/[,?!\-]+|\.(?!\d)/g, ' ').replace(/\bform\b/g, 'from').replace(/\bthirty four\b/g, '34').replace(/\s+/g, ' ') + ' ';
-      const v = { qty: null, from: '', to: '', add: false, cmd: '', pos: -1 };
+      let s = ' ' + text.toLowerCase().replace(/[,?!\-]+|\.(?!\d)/g, ' ').replace(/\bform\b/g, 'from').replace(/(n\s*00[147])\s*(?:2|to|tu)\s*(?=n\s*0)/g, '$1 to ').replace(/\bthirty four\b/g, '34').replace(/\s+/g, ' ') + ' ';
+      const v = { qty: null, from: '', to: '', add: false, fresh: false, cmd: '', pos: -1 };
       const series = s.split(' ').some(x => x && isSeries(x));
       (series ? LOC : LOC.concat(BARE)).forEach(([code, src]) => { s = s.replace(new RegExp(src, 'g'), ' @' + code + ' '); });
 
@@ -421,8 +429,10 @@
       take(new RegExp('\\b(?:qty|qt|quantity|qnty|q t y|cutie)\\s*' + N + '\\b(?:\\s*(?:' + UNIT + ')\\b)?'));
       if (v.qty == null) take(new RegExp('\\b(?=(?:\\d{1,3}|[a-z]+)\\b)' + N + '\\s*(?:' + UNIT + ')\\b'));
 
-      // "add new / naya item" sirf bolne ka tareeka hai, item ka naam nahi
-      s = s.replace(/\b(?:(?:add|ad|aid)\s+(?:new|naya)|new|naya|nayi|agla|next)(?:\s+item)?\b/g, ' ')
+      // naya item bolne ke saare tareeke: ye item ka naam nahi hai
+      const fresh = () => { v.fresh = true; return ' '; };
+      s = s.replace(/\b(?:aik|eik)\b/g, 'ek');          // "ek" sirf qty hai
+      s = s.replace(NEW, fresh)
         .replace(/\bset\s+(?:karo|kar do|kardo|ho\s*(?:jaye|jaaye|jao|gaya))\b/g, ' ')
         .replace(/\b(?:(?:add|ad|aid)(?:\s+kar(?:o| do)?|\s+kardo)?|ok|okay|haan|yes|done|(?:theek|thik|thick|sahi)(?:\s+hai)?)\b/g, () => { v.add = true; return ' '; })
         .replace(/\b(?:bhej(?:na|o| do)?|kar do|kardo|karo)\b/g, ' ');
@@ -451,10 +461,22 @@
 
     function handle(alts) {
       const all = alts.map(parse);
-      const weight = v => 2 * ((v.qty != null) + !!v.from + !!v.to) + !!v.cmd + (v.pos >= 0) + v.add;
+      const weight = v => 2 * ((v.qty != null) + !!v.from + !!v.to) + !!v.cmd + (v.pos >= 0) + v.add + 2 * v.fresh;
       const v = all.reduce((a, b) => (weight(b) > weight(a) ? b : a));
       if (v.cmd === 'stop') return stop();
       if (v.cmd === 'cancel') return cancel();
+
+      // akela "dusra" jab list saamne na ho = naya item
+      if (v.pos === 1 && !(pending && results().length > 1)) { v.pos = -1; v.fresh = true; }
+      if (v.fresh && !v.item) {
+        pending = last = null;
+        set(Q, '', 'input');
+        if (v.from) setLoc(FR, v.from);
+        if (v.to) setLoc(TO, v.to);
+        if (v.qty != null) pending = { qty: v.qty };
+        say('Naya item bolo');
+        return;
+      }
 
       // location/qty ke saath bacha hua faltu shabd item nahi hai
       if (v.item && (v.from || v.to || v.qty != null) && !/\d/.test(v.item)) {
@@ -463,14 +485,17 @@
       }
 
       // sirf chhota number = qty (jab koi item saamne ho)
-      if (v.qty == null && (pending || last)) {
-        const w = v.item;
+      const w = v.item;
+      if (v.qty == null && !v.fresh && (pending || last || w === 'ek')) {   // akela "ek" kabhi search nahi
         if (w in WORDS || /^\d{1,3}(\.\d+)?$/.test(w)) { v.qty = val(w); v.item = ''; }
       }
       const extra = {};
       if (v.qty != null) extra.qty = v.qty;
       if (v.from) extra.from = v.from;
       if (v.to) extra.to = v.to;
+
+      // From aur To dono bole to upar bhi wahi bhar do (agle items ke liye)
+      if (v.from && v.to) [[FR, v.from], [TO, v.to]].forEach(([sel, code]) => { sel.value = optionOf(sel, code) ?? sel.value; });
 
       if (v.pos >= 0) { Object.assign(pending || {}, extra); if (pending) choose(v.pos); return; }
 
@@ -554,7 +579,7 @@
         if (alts.length) handle(alts);
       };
       rec.onerror = ev => {
-        if (ev.error === 'no-speech') { if (++quiet >= 3) { stop(); say('Mic band ho gaya'); } return; }
+        if (ev.error === 'no-speech') { if (++quiet >= 8) { stop(); say('Mic band ho gaya'); } return; }
         if (ev.error === 'aborted') return;
         stop();
         toast(ev.error === 'not-allowed' || ev.error === 'service-not-allowed' ? 'Mic ki permission do' : 'Mic me dikkat: ' + ev.error);
@@ -563,25 +588,47 @@
       try { rec.start(); } catch (e) { stop(); }
     }
 
-    btn.addEventListener('click', () => {
-      if (on) return stop();
-      if (!SR) return toast('Is browser me voice search nahi chalta, Chrome me kholo');
+    function start() {
+      if (on || !SR) return;
+      stopMain();
       Q.blur();
       on = true; quiet = 0;
       btn.classList.add('live');
       Q.placeholder = 'Sun raha hoon…';
       listen();
+    }
+    btn.addEventListener('click', () => {
+      if (on) return stop();
+      if (!SR) return toast('Is browser me voice search nahi chalta, Chrome me kholo');
+      start();
     });
-    SC.addEventListener('click', stop);
-    Q.addEventListener('focus', stop);
+    // search box ya scan chhua to mic band
+    let timer = 0, resume = false;
+    const off = () => { clearTimeout(timer); resume = false; stop(); };
+    SC.addEventListener('click', off);
+    Q.addEventListener('pointerdown', off);
+    Q.addEventListener('keydown', off);
     Q.addEventListener('input', e => { if (e.isTrusted) pending = null; });   // haath se likha to purani baat bhool jao
-    document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { resume = on; stop(); }
+      else if (resume && gp.classList.contains('show')) start();
+    });
     document.addEventListener('pointerdown', e => {
       if (!e.target.closest('.gp-dd,.gp-sr')) DD.style.display = 'none';
     });
-    new MutationObserver(() => {
-      if (!gp.classList.contains('show')) { stop(); pending = last = null; DD.style.display = 'none'; }
-      else { requestAnimationFrame(alignMic); setTimeout(alignMic, 350); }
-    }).observe(gp, { attributes: true, attributeFilter: ['class'] });
+    // gate pass khulte hi mic chalu, band hote hi mic band
+    let open = false;
+    // auto mic sirf mobile me, computer par mic button dabane se
+    const mobile = /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent) || matchMedia('(hover: none) and (pointer: coarse)').matches;
+    function sync() {
+      const now = gp.classList.contains('show');
+      if (now) { requestAnimationFrame(alignMic); setTimeout(alignMic, 350); }
+      if (now === open) return;
+      open = now;
+      if (open) { stopMain(); if (mobile) timer = setTimeout(start, 400); }
+      else { off(); pending = last = null; DD.style.display = 'none'; }
+    }
+    new MutationObserver(sync).observe(gp, { attributes: true, attributeFilter: ['class'] });
+    sync();
   }
 })();
