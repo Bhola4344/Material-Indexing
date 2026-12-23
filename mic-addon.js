@@ -247,7 +247,7 @@
   const STTAIL = /\s+(?:lagao|laga do|banao|bana do|add karo|add|karo|chahiye|nikalo|de do|de)$/;
   const STC = new RegExp('^(.*?)\\s*\\b' + STW + '\\b\\s*(.*)$');
   const GPC = /^(?:(?:open|opan|opun|oppen|oven|show|start|go to|goto|new|naya|make|create|chalo)\s+)?(?:gate|get|gait|geet|gat|kate)\s*(?:pass|pas|paas|pus|bass)(?:\s+(?:kholo|khol|khol do|khol de|open|open karo|karo|kar do|banao|bana do|banana hai|dikhao|chalu karo|par chalo|pe chalo|me jao))*$/;
-  const MAPX = /^(?:(?:close|klose|cloj|band)\s+map|map\s+(?:close|klose|band)(?:\s+(?:karo|kar do))?|back|wapas)$/;
+  const MAPX = /^(?:(?:close|klose|cloj|band)\s+map|map\s+(?:close|klose|band)(?:\s+(?:karo|kar do))?)$/;
 
   // "25", "twenty five", "das" → number; samajh na aaye to 0
   function numOf(text) {
@@ -259,7 +259,7 @@
     return w.length === 2 && table[w[0]] >= 20 && table[w[1]] < 10 ? table[w[0]] + table[w[1]] : 0;
   }
 
-  function command(alts) {
+  function oldCommand(alts) {
     for (const a of alts) {
       const t = clean(a);
       if (GPC.test(t)) return { type: 'gatepass' };
@@ -284,22 +284,14 @@
     box.dispatchEvent(new Event('dblclick', { bubbles: true }));
   }
 
-  // awaaz se naya tab browser rok sakta hai; tab ek tap wala button dikhao
+  // popup ruke to isi tab me kholo, extra tap nahi
   function photo() {
-    if (window.open('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(currentItem.name), '_blank')) return;
-    let b = document.getElementById('micPhotoBtn');
-    if (b) b.remove();
-    b = document.createElement('button');
-    b.id = 'micPhotoBtn';
-    b.type = 'button';
-    b.textContent = '📷 Photo kholne ke liye tap karo';
-    b.style.cssText = 'position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:100000;padding:14px 20px;border:0;border-radius:14px;background:var(--accent);color:#fff;font:600 15px sans-serif';
-    b.onclick = () => { b.remove(); viewPhotos(); };
-    document.body.appendChild(b);
-    setTimeout(() => b.remove(), 8000);
+    const url = 'https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(currentItem.name);
+    if (!window.open(url, '_blank')) location.assign(url);
   }
 
   function runCommand(c) {
+    if (c.type === 'run') return c.fn();
     if (c.type === 'gatepass') return openGatePass();
     if (c.type === 'mapclose') {
       const m = document.getElementById('mpBack');
@@ -311,8 +303,167 @@
     if (c.type === 'photo') return photo();
     if (typeof can === 'function' && !can('binprint')) return say('Sticker ki permission nahi hai');
     if (!document.getElementById('skR')) return say('Is screen par sticker add nahi ho sakta');
+    const sap = String(currentItem.sap).trim(), before = stkFind(sap), old = before && before.qty;
     stkQn(c.qty);
     stkAdd();
+    undoStack.push(() => (old ? stkQty(sap, old) : stkDel(sap)));
+  }
+
+  /* ══ saare naye command: [naam, 'bolne ke tareeke', kaam] ══ */
+  const FILLER = /^(?:please|plz|zara|jara|bhai|mujhe|karo|kar|kr|de|do|dena|ko|ka|ki|me|mein|wala|wali)$/;
+  const FIX = {};   // mic jo galat sunta hai → sahi shabd
+  ('command:commands komand komands comand comands kamand cammand kommand|dikhao:dikha dikhav dikhaao dikhado dikaho dikao dika dekhao dikhana show so sow|' +
+   'band:bandh bund bandd|close:klose cloj clos|open:opan opun oppen|list:lisht lis lit|stock:stok istok istock|item:aitem itam iten aitam|' +
+   'location:lokation lokesan locason lokeshan|sticker:stikar istiker stiker sticar stickers|upar:uper oopar upper opar uppar|neeche:niche nich nichy nechay|' +
+   'aur:or our|thoda:thora toda tora thodaa|scroll:scrol skrol iskrol|scan:sken iskain skain|notification:notifikesan notifications|' +
+   'download:daunlod donload downlod|upload:aplod uplod|moving:muving mooving mouing|physical:fizikal phisical fisical|shifted:sifted|clear:klear cler kliar|' +
+   'saaf:saf|naya:nya|torch:tarch taarch|setting:seting settings|refresh:rifresh|help:halp|undo:andu|bin:been pin|alert:alart elert alerts')
+    .split('|').forEach(g => { const [to, from] = g.split(':'); from.split(' ').forEach(f => (FIX[f] = to)); });
+  const norm = t => clean(t).split(' ').map(w => FIX[w] || w).filter(w => w && !FILLER.test(w)).join(' ');
+
+  const $id = i => document.getElementById(i);
+  const isOpen = (i, c) => { const e = $id(i); return !!e && e.classList.contains(c || 'open'); };
+  const item = () => (typeof currentItem !== 'undefined' && currentItem) || (say('Pehle item select karo'), null);
+  const undoStack = [];
+  function speak(m) {
+    say(m);
+    if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(m); u.lang = 'hi-IN'; speechSynthesis.speak(u); }
+  }
+  function closeTop() {
+    if ($id('micHelp')) { $id('micHelp').remove(); return true; }
+    if (isOpen('scannerOverlay')) closeScanner();
+    else if (isOpen('bpBack')) closeBinPrint();
+    else if (isOpen('lcBack')) closeLocClean();
+    else if (isOpen('mpBack')) closeMap();
+    else if (isOpen('notifPanel')) closeNotif();
+    else if (typeof addItemMode !== 'undefined' && addItemMode) cancelAddItem();
+    else return false;
+    return true;
+  }
+  function tab(name, sub) {
+    if (!isOpen('notifPanel')) toggleNotif();
+    if (name) switchNotifTab(name);
+    if (sub) stkTab(sub);
+    undoStack.push(() => closeNotif());
+  }
+  function screen(fn) { fn(); undoStack.push(closeTop); }
+  function mapBtn(id) { if (!isOpen('mpBack')) return say('Pehle map kholo'); $id(id).click(); }
+  function choose(n) {
+    const list = Array.from(document.querySelectorAll('.dd-item[data-i]')).filter(e => e.offsetParent);
+    if (!list.length) return say('Koi list khuli nahi hai');
+    const el = list[n < 0 ? list.length - 1 : n];
+    if (!el) return;
+    remember();
+    pickItem(+el.dataset.i);
+  }
+  function remember() {
+    const old = typeof currentItem !== 'undefined' && currentItem;
+    if (old) undoStack.push(() => { ddItems = [old]; pickItem(0); });
+  }
+  function torch(on) {
+    if (!isOpen('scannerOverlay')) return say('Pehle scanner kholo');
+    if (on === undefined || !!torchOn !== on) toggleTorch();
+  }
+  let lastDir = 0;
+  function scroll(dir, far) {
+    lastDir = dir;
+    const boxes = ['#micHelpBody', '#notifPanel.open *', '#lcBack.open *'];
+    let el = null;
+    for (const q of boxes) {
+      el = Array.from(document.querySelectorAll(q)).find(e => e.scrollHeight > e.clientHeight + 20 && /auto|scroll/.test(getComputedStyle(e).overflowY));
+      if (el) break;
+    }
+    el = el || document.scrollingElement;
+    el.scrollBy({ top: dir * (far ? el.scrollHeight : el.clientHeight * 0.6), behavior: 'smooth' });
+  }
+
+  const UI = [   // ye Gate Pass me bhi chalte hain
+    ['Command list', 'command dikhao|command|command list|command open|open command|dikhao command|help|help dikhao|kya bol sakta hu|kya bol sakte hai', () => showHelp()],
+    ['Upar', 'upar|thoda upar|scroll upar|upar jao|upar jai|scroll up|up', () => scroll(-1)],
+    ['Neeche', 'neeche|thoda neeche|scroll neeche|neeche jao|neeche jai|scroll down|down|scroll', () => scroll(1)],
+    ['Aur scroll', 'aur|thoda aur|aur thoda|aur jao|thoda aur jao|aur jai|thoda aur jai|more', () => lastDir && scroll(lastDir)],
+    ['Sabse upar', 'sabse upar|top|go top', () => scroll(-1, true)],
+    ['Sabse neeche', 'sabse neeche|bottom|end', () => scroll(1, true)],
+    ['Screen band', 'band|close|back|go back|piche|peeche|piche jao|popup band|command band|list band|close command|band command', () => closeTop()]
+  ];
+  const MAIN = [
+    ['Box khali', 'clear|clear search|erase|saaf|mitao|khali', () => { remember(); clearSearch(); return 'unlock'; }],
+    ['Pehla item', 'first one|first|pehla|fast one', () => choose(0)],
+    ['Dusra item', 'second one|second|dusra|doosra|dusara', () => choose(1)],
+    ['Teesra item', 'third one|third|teesra|tisra', () => choose(2)],
+    ['Aakhri item', 'last one|aakhri|akhri', () => choose(-1)],
+    ['Stock sunna', 'tell stock|how much stock|stock kitna hai|kitna stock hai|kitna maal hai|quantity batao|stock batao', () => { const i = item(); if (i) speak('Stock ' + (i.curr_stock === undefined || i.curr_stock === '' ? 'nahi pata' : i.curr_stock)); }],
+    ['Location sunna', 'where is it|tell location|kahan hai|kaha hai|kahan rakha hai|kaha rakha hai|location batao|kis rack|kis rack hai', () => { const i = item(); if (i) speak(i.location ? 'Location ' + i.location : 'Location nahi hai'); }],
+    ['Naam sunna', 'item name|what is this|ye kya hai|yeh kya hai|naam batao|nam batao', () => { const i = item(); if (i) speak(i.name); }],
+    ['Map', 'naksha|naksha dikhao|nakasha dikhao', () => { if (item()) screen(openMap); }],
+    ['Photo', 'tasveer|tasveer dikhao|tasvir dikhao', () => { if (item()) photo(); }],
+    ['Naya material', 'add new material|new material|create item|naya material|naya material jodo|naya saman add', () => screen(() => showAddItemForm($id('searchBox').value))],
+    ['Scanner', 'scan|open scanner|scanner|scan dikhao|camera kholo|scanner kholo', () => screen(() => openScanner())],
+    ['Torch on', 'torch on|light on|light jalao|torch jalao', () => torch(true)],
+    ['Torch off', 'torch off|light off|light band|torch band', () => torch(false)],
+    ['Scanner setting', 'scanner setting|scan setting|scan setting kholo|scanner setting kholo', () => { if (!isOpen('scannerOverlay')) screen(() => openScanner()); setTimeout(toggleScannerSettings, 900); }],
+    ['Notification', 'notification|open notification|notification dikhao|alert kholo|suchna dikhao', () => tab()],
+    ['Bina location stock', 'stock list|no location list|bina location dikhao|bina location', () => tab('stock')],
+    ['Kam stock', 'stock alert|low stock|kam stock|kam stock dikhao', () => tab('alert')],
+    ['Bin list', 'bin list|open bin list|bin dikhao|bin list dikhao', () => tab('bin', 'bp')],
+    ['Moving list', 'moving list|moving item|moving dikhao', () => tab('mov')],
+    ['Physical list', 'physical list|ginti list|count list', () => tab('phys')],
+    ['Sticker list', 'sticker list|show label|label list|parchi dikhao|sticker dikhao', () => tab('bin', 'sp')],
+    ['Shifted list', 'shifted list|shift list|shift list dikhao', () => tab('bin', 'sh')],
+    ['Location safai', 'clean location|duplicate location|location safai|location saaf', () => screen(openLocClean)],
+    ['Tools', 'open tools|tool links|tools kholo|tools', () => toggleQT()],
+    ['Dashboard', 'show stats|dikhao stats|dashboard|hisab dikhao|hisaab dikhao', () => toggleStats()],
+    ['Zoom in', 'zoom in|bada|bara', () => mapBtn('mpIn')],
+    ['Zoom out', 'zoom out|chhota|chota', () => mapBtn('mpOut')],
+    ['Map reset', 'reset map|poora map|poora map dikhao', () => mapBtn('mpRst')],
+    ['Route', 'show route|dikhao route|rasta dikhao|raasta dikhao|kaise jaun', () => mapBtn('mpRt')],
+    ['Item focus', 'focus item|item dikhao map', () => mapBtn('mpFoc')],
+    ['Sticker print screen', 'print sticker|sticker chhapo|sticker chapo|sticker print', () => screen(() => stkPrint())],
+    ['Bin print screen', 'print bin list|bin list chhapo|bin list print', () => screen(openBinPrintAll)],
+    ['List download (button tap karo)', 'download list|list download|list utaro', () => { tab(); say('Download button tap karo'); }],
+    ['Download screen', 'open download|download kholo|download', () => { if (!dlOpen) toggleDlBar(); switchTab('normal'); $id('dlHead').scrollIntoView({ behavior: 'smooth' }); }],
+    ['Upload screen', 'open upload|upload kholo|upload', () => { if (!dlOpen) toggleDlBar(); switchTab('upload'); $id('dlHead').scrollIntoView({ behavior: 'smooth' }); }],
+    ['Undo', 'undo|undo it|un do|and do|wapas|wapas lao|vapas lao|pehle jaisa|galti ho gayi|galati ho gayi', () => { const f = undoStack.pop(); if (f) f(); else say('Undo ke liye kuch nahi hai'); }],
+    ['Refresh', 'refresh|reload|taaza|taja', () => silentRefresh()]
+  ];
+  const OLD = [
+    ['Naya search', 'new item, next, another, naya, agla item'], ['Photo', 'photo, view photo, photo dikhao'],
+    ['Map', 'map, open map, show location'], ['Sticker jodna', 'make 10 sticker, 5 sticker banao'],
+    ['Gate Pass', 'open gate pass, gate pass banao'], ['Mic band', 'stop, mic band, bas'],
+    ['Gate Pass ke andar', 'from C34 to C3, qty 5, person name Amit, first, cancel, undo, clear all']
+  ];
+
+  function match(table, alts) {
+    for (const a of alts.slice(0, 3)) {
+      const t = norm(a);
+      const hit = t && table.find(c => c[1].split('|').some(p => norm(p) === t));
+      if (hit) return hit;
+    }
+    return null;
+  }
+  // true = command chal gaya
+  function uiCommand(alts) {
+    const c = match(UI, alts);
+    if (!c) return false;
+    const done = c[2]();
+    return c[0] !== 'Screen band' || done;   // band karne ko kuch na ho to mic band wala chale
+  }
+  function command(alts) {
+    const c = match(MAIN, alts);
+    return c ? { type: 'run', fn: c[2] } : oldCommand(alts);
+  }
+  function showHelp() {
+    if ($id('micHelp')) return;
+    const d = document.createElement('div');
+    d.id = 'micHelp';
+    d.style.cssText = 'position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:14px';
+    const row = (n, w) => '<div style="padding:9px 0;border-bottom:1px solid var(--surface2)"><b>' + n + '</b><div style="color:var(--muted);font-size:13px">' + w + '</div></div>';
+    d.innerHTML = '<div style="background:var(--surface,#fff);color:var(--text,#111);border-radius:16px;width:100%;max-width:460px;max-height:82vh;display:flex;flex-direction:column">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px"><b>🎙️ Voice commands</b><button type="button" style="border:0;background:none;color:inherit;font-size:18px">✕</button></div>' +
+      '<div id="micHelpBody" style="overflow-y:auto;padding:0 16px 16px">' +
+      OLD.map(c => row(c[0], c[1])).join('') + MAIN.concat(UI).map(c => row(c[0], c[1].split('|').join(', '))).join('') + '</div></div>';
+    d.querySelector('button').onclick = () => d.remove();
+    document.body.appendChild(d);
   }
 
   // ek search box par mic lagao; showList batata hai ki number wali list kahan dikhani hai
@@ -351,19 +502,15 @@
       done();
     }
 
-    function arm(ms) {
-      clearTimeout(idle);
-      idle = setTimeout(() => {
-        if (Date.now() - lastSound < 2000) return arm(3000);   // abhi bol raha hai
-        stop();
-        say('Mic band ho gaya');
-      }, ms || IDLE_MS);
-    }
+    // mic tab tak chalu jab tak khud band na karo
+    function arm() {}
 
     function heard(alts) {
+      if (uiCommand(alts)) return;
       if (STOP.test(clean(alts[0]))) return stop();
       const cmd = command(alts);
-      if (cmd) { arm(); held = null; return runCommand(cmd); }
+      if (cmd) { held = null; if (runCommand(cmd) === 'unlock') locked = false; return; }
+      if ($id('micHelp')) return;
 
       const fresh = alts.some(a => a.search(NEXT) >= 0);
       if (fresh) alts = alts.map(a => a.replace(NEXT, ' ').trim()).filter(Boolean);
@@ -372,7 +519,7 @@
       // ek search ho chuki ho (ya map khula ho) to bina "naya" ke naya search nahi
       if (!fresh && !held && (mapOpen || (locked && box.value))) return say('Naya search ke liye "naya" bolo');
       if (fresh) {
-        arm();
+        remember();
         locked = false;
         held = null;
         if (mapOpen) closeMap();
@@ -398,6 +545,7 @@
       rec.interimResults = true;
       rec.maxAlternatives = 5;
       rec.onresult = ev => {
+        if (window.speechSynthesis && speechSynthesis.speaking) return;
         const res = ev.results[0];
         lastSound = Date.now();
         if (!res.isFinal) { box.placeholder = res[0].transcript; return; }
@@ -431,11 +579,12 @@
 
     btn.addEventListener('click', () => (live ? stop() : start()));
     scan.addEventListener('click', stop);
-    box.addEventListener('focus', stop);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
-    const scanner = document.getElementById('scannerOverlay');
-    if (scanner) new MutationObserver(() => { if (scanner.classList.contains('open')) stop(); })
-      .observe(scanner, { attributes: true, attributeFilter: ['class'] });
+    box.addEventListener('pointerdown', stop);
+    let resume = false;
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { resume = live; stop(); }
+      else if (resume) start();
+    });
     stop.start = () => { if (!live) start(); };
     return stop;
   }
@@ -871,7 +1020,7 @@
     let waiting = false;   // "naya" bol diya, ab item ka naam aana hai
 
     const CANCEL = /^(?:(?:ok|last|lest|item|aitem)\s+)*(?:cancel|cancle|cansel|cancil|cancell|cancelled|canceled|kensal|kansal|kainsal|council|counsel|remove|rimove|delete|delet|dilit|delit|hatao|hata do|hata|nikal do|radd)(?:\s+(?:it|eat|eet|id|this|that|last|item|aitem|karo|kar do|kardo|do))*$/;
-    const UNDO = /^(?:undo|un do|undu|undoo|andu|ando|and do|anddo|on do|wapas|vapas|wapis|waapas|pehle jaisa)(?:\s+(?:it|karo|kar do|kardo|lao|le aao|do))*$/;
+    const UNDO = /^(?:undo|un do|undu|undoo|andu|ando|and do|anddo|on do|wapas|vapas|wapis|waapas|pehle jaisa|galti ho gayi|galati ho gayi)(?:\s+(?:it|karo|kar do|kardo|lao|le aao|do))*$/;
 
     /* ── search box ka ✕ cross (main search jaisa) ── */
     let X = gp.querySelector('.gp-x');
@@ -895,6 +1044,7 @@
     X.addEventListener('click', () => { pending = held = null; waiting = false; });
 
     function handle(alts) {
+      if (uiCommand(alts)) return;
       if (alts.some(isClear)) return clearAll();
       const said = alts.slice(0, 3).map(clean);
       if (said.some(t => UNDO.test(t))) return undo();
