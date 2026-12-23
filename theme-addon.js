@@ -1,4 +1,4 @@
-/* theme-addon.js : 16 themes, Manual + Auto (daily). Naam wale chip par tap karo. */
+/* theme-addon.js : 16 themes, Manual + Auto (daily), 10 effects (Off / Auto). Naam wale chip par tap karo. */
 (function () {
   'use strict';
   const chip = document.getElementById('meChip');
@@ -34,11 +34,138 @@
   const dayNo = () => { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
   const current = () => st.auto ? dayNo() % T.length : st.pick;
 
+  /* ── effects: theme se alag setting ── */
+  const FX = ['Snow', 'Rain', 'Petals', 'Bubbles', 'Stars', 'Fireflies', 'Leaves', 'Hearts', 'Confetti', 'Balloons'];
+  const FXI = ['❄️', '🌧️', '🌸', '🫧', '⭐', '✨', '🍂', '💖', '🎉', '🎈'];
+  if (!(st.fx === 'auto' || st.fx === 'off' || FX[st.fx])) st.fx = 'off';
+  const fxNow = () => st.fx === 'auto' ? dayNo() % FX.length : st.fx === 'off' ? -1 : st.fx;
+
+  const cv = document.createElement('canvas');
+  cv.id = 'thFx';
+  cv.setAttribute('aria-hidden', 'true');
+  const cx = cv.getContext('2d');
+  let bits = [], raf = 0, kind = -1, last = 0, W = 0, H = 0;
+
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  // [kitne, size, neeche ki speed (px/sec, minus = upar)]
+  const CFG = [[45, [1.5, 3.5], [25, 60]], [60, [10, 18], [380, 560]], [24, [4, 7], [30, 60]],
+    [22, [4, 10], [-45, -20]], [40, [1, 2.5], [0, 0]], [20, [1.5, 3], [-8, 8]],
+    [20, [6, 10], [35, 70]], [18, [5, 9], [-50, -25]], [45, [4, 7], [60, 120]], [10, [9, 14], [-45, -25]]];
+  const make = () => {
+    const c = CFG[kind];
+    return { x: rnd(0, W), y: rnd(0, H), r: rnd(...c[1]), v: rnd(...c[2]), p: rnd(0, 6.28), s: rnd(.5, 1.5) };
+  };
+
+  function size() {
+    const d = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = W * d; cv.height = H * d;
+    cx.setTransform(d, 0, 0, d, 0, 0);
+  }
+
+  function frame(now) {
+    raf = requestAnimationFrame(frame);
+    const dt = Math.min((now - last) / 1000, .05);
+    last = now;
+    cx.clearRect(0, 0, W, H);
+    const sc = document.getElementById('scannerOverlay');
+    if (sc && sc.classList.contains('open')) return;      // camera ke upar effect nahi
+    const t = T[current()], dark = !!t[1];
+    bits.forEach(b => {
+      b.p += dt * b.s;
+      b.y += b.v * dt;
+      if (kind === 0 || kind === 2 || kind === 6 || kind === 8) b.x += Math.sin(b.p) * 18 * dt;
+      if (kind === 3 || kind === 7 || kind === 9) b.x += Math.sin(b.p * 2) * 10 * dt;
+      if (kind === 5) { b.x += Math.sin(b.p) * 22 * dt; b.y += Math.cos(b.p * 1.3) * 14 * dt; }
+      if (b.y > H + 45) { b.y = -45; b.x = rnd(0, W); }
+      if (b.y < -45) { b.y = H + 45; b.x = rnd(0, W); }
+      if (b.x > W + 20) b.x = -20;
+      if (b.x < -20) b.x = W + 20;
+
+      cx.beginPath();
+      cx.globalAlpha = .55;
+      if (kind === 0) {                       // snow
+        cx.fillStyle = dark ? '#ffffff' : '#7fa7d9';
+        cx.arc(b.x, b.y, b.r, 0, 6.29); cx.fill();
+      } else if (kind === 1) {                // rain
+        cx.strokeStyle = dark ? '#9cc9ff' : '#4a7fc1'; cx.lineWidth = 1.2; cx.globalAlpha = .4;
+        cx.moveTo(b.x, b.y); cx.lineTo(b.x - 1.5, b.y + b.r); cx.stroke();
+      } else if (kind === 2) {                // petals
+        cx.fillStyle = dark ? '#f9a8d4' : '#ec6fa9';
+        cx.ellipse(b.x, b.y, b.r, b.r * .55, b.p, 0, 6.29); cx.fill();
+      } else if (kind === 3) {                // bubbles
+        cx.strokeStyle = t[6]; cx.lineWidth = 1.3; cx.globalAlpha = .4;
+        cx.arc(b.x, b.y, b.r, 0, 6.29); cx.stroke();
+      } else if (kind === 4) {                // stars
+        cx.fillStyle = dark ? '#fff7d6' : '#d99a1e';
+        cx.globalAlpha = .15 + .65 * Math.abs(Math.sin(b.p * 1.5));
+        for (let k = 0; k < 8; k++) {
+          const a = k * Math.PI / 4, q = k % 2 ? b.r * .6 : b.r * 2.2;
+          cx.lineTo(b.x + Math.cos(a) * q, b.y + Math.sin(a) * q);
+        }
+        cx.fill();
+      } else if (kind === 5) {                // fireflies
+        cx.fillStyle = dark ? '#d9f99d' : '#b7860b';
+        cx.globalAlpha = .12;
+        cx.arc(b.x, b.y, b.r * 3, 0, 6.29); cx.fill();
+        cx.beginPath();
+        cx.globalAlpha = .3 + .5 * Math.abs(Math.sin(b.p * 2));
+        cx.arc(b.x, b.y, b.r, 0, 6.29); cx.fill();
+      } else if (kind === 6) {                // leaves
+        cx.fillStyle = ['#d97706', '#b45309', '#c2410c', '#65a30d'][Math.floor(b.s * 10) % 4];
+        const a = Math.sin(b.p) * 1.2, dx = Math.cos(a) * b.r, dy = Math.sin(a) * b.r;
+        cx.moveTo(b.x - dx, b.y - dy);
+        cx.quadraticCurveTo(b.x + dy, b.y - dx, b.x + dx, b.y + dy);
+        cx.quadraticCurveTo(b.x - dy, b.y + dx, b.x - dx, b.y - dy);
+        cx.fill();
+      } else if (kind === 7) {                // hearts
+        const r = b.r;
+        cx.fillStyle = dark ? '#fb7185' : '#e11d48'; cx.globalAlpha = .45;
+        cx.moveTo(b.x, b.y + r);
+        cx.bezierCurveTo(b.x - r * 2, b.y - r * .4, b.x - r * .7, b.y - r * 1.5, b.x, b.y - r * .4);
+        cx.bezierCurveTo(b.x + r * .7, b.y - r * 1.5, b.x + r * 2, b.y - r * .4, b.x, b.y + r);
+        cx.fill();
+      } else if (kind === 8) {                // confetti
+        cx.fillStyle = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#a855f7'][Math.floor(b.s * 100) % 5];
+        cx.globalAlpha = .65;
+        cx.ellipse(b.x, b.y, b.r, b.r * Math.max(.12, Math.abs(Math.sin(b.p * 3)) * .5), b.p, 0, 6.29);
+        cx.fill();
+      } else {                                // balloons
+        const col = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#ec4899'][Math.floor(b.s * 100) % 5];
+        cx.fillStyle = cx.strokeStyle = col; cx.globalAlpha = .5; cx.lineWidth = 1;
+        cx.ellipse(b.x, b.y, b.r, b.r * 1.25, 0, 0, 6.29); cx.fill();
+        cx.beginPath();
+        cx.moveTo(b.x, b.y + b.r * 1.25);
+        cx.quadraticCurveTo(b.x + Math.sin(b.p * 3) * 6, b.y + b.r * 2.2, b.x, b.y + b.r * 3);
+        cx.stroke();
+      }
+    });
+    cx.globalAlpha = 1;
+  }
+
+  // off ho ya app peeche ho to animation band (battery bachti hai)
+  function runFx() {
+    const k = fxNow();
+    if (k !== kind) {
+      kind = k;
+      bits = k < 0 ? [] : Array.from({ length: CFG[k][0] }, make);
+    }
+    if (k < 0 || document.hidden) {
+      cancelAnimationFrame(raf); raf = 0;
+      cx.clearRect(0, 0, W, H);
+    } else if (!raf) {
+      last = performance.now();
+      raf = requestAnimationFrame(frame);
+    }
+  }
+
   const css = document.createElement('style');
   css.textContent = `
 #meChip{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}
 #meChip::after{content:'▾';font-size:10px}
 @media(max-width:400px){#meChip{display:flex!important;padding:3px 6px 3px 3px}#meN{display:none}}
+#thFx{position:fixed;inset:0;width:100%;height:100%;z-index:7999;pointer-events:none}
+.th-h{font:700 12.5px 'Inter',sans-serif;margin:12px 0 7px}
 #thBack{position:fixed;inset:0;z-index:8000;display:none;touch-action:none}
 #thPop{position:fixed;z-index:8001;display:none;width:min(340px,calc(100vw - 20px));overflow-y:auto;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:14px;box-shadow:0 16px 44px rgba(0,0,0,.28);padding:12px}
 #thBack.on,#thPop.on{display:block}
@@ -71,6 +198,8 @@ html.th-dark .info-box.de{border-color:rgba(59,130,246,.45)}
 `;
   document.head.appendChild(css);
 
+  document.body.appendChild(cv);
+  size();
   document.body.insertAdjacentHTML('beforeend', '<div id="thBack"></div><div id="thPop" role="dialog" aria-label="Theme"></div>');
   const back = document.getElementById('thBack'), pop = document.getElementById('thPop');
   let shown = -1;
@@ -85,6 +214,7 @@ html.th-dark .info-box.de{border-color:rgba(59,130,246,.45)}
     const m = document.querySelector('meta[name="theme-color"]');
     if (m) m.content = t[6];
     shown = i;
+    runFx();
   }
 
   function draw() {
@@ -92,6 +222,9 @@ html.th-dark .info-box.de{border-color:rgba(59,130,246,.45)}
     pop.innerHTML =
       `<div class="th-seg"><button type="button" data-m="0" class="${st.auto ? '' : 'on'}">🎨 Manual</button><button type="button" data-m="1" class="${st.auto ? 'on' : ''}">🔄 Auto (daily)</button></div>
       <div class="th-grid">${T.map((t, k) => `<button type="button" class="th-sw${k === i ? ' on' : ''}" data-i="${k}" aria-pressed="${k === i}"><span class="th-pv" style="background:linear-gradient(180deg,${t[6]} 0 30%,${t[2]} 30% 65%,${t[3]} 65%)"></span>${t[0]}</button>`).join('')}</div>
+      <div class="th-h">Effect</div>
+      <div class="th-grid">${[['off', '🚫', 'Off'], ['auto', '🔄', 'Auto']].concat(FX.map((n, k) => [k, FXI[k], n])).map(f => `<button type="button" class="th-sw${st.fx === f[0] ? ' on' : ''}" data-fx="${f[0]}" aria-pressed="${st.fx === f[0]}">${f[1]}<br>${f[2]}</button>`).join('')}</div>
+      ${st.fx === 'auto' ? `<p class="th-note">Aaj ka effect: <b>${FX[fxNow()]}</b> · Kal: <b>${FX[(fxNow() + 1) % FX.length]}</b></p>` : ''}
       <p class="th-note">${st.auto ? `Aaj: <b>${T[i][0]}</b> · Kal: <b>${T[(i + 1) % T.length][0]}</b>` : 'Chuna hua theme hi rahega.'}</p>`;
   }
 
@@ -114,12 +247,13 @@ html.th-dark .info-box.de{border-color:rgba(59,130,246,.45)}
   chip.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
   back.addEventListener('click', close);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
-  window.addEventListener('resize', () => { if (pop.classList.contains('on')) place(); });
+  window.addEventListener('resize', () => { size(); if (pop.classList.contains('on')) place(); });
 
   pop.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.i !== undefined) st = { auto: false, pick: +b.dataset.i };
+    if (b.dataset.fx !== undefined) st.fx = /^\d+$/.test(b.dataset.fx) ? +b.dataset.fx : b.dataset.fx;
+    else if (b.dataset.i !== undefined) Object.assign(st, { auto: false, pick: +b.dataset.i });
     else {
       const auto = b.dataset.m === '1';
       if (!auto && st.auto) st.pick = current();
@@ -129,9 +263,9 @@ html.th-dark .info-box.de{border-color:rgba(59,130,246,.45)}
   });
 
   // auto mode: raat 12 ke baad ya app dobara kholne par naya theme
-  const check = () => { if (current() !== shown) { apply(); if (pop.classList.contains('on')) draw(); } };
+  const check = () => { if (current() !== shown || fxNow() !== kind) { apply(); if (pop.classList.contains('on')) draw(); } };
   setInterval(check, 60000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); runFx(); });
 
   apply();
 })();
