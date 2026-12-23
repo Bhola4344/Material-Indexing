@@ -552,6 +552,7 @@
       const w = clean(text).replace(/^(?:(?:qty|qt|qnty|quantity|q t y|cutie)\s*)+/, '')
         .replace(new RegExp('(?:\\s+(?:' + UNIT + '|kar|karo|kar do|hai))+$'), '').split(' ').filter(Boolean);
       if (!w.length) return null;
+      if (w.length > 1 && w.some(x => x === 'to' || x === 'too')) return null;   // "5 to 7" qty nahi
       if (w.length > 1 && w.every(x => QW[x] >= 0 && QW[x] < 10)) return +w.map(x => QW[x]).join('');
       let total = 0, cur = 0;
       for (const x of w) {
@@ -576,7 +577,23 @@
       if (listOpen()) waiting = false;
     }
 
+    /* "007", "07", "n zero 7", "jero 7", "n7" → n007; akela 1 / 4 / 7 = jaha maal ja raha hai (To) */
+    const LOCNUM = { 1: '1', one: '1', 4: '4', four: '4', for: '4', 7: '7', seven: '7' };
+    const ZLOC = /\b(?:(?:n|en|yen)\s*)?(?:(?:double\s*)?(?:0|o|oh|zero|jero|zeero|ziro|jiro)\s*){1,3}(1|4|7|one|four|for|seven)\b/gi;
+    const NLOC = /\b(?:n|en|yen)\s*(1|4|7|one|four|seven)\b/gi;
+    function asLocation(text) {
+      const one = clean(text);
+      if (/^(?:1|4|7|one|four|seven)$/.test(one)) return 'to n00' + LOCNUM[one];
+      const to = (m, d) => ' n00' + LOCNUM[d.toLowerCase()] + ' ';
+      // "4 to 7", "1 se 4" ya judkar suna "004007" = From aur To
+      const pair = one.match(/^(1|4|7|one|four|seven)\s*(?:to|se|too|tu)\s*(1|4|7|one|four|for|seven)$/) || one.match(/^00?([147])\s*2?\s*00?([147])$/);
+      if (pair) return 'n00' + LOCNUM[pair[1]] + ' to n00' + LOCNUM[pair[2]];
+      return text.replace(ZLOC, to).replace(NLOC, to).replace(/\s+/g, ' ').trim();
+    }
+
     function setExtra(extra) {
+      // location turant upar wale From/To me bhi dikhe
+      [[FR, extra.from], [TO, extra.to]].forEach(([sel, code]) => { if (code) sel.value = optionOf(sel, code) ?? sel.value; });
       if (listOpen()) { pending = Object.assign(pending || {}, extra); say(extra.qty != null ? 'Qty ' + extra.qty + ' · ab item select karo' : 'Ab item select karo'); }
       else if (last && findLast()) { apply(extra); tell(); }
       else {
@@ -615,6 +632,7 @@
       if (hit && hit.wait) { held = { code: hit.wait, at: Date.now() }; say('Series ' + hit.wait + ', number bolo'); return; }
       if (hit) return search(() => openSap(hit, ui), {});
 
+      alts = alts.map(asLocation);
       for (const a of alts) {
         const q = qtyOf(a);
         if (q != null && q < 1e9) return setExtra({ qty: q });
