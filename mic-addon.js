@@ -315,7 +315,7 @@
   ('command:commands komand komands comand comands kamand cammand kommand|dikhao:dikha dikhav dikhaao dikhado dikaho dikao dika dekhao dikhana show so sow|' +
    'band:bandh bund bandd|close:klose cloj clos|open:opan opun oppen|list:lisht lis lit|stock:stok istok istock|item:aitem itam iten aitam|' +
    'location:lokation lokesan locason lokeshan|sticker:stikar istiker stiker sticar stickers|upar:uper oopar upper opar uppar|neeche:niche nich nichy nechay|' +
-   'aur:or our|thoda:thora toda tora thodaa|scroll:scrol skrol iskrol|scan:sken iskain skain|notification:notifikesan notifications|' +
+   'aur:or our|scroll:scrool school screw|upar:ooper apar|neeche:nichi niece|tab:tap tabs|moving:movie|thoda:thora toda tora thodaa|scroll:scrol skrol iskrol|scan:sken iskain skain|notification:notifikesan notifications|' +
    'download:daunlod donload downlod|upload:aplod uplod|moving:muving mooving mouing|physical:fizikal phisical fisical|shifted:sifted|clear:klear cler kliar|' +
    'saaf:saf|naya:nya|torch:tarch taarch|setting:seting settings|refresh:rifresh|help:halp|undo:andu|bin:been pin|alert:alart elert alerts')
     .split('|').forEach(g => { const [to, from] = g.split(':'); from.split(' ').forEach(f => (FIX[f] = to)); });
@@ -348,14 +348,6 @@
   }
   function screen(fn) { fn(); undoStack.push(closeTop); }
   function mapBtn(id) { if (!isOpen('mpBack')) return say('Pehle map kholo'); $id(id).click(); }
-  function choose(n) {
-    const list = Array.from(document.querySelectorAll('.dd-item[data-i]')).filter(e => e.offsetParent);
-    if (!list.length) return say('Koi list khuli nahi hai');
-    const el = list[n < 0 ? list.length - 1 : n];
-    if (!el) return;
-    remember();
-    pickItem(+el.dataset.i);
-  }
   function remember() {
     const old = typeof currentItem !== 'undefined' && currentItem;
     if (old) undoStack.push(() => { ddItems = [old]; pickItem(0); });
@@ -364,34 +356,125 @@
     if (!isOpen('scannerOverlay')) return say('Pehle scanner kholo');
     if (on === undefined || !!torchOn !== on) toggleTorch();
   }
-  let lastDir = 0;
-  function scroll(dir, far) {
-    lastDir = dir;
-    const boxes = ['#micHelpBody', '#notifPanel.open *', '#lcBack.open *'];
-    let el = null;
-    for (const q of boxes) {
-      el = Array.from(document.querySelectorAll(q)).find(e => e.scrollHeight > e.clientHeight + 20 && /auto|scroll/.test(getComputedStyle(e).overflowY));
-      if (el) break;
+  /* ── scroll: jo screen saamne hai wahi chalegi ── */
+  let lastDir = 0, auto = 0;
+  const canScroll = e => e.scrollHeight > e.clientHeight + 5 && /auto|scroll|overlay/.test(getComputedStyle(e).overflowY);
+  const biggest = root => Array.from(root.querySelectorAll('*'))
+    .filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && canScroll(e))
+    .sort((a, b) => b.clientHeight * b.clientWidth - a.clientHeight * a.clientWidth)[0];
+  function scroller() {
+    for (const y of [0.5, 0.7, 0.3]) {
+      let e = document.elementFromPoint(innerWidth / 2, innerHeight * y);
+      while (e && e !== document.body && e !== document.documentElement) {
+        if (canScroll(e)) return e;
+        if (getComputedStyle(e).position === 'fixed') { const inner = biggest(e); if (inner) return inner; }
+        e = e.parentElement;
+      }
     }
-    el = el || document.scrollingElement;
-    el.scrollBy({ top: dir * (far ? el.scrollHeight : el.clientHeight * 0.6), behavior: 'smooth' });
+    const page = document.scrollingElement;
+    return page.scrollHeight > page.clientHeight + 5 ? page : biggest(document.body) || page;
+  }
+  const stopAuto = () => { clearInterval(auto); auto = 0; };
+  document.addEventListener('pointerdown', stopAuto, true);
+  function scroll(dir, far, run, small) {
+    stopAuto();
+    lastDir = dir;
+    const el = scroller();
+    if (run) { auto = setInterval(() => el.scrollBy(0, dir * 2), 30); return; }
+    el.scrollBy({ top: dir * (far ? el.scrollHeight : el.clientHeight * (small ? 0.35 : 0.7)), behavior: 'smooth' });
+  }
+
+  const SV = new Set('scroll upar neeche up down thoda aur more sabse bilkul top bottom jao jai chalo sa bahut pura poora karte raho chalte lagatar continue dheere page end karo kar do'.split(' '));
+  const ORD = { first: 0, pehla: 0, pahla: 0, fast: 0, furst: 0, second: 1, dusra: 1, doosra: 1, dusara: 1, third: 2, teesra: 2, tisra: 2,
+    fourth: 3, chautha: 3, chotha: 3, fifth: 4, paanchwa: 4, panchva: 4, sixth: 5, chhatha: 5, chatha: 5, last: -1, aakhri: -1, akhri: -1 };
+  const TABS = { stock: 'stock', 'bina location': 'stock', 'no location': 'stock', alert: 'alert', 'stock alert': 'alert', 'kam stock': 'alert', 'low stock': 'alert',
+    bin: 'bin', moving: 'mov', 'moving item': 'mov', physical: 'phys', 'physical stock': 'phys', ginti: 'phys' };
+  const SUBS = { sticker: 'sp', shifted: 'sh', shift: 'sh', 'bin print': 'bp' };
+  const without = (words, list) => words.filter(w => !list.split(' ').includes(w));
+
+  function pickRow(n) {
+    const inGate = isOpen('gpOv', 'show');
+    const list = Array.from(document.querySelectorAll(inGate ? '#gpOv .gp-dd .dd-item' : '.dd-item[data-i]'))
+      .filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
+    const el = list[n < 0 ? list.length - 1 : n];
+    if (!el) return say(list.length ? 'List me itne item nahi hain' : 'Koi list khuli nahi hai');
+    if (inGate) return el.click();
+    remember();
+    pickItem(+el.dataset.i);
+  }
+
+  // scroll, item chunna, tab badalna, naam lekar band karna
+  function smart(text) {
+    const words = clean(text).split(' ').map(w => FIX[w] || w);
+    const has = list => words.some(w => list.split(' ').includes(w));
+    if (auto && /^(?:ruko|ruk jao|roko|rok do|stop|bas)$/.test(words.join(' '))) { stopAuto(); return true; }
+
+    if (words.every(w => SV.has(w)) && has('scroll upar neeche up down aur more top bottom')) {
+      const dir = has('upar up top') ? -1 : has('neeche down bottom end') ? 1 : has('aur more') ? lastDir || 1 : 1;
+      scroll(dir, has('sabse bilkul pura poora top bottom end'), has('raho karte lagatar continue chalte'), has('thoda'));
+      return true;
+    }
+
+    let rest = without(words, 'item wala wali select chuno lo kholo dikhao karo kar do open');
+    if (rest.includes('number')) {
+      const n = numOf(without(rest, 'number').join(' '));
+      if (n) { pickRow(n - 1); return true; }
+    }
+    rest = without(rest, 'one');
+    if (rest.length === 1 && rest[0] in ORD) { pickRow(ORD[rest[0]]); return true; }
+
+    const core = without(words, 'tab list dikhao kholo khol open jao par pe me wala switch chalo hai karo kar do').join(' ');
+    if (isOpen('notifPanel') || words.includes('tab')) {
+      const order = visTabs();
+      let name = TABS[core], sub = SUBS[core];
+      if (sub) name = 'bin';
+      if (!name && core) {
+        const btn = Array.from(document.querySelectorAll('.notif-tab')).find(b => norm(b.textContent.replace(/[^a-zA-Z ]/g, ' ')) === norm(core));
+        if (btn) name = btn.id.replace('notifTab', '').toLowerCase();
+      }
+      const step = /^(?:next|agla)$/.test(core) ? 1 : /^(?:previous|pichla|pichhla)$/.test(core) ? -1 : 0;
+      if (step) name = order[(order.indexOf(activeNotifTab) + step + order.length) % order.length];
+      if (name) {
+        if (!order.includes(name)) say('Is tab ki permission nahi hai');
+        else tab(name, sub);
+        return true;
+      }
+    }
+
+    const target = without(words, 'band close karo kar do isko ise ye');
+    if (target.length < words.length && has('band close') && target.length &&
+        target.every(w => 'popup screen window map notification scanner camera command list tab'.split(' ').includes(w))) return closeTop();
+    return false;
+  }
+
+  /* ── dheela match: aage-peeche ke faltu shabd aur kram maaf ── */
+  const VERBS = new Set('dikhao kholo khol open jao chalo batao hai ye yeh the a an page screen wala abhi iska iski isko mera meri ok accha ab hey thik lagao chalu'.split(' '));
+  function near(a, b) {   // lambe shabd me ek akshar ki galti chalegi
+    if (a === b) return true;
+    if (a.length < 5 || b.length < 5 || Math.abs(a.length - b.length) > 1) return false;
+    let i = 0;
+    while (a[i] === b[i]) i++;
+    return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i);
+  }
+  const coreOf = t => norm(t).split(' ').filter(w => w && !VERBS.has(w)).sort();
+  function loose(table, alts) {
+    for (const a of alts.slice(0, 3)) {
+      const t = coreOf(a);
+      const hit = t.length && table.find(c => c[1].split('|').some(p => {
+        const q = coreOf(p);
+        return q.length === t.length && q.every((w, i) => near(w, t[i]));
+      }));
+      if (hit) return hit;
+    }
+    return null;
   }
 
   const UI = [   // ye Gate Pass me bhi chalte hain
     ['Command list', 'command dikhao|command|command list|command open|open command|dikhao command|help|help dikhao|kya bol sakta hu|kya bol sakte hai', () => showHelp()],
-    ['Upar', 'upar|thoda upar|scroll upar|upar jao|upar jai|scroll up|up', () => scroll(-1)],
-    ['Neeche', 'neeche|thoda neeche|scroll neeche|neeche jao|neeche jai|scroll down|down|scroll', () => scroll(1)],
-    ['Aur scroll', 'aur|thoda aur|aur thoda|aur jao|thoda aur jao|aur jai|thoda aur jai|more', () => lastDir && scroll(lastDir)],
-    ['Sabse upar', 'sabse upar|top|go top', () => scroll(-1, true)],
-    ['Sabse neeche', 'sabse neeche|bottom|end', () => scroll(1, true)],
     ['Screen band', 'band|close|back|go back|piche|peeche|piche jao|popup band|command band|list band|close command|band command', () => closeTop()]
   ];
   const MAIN = [
     ['Box khali', 'clear|clear search|erase|saaf|mitao|khali', () => { remember(); clearSearch(); return 'unlock'; }],
-    ['Pehla item', 'first one|first|pehla|fast one', () => choose(0)],
-    ['Dusra item', 'second one|second|dusra|doosra|dusara', () => choose(1)],
-    ['Teesra item', 'third one|third|teesra|tisra', () => choose(2)],
-    ['Aakhri item', 'last one|aakhri|akhri', () => choose(-1)],
     ['Stock sunna', 'tell stock|how much stock|stock kitna hai|kitna stock hai|kitna maal hai|quantity batao|stock batao', () => { const i = item(); if (i) speak('Stock ' + (i.curr_stock === undefined || i.curr_stock === '' ? 'nahi pata' : i.curr_stock)); }],
     ['Location sunna', 'where is it|tell location|kahan hai|kaha hai|kahan rakha hai|kaha rakha hai|location batao|kis rack|kis rack hai', () => { const i = item(); if (i) speak(i.location ? 'Location ' + i.location : 'Location nahi hai'); }],
     ['Naam sunna', 'item name|what is this|ye kya hai|yeh kya hai|naam batao|nam batao', () => { const i = item(); if (i) speak(i.name); }],
@@ -400,6 +483,7 @@
     ['Naya material', 'add new material|new material|create item|naya material|naya material jodo|naya saman add', () => screen(() => showAddItemForm($id('searchBox').value))],
     ['Scanner', 'scan|open scanner|scanner|scan dikhao|camera kholo|scanner kholo', () => screen(() => openScanner())],
     ['Torch on', 'torch on|light on|light jalao|torch jalao', () => torch(true)],
+    ['Torch chalu', 'torch chalu|light chalu', () => torch(true)],
     ['Torch off', 'torch off|light off|light band|torch band', () => torch(false)],
     ['Scanner setting', 'scanner setting|scan setting|scan setting kholo|scanner setting kholo', () => { if (!isOpen('scannerOverlay')) screen(() => openScanner()); setTimeout(toggleScannerSettings, 900); }],
     ['Notification', 'notification|open notification|notification dikhao|alert kholo|suchna dikhao', () => tab()],
@@ -430,6 +514,10 @@
     ['Naya search', 'new item, next, another, naya, agla item'], ['Photo', 'photo, view photo, photo dikhao'],
     ['Map', 'map, open map, show location'], ['Sticker jodna', 'make 10 sticker, 5 sticker banao'],
     ['Gate Pass', 'open gate pass, gate pass banao'], ['Mic band', 'stop, mic band, bas'],
+    ['Scroll (har jagah)', 'scroll karo, scroll kar, upar, neeche, thoda aur, sabse neeche, scroll karte raho, ruko'],
+    ['Item chunna (main aur Gate Pass)', 'pehla, dusra wala, teesra item, number 4, aakhri, select second'],
+    ['Notification ke tab', 'stock, alert, bin, moving, physical, sticker, shifted, next tab, pichla tab'],
+    ['Band karna', 'band karo, close, notification band karo, map close'],
     ['Gate Pass ke andar', 'from C34 to C3, qty 5, person name Amit, first, cancel, undo, clear all']
   ];
 
@@ -443,15 +531,83 @@
   }
   // true = command chal gaya
   function uiCommand(alts) {
-    const c = match(UI, alts);
+    try {
+      if (alts.slice(0, 3).some(smart)) return true;
+    } catch (e) { say('Ye command yahan nahi chala'); return true; }
+    const c = match(UI, alts) || loose(UI, alts);
     if (!c) return false;
     const done = c[2]();
     return c[0] !== 'Screen band' || done;   // band karne ko kuch na ho to mic band wala chale
   }
   function command(alts) {
-    const c = match(MAIN, alts);
-    return c ? { type: 'run', fn: c[2] } : oldCommand(alts);
+    const run = c => c && { type: 'run', fn: () => { try { return c[2](); } catch (e) { say(c[0] + ' yahan nahi chala'); } } };
+    return run(match(MAIN, alts)) || oldCommand(alts) || run(loose(MAIN, alts));
   }
+  /* ══ poora vaakya samajhna: "6205 wali bearing kahan padi hai aur 5 sticker bana do" ══ */
+  const Q_ = '(?:(\\d{1,3}|ek|do|teen|char|chaar|paanch|panch|che|chhe|saat|aath|nau|das|dus|one|two|three|four|five|six|seven|eight|nine|ten|twenty|fifty)\\s+)?';
+  const INTENTS = [   // order: sticker pehle, taaki uski qty item ke naam me na jaye
+    ['sticker', new RegExp('\\b' + Q_ + '(?:sticker|stikar|stiker|label|parchi)s?\\b(?:\\s+(?:banao|bana do|bana|lagao|laga do|chahiye|nikalo|nikal do|add))?', 'g')],
+    ['location', /\b(?:location|kahan|kaha|kidhar|kis rack|konsi rack|kaun si rack|where)\b(?:\s+(?:padi|pada|pade|rakhi|rakha|rakhe))?/g],
+    ['stock', /\b(?:stock|kitna maal|kitne piece|kitne pis|kitna bacha|kitne bache|quantity|how many|how much)\b(?:\s+(?:kitna|kitne|bacha|bache|padi|pada|pade))?/g],
+    ['map', /\b(?:map|naksha|nakasha|rasta|raasta)\b/g],
+    ['photo', /\b(?:photo|foto|fotu|tasveer|tasvir|picture|image)\b/g]
+  ];
+  const EXTRA = /\b(?:mujhe|zara|jara|bhai|please|plz|wala|wali|wale|ka|ki|ke|ko|me|mein|hai|hain|aur|or|and|bhi|uska|uski|uske|iska|iski|iske|isko|usko|ye|yeh|wo|woh|vo|the|of|is|batao|bata|dikhao|dikha|dikhana|do|de|dena|karo|kar|dhundo|dhoondo|search|find|khojo|item|material|dekhna|chahiye|to|phir|fir|bolo|kya)\b/g;
+
+  function parseSentence(text) {
+    let s = ' ' + clean(text).split(' ').map(w => FIX[w] || w).join(' ') + ' ';
+    const want = {};
+    INTENTS.forEach(([name, re]) => {
+      s = s.replace(re, (m, q) => { want[name] = name === 'sticker' ? (q ? numOf(q) || 1 : 1) : true; return ' '; });
+    });
+    return { want, item: s.replace(EXTRA, ' ').replace(/\s+/g, ' ').trim() };
+  }
+
+  function doIntents(want) {
+    const it = currentItem, out = [];
+    if (want.location) out.push(it.location ? 'Location ' + it.location : 'Location nahi hai');
+    if (want.stock) out.push('Stock ' + (it.curr_stock === undefined || it.curr_stock === '' ? 'pata nahi' : it.curr_stock));
+    if (want.sticker) runCommand({ type: 'sticker', qty: want.sticker });
+    if (out.length) speak(out.join(', '));
+    if (want.map) openMap();
+    else if (want.photo) photo();
+  }
+
+  let waitPick = 0;
+  // true = vaakya sambhal liya
+  function sentence(alts) {
+    const { want, item: query } = parseSentence(alts[0]);
+    const n = Object.keys(want).length;
+    if (!n || clean(alts[0]).split(' ').length < 3) return false;
+    clearInterval(waitPick);
+    if (!query) {                                   // "iska stock aur location batao"
+      if (!item()) return true;
+      doIntents(want);
+      return true;
+    }
+    const list = typeof itemMaster !== 'undefined' ? itemMaster : [];
+    let found = list.filter(i => String(i.sap).trim() === query.replace(/\s/g, ''));
+    if (!found.length) {
+      const words = pick([query]).split(' ').filter(Boolean);
+      const d = data();
+      found = words.length ? list.filter((i, k) => words.every(w => has(d.rows[k], w))) : [];
+    }
+    if (!found.length) { say('"' + query + '" nahi mila'); return true; }
+    remember();
+    if (found.length === 1) { ddItems = [found[0]]; pickItem(0); doIntents(want); return true; }
+    // kai item mile: list dikhao, chunne ke baad baaki kaam
+    const before = typeof currentItem !== 'undefined' ? currentItem : null, at = Date.now();
+    $id('searchBox').value = query;
+    resetToEmptyState();
+    openDropdown(found.slice(0, 25), query);
+    speak(found.length + ' item mile, ek chuno');
+    waitPick = setInterval(() => {
+      if (currentItem && currentItem !== before) { clearInterval(waitPick); doIntents(want); }
+      else if (Date.now() - at > 30000) clearInterval(waitPick);
+    }, 300);
+    return true;
+  }
+
   function showHelp() {
     if ($id('micHelp')) return;
     const d = document.createElement('div');
@@ -511,6 +667,7 @@
       const cmd = command(alts);
       if (cmd) { held = null; if (runCommand(cmd) === 'unlock') locked = false; return; }
       if ($id('micHelp')) return;
+      if (sentence(alts)) { held = null; locked = true; arm(); return; }
 
       const fresh = alts.some(a => a.search(NEXT) >= 0);
       if (fresh) alts = alts.map(a => a.replace(NEXT, ' ').trim()).filter(Boolean);
