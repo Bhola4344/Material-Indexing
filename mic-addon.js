@@ -298,6 +298,7 @@
     btn.addEventListener('click', () => { held = null; rec ? stop() : start(); });
     scan.addEventListener('click', stop);
     box.addEventListener('focus', stop);
+    stop.start = () => { if (!rec) { held = null; start(); } };
     return stop;
   }
 
@@ -317,6 +318,41 @@
     document.addEventListener('pointerdown', e => {
       if (document.activeElement !== box && !e.target.closest('#dropdown,#searchWrap') && typeof closeDropdown === 'function') closeDropdown();
     });
+  }
+
+  /* ── mic auto-on setting (scanner ⚙️ me, "Auto-open on login" ke neeche) ── */
+  const MOBILE = /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent) || matchMedia('(hover: none) and (pointer: coarse)').matches;
+  const AUTO = { main: ['micAutoMain', false, 'Mic auto-on: Main search'], gp: ['micAutoGp', true, 'Mic auto-on: Gate Pass'] };
+  const autoOn = k => { const v = localStorage.getItem(AUTO[k][0]); return v === null ? AUTO[k][1] : v === 'true'; };
+
+  const anchor = document.getElementById('autoOpenScannerToggle');
+  let after = anchor && anchor.closest('.scan-settings-row');
+  if (after) Object.keys(AUTO).forEach(k => {
+    const row = document.createElement('div');
+    row.className = 'scan-settings-row';
+    row.innerHTML = '<span class="scan-settings-label">' + AUTO[k][2] + '</span><label class="scan-switch"><input type="checkbox"><span class="scan-slider"></span></label>';
+    const input = row.querySelector('input');
+    input.id = AUTO[k][0] + 'Toggle';
+    input.checked = autoOn(k);
+    input.addEventListener('change', () => localStorage.setItem(AUTO[k][0], input.checked ? 'true' : 'false'));
+    after.after(row);
+    after = row;
+  });
+
+  // main search: app khulne par ek baar; scanner khula ho to uske band hone ke baad
+  if (box && scan && MOBILE && autoOn('main')) {
+    const isOpen = (id, cls) => { const el = document.getElementById(id); return !!el && el.classList.contains(cls); };
+    let ready = 0;
+    const cancel = () => { clearInterval(wait); document.removeEventListener('pointerdown', touched, true); };
+    const touched = e => { if (!e.target.closest('#scannerOverlay')) cancel(); };   // user kuch aur karne laga to auto mic nahi
+    const wait = setInterval(() => {
+      if (isOpen('gpOv', 'show') || box.value) return cancel();
+      if (document.hidden || isOpen('scannerOverlay', 'open')) { ready = 0; return; }
+      if (++ready < 3) return;
+      cancel();
+      stopMain.start();
+    }, 400);
+    document.addEventListener('pointerdown', touched, true);
   }
 
   /* ── gate pass search: item + qty + From/To, bol kar ──
@@ -746,14 +782,13 @@
     });
     // gate pass khulte hi mic chalu, band hote hi mic band
     let open = false;
-    // auto mic sirf mobile me, computer par mic button dabane se
-    const mobile = /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent) || matchMedia('(hover: none) and (pointer: coarse)').matches;
+    // auto mic sirf mobile me aur setting on ho tab; warna mic button dabane se
     function sync() {
       const now = gp.classList.contains('show');
       if (now) { requestAnimationFrame(alignMic); setTimeout(alignMic, 350); }
       if (now === open) return;
       open = now;
-      if (open) { stopMain(); if (mobile) timer = setTimeout(start, 400); }
+      if (open) { stopMain(); if (MOBILE && autoOn('gp')) timer = setTimeout(start, 400); }
       else { off(); pending = last = held = null; waitName = waiting = false; DD.style.display = 'none'; }
     }
     new MutationObserver(sync).observe(gp, { attributes: true, attributeFilter: ['class'] });
