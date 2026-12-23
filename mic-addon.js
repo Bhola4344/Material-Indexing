@@ -185,7 +185,15 @@
     return true;
   }
 
-  const say = m => { if (typeof showToast === 'function') showToast(m, 'blue'); };
+  const say = m => {
+    if (typeof showToast === 'function') showToast(m, 'blue');
+    if (window.speechSynthesis && !/^Suna:/.test(m)) {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(m);
+      u.lang = 'hi-IN';
+      speechSynthesis.speak(u);
+    }
+  };
 
   /* ── series akeli bolo, phir number (ya "teen 518" ek saath) ── */
   const SERIES = { 2: '2|do|doh|dho|de|doo|two|to|too|tu', 3: '3|teen|tin|thin|three|tree|free', 5: '5|five|fiv|fife|paanch|panch',
@@ -229,7 +237,7 @@
   }
 
   // agla search: "add new / ad ne / naya / new / na" ("na", "ne" sirf shuru me)
-  const NEXT = /\b(?:(?:add|ad|aid|and|ed|search|serch|sarch|find)\s+)?(?:new|neu|naya|nayaa|nya|naiya|neya|niya|nayi|naye|knew)(?:\s+(?:items?|itam|aitem|aitam|iten|search|serch|sarch))?\b|\b(?:add|ad|aid|and|ed)\s+(?:nu|ne|na)\b|\b(?:next|nex|another|anadar|anather)(?:\s+(?:items?|itam|aitem|aitam|iten|one))?\b|^\s*(?:na|ne)\b/gi;
+  const NEXT = /\b(?:(?:add|ad|aid|and|ed|search|serch|sarch|find)\s+)?(?:new|neu|nyu|nue|naya|nayaa|nya|naiya|neya|niya|nayi|naye|knew)(?:\s+(?:items?|itam|aitem|aitam|iten|idem|itum|aitum|search|serch|sarch))?\b|\b(?:add|ad|aid|and|ed)\s+(?:nu|ne|na)\b|\b(?:next|nex|another|anadar|anather)(?:\s+(?:items?|itam|aitem|aitam|iten|one))?\b|^\s*(?:na|ne)\b/gi;
   const STOP = /^(?:bas|band|band karo|band ho jao|stop|stop mic|mic band|mic band karo|mic off|mic of|close mic|klose mic|mic close)$/;
 
   /* ── main search ke voice command: map, photo, sticker ── */
@@ -325,10 +333,7 @@
   const isOpen = (i, c) => { const e = $id(i); return !!e && e.classList.contains(c || 'open'); };
   const item = () => (typeof currentItem !== 'undefined' && currentItem) || (say('Pehle item select karo'), null);
   const undoStack = [];
-  function speak(m) {
-    say(m);
-    if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(m); u.lang = 'hi-IN'; speechSynthesis.speak(u); }
-  }
+  const speak = m => say(m);
   function closeTop() {
     if ($id('micHelp')) { $id('micHelp').remove(); return true; }
     if (isOpen('scannerOverlay')) closeScanner();
@@ -506,7 +511,7 @@
     ['Bin print screen', 'print bin list|bin list chhapo|bin list print', () => screen(openBinPrintAll)],
     ['List download (button tap karo)', 'download list|list download|list utaro', () => { tab(); say('Download button tap karo'); }],
     ['Download screen', 'open download|download kholo|download', () => { if (!dlOpen) toggleDlBar(); switchTab('normal'); $id('dlHead').scrollIntoView({ behavior: 'smooth' }); }],
-    ['Upload screen', 'open upload|upload kholo|upload', () => { if (!dlOpen) toggleDlBar(); switchTab('upload'); $id('dlHead').scrollIntoView({ behavior: 'smooth' }); }],
+    ['Upload screen', 'open upload|upload kholo|upload', () => { if (!dlOpen) toggleDlBar(); switchTab('stock'); $id('dlHead').scrollIntoView({ behavior: 'smooth' }); }],
     ['Undo', 'undo|undo it|un do|and do|wapas|wapas lao|vapas lao|pehle jaisa|galti ho gayi|galati ho gayi', () => { const f = undoStack.pop(); if (f) f(); else say('Undo ke liye kuch nahi hai'); }],
     ['Refresh', 'refresh|reload|taaza|taja', () => silentRefresh()]
   ];
@@ -518,6 +523,11 @@
     ['Item chunna (main aur Gate Pass)', 'pehla, dusra wala, teesra item, number 4, aakhri, select second'],
     ['Notification ke tab', 'stock, alert, bin, moving, physical, sticker, shifted, next tab, pichla tab'],
     ['Band karna', 'band karo, close, notification band karo, map close'],
+    ['Download & Upload', 'open download, enrich, upload, ledger, close download, band karo'],
+    ['Location', 'location, location batao, location update'],
+    ['Map zoom', 'zoom karo, zoom in, zoom out karo'],
+    ['Tab ke andar search', 'search pawan, pawan, bearing search'],
+    ['Gate Pass band', 'close gate pass, gate pass band karo, close it'],
     ['Gate Pass ke andar', 'from C34 to C3, qty 5, person name Amit, first, cancel, undo, clear all']
   ];
 
@@ -529,13 +539,109 @@
     }
     return null;
   }
+  /* ══ naye command: download bar, location, zoom, gate pass band, tab ke andar search ══ */
+  const CL = '(?:close|klose|cloj|clos|klos|band|bandh|bund|exit|bahar|hatao)';
+  const GPW = '(?:gate|get|gait|geet|gat|kate|gets)\\s*(?:pass|pas|paas|pus|bass|path)';
+  const PAD = /\b(?:please|plz|zara|jara|bhai|mujhe|karo|kar|kr|do|de|dena|ko|ka|ki|ke|me|mein|wala|wali|it|this|isko|ise|ye|yeh|the|jao|ho)\b/g;
+  const DL = [
+    ['normal', /^(?:download|downlod|down load|daunlod|donload|download bar)$/],
+    ['upload', /^(?:enrich|inrich|anrich|enrick|enreach|enriched|en rich|in rich|and rich|unrich)$/],
+    ['stock', /^(?:upload|uplod|aplod|up load|apload|upload stock|stock upload)$/],
+    ['ledger', /^(?:ledger|leger|ledgar|lejar|lezar|lager|laser|letter|lejer|ledger upload)$/]
+  ];
+  const LOCW = '(?:location|lokation|lokeshan|locason|lokesan|locesion|locetion)';
+  const UPDW = '(?:update|updet|apdet|apdate|updat|up date|change|chenj|badlo|badal|badle|edit)';
+  const shown = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+  const plain = t => clean(t).split(' ').map(w => FIX[w] || w).join(' ').replace(PAD, ' ').replace(/\s+/g, ' ').trim();
+  const gpShown = () => isOpen('gpOv', 'show');
+
+  function dlOpenTab(tab) {
+    const btn = $id('tab' + tab[0].toUpperCase() + tab.slice(1));
+    if (!btn || btn.style.display === 'none') return say('Iski permission nahi hai');
+    if (isOpen('notifPanel')) closeNotif();
+    if (!dlOpen) toggleDlBar();
+    switchTab(tab);
+    $id('dlHead').scrollIntoView({ behavior: 'smooth' });
+  }
+  const panelBox = () => Array.from(document.querySelectorAll('#notifPanel input'))
+    .find(e => /^(text|search)?$/.test(e.getAttribute('type') || '') && shown(e));
+  function panelSearch(text) {
+    const el = panelBox();
+    if (!el) return say('Is tab me search nahi hai');
+    el.value = text;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  function extra(alts) {
+    const list = alts.slice(0, 3).map(plain);
+    const any = re => list.some(t => re.test(t));
+
+    if (any(new RegExp('^(?:' + CL + ' ' + GPW + '|' + GPW + ' ' + CL + ')$')) || (gpShown() && any(new RegExp('^' + CL + '$')))) {
+      if (gpShown()) $id('gpClose').click(); else say('Gate Pass khula nahi hai');
+      return true;
+    }
+    if (gpShown()) return false;
+
+    // map zoom
+    const z = list.find(t => /\b(?:zoom|zum|jum|joom|zoon|jhoom)/.test(t));
+    if (z) { mapBtn(/\b(?:out|aut|aout|chhota|chota|kam|minus)\b|zoomout/.test(z) ? 'mpOut' : 'mpIn'); return true; }
+
+    // download bar ke tab
+    const core = list.map(t => t.replace(/\b(?:open|opan|opun|oppen|kholo|khol|show|dikhao|switch|tab|par|pe|chalo|screen|section)\b/g, ' ').replace(/\s+/g, ' ').trim());
+    for (const [tab, re] of DL) if (core.some(t => re.test(t))) { dlOpenTab(tab); return true; }
+    const shut = list.map(t => t.replace(new RegExp('\\b' + CL + '\\b', 'g'), '').trim());
+    const closing = list.some((t, i) => t !== shut[i]);
+    const dlWord = shut.some(t => DL.some(d => d[1].test(t)));
+    const overlay = ['scannerOverlay', 'bpBack', 'lcBack', 'mpBack', 'notifPanel'].some(i => isOpen(i)) || $id('micHelp');
+    if (closing && (dlWord || (!overlay && shut.some(t => !t) && dlOpen))) { if (dlOpen) toggleDlBar(); return true; }
+
+    // tab ke andar: clear se kuch nahi, "search pawan" se search
+    if (isOpen('notifPanel')) {
+      if (any(/^(?:clear|cleer|klear|cler|saaf|erase|mitao|khali)(?: search)?$/)) return true;
+      const m = list[0].match(/^(?:search|serch|sarch|surch|find|dhundo|dhoondo|khojo) (.+)$|^(.+) (?:search|serch|sarch|dhundo|dhoondo|khojo)$/);
+      if (m) { panelSearch(m[1] || m[2]); return true; }
+      return false;
+    }
+
+    // location update / location batao / stock batao
+    if (any(new RegExp('^(?:(?:new )?' + LOCW + ' ' + UPDW + '|' + UPDW + ' ' + LOCW + '|new ' + LOCW + ')$'))) {
+      if (!item()) return true;
+      if (typeof can === 'function' && !can('loc')) say('Location update ki permission nahi hai');
+      else { showNormalCard(); showUpdateForm(); $id('updateForm').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      return true;
+    }
+    if (any(new RegExp('^' + LOCW + '(?: (?:batao|bata|kya hai|hai|bolo|sunao))?$'))) {
+      const i = item();
+      if (i) say(i.location ? 'Location ' + i.location : 'Location nahi hai');
+      return true;
+    }
+    if (any(/^(?:stock|istock|stok)(?: (?:batao|bata|kya hai|hai|bolo|sunao))?$/)) {
+      const i = item();
+      if (i) say(i.curr_stock === undefined || i.curr_stock === '' ? 'Stock pata nahi' : 'Stock ' + i.curr_stock);
+      return true;
+    }
+    return false;
+  }
+
+  // notification tab khula ho aur koi command na ho → usi tab me search
+  function panelFallback(alts) {
+    if (!isOpen('notifPanel') || gpShown() || $id('micHelp')) return false;
+    if (STOP.test(clean(alts[0])) || UI.some(c => c === match(UI, alts)) || command(alts)) return false;
+    const t = plain(alts[0]);
+    if (!t) return false;
+    const digits = digitsOf(t);
+    panelSearch(digits || t);
+    return true;
+  }
+
   // true = command chal gaya
   function uiCommand(alts) {
     try {
+      if (extra(alts)) return true;
       if (alts.slice(0, 3).some(smart)) return true;
     } catch (e) { say('Ye command yahan nahi chala'); return true; }
     const c = match(UI, alts) || loose(UI, alts);
-    if (!c) return false;
+    if (!c) return panelFallback(alts);
     const done = c[2]();
     return c[0] !== 'Screen band' || done;   // band karne ko kuch na ho to mic band wala chale
   }
@@ -693,7 +799,7 @@
       type(text);
       locked = text.split(' ').some(t => data().rows.some(r => has(r, t)));
       if (locked) arm();
-      say('Suna: ' + alts[0] + (text !== alts[0].toLowerCase() ? ' → ' + text : ''));
+      say(locked ? 'Suna: ' + alts[0] + (text !== alts[0].toLowerCase() ? ' → ' + text : '') : alts[0] + ' samajh nahi aaya');
     }
 
     function listen() {
