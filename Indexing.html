@@ -3726,6 +3726,7 @@ let binSyncing = false;
 
 // Server calls ek ke baad ek (order sahi rehta hai), 1 retry ke saath
 function binSend(params) {
+  if (params.action === 'setPhys' || params.action === 'removePhys') return phQueue(params);
   const url = `${API}?${new URLSearchParams(params)}`;
   const attempt = () => fetch(url).then(r => r.json());
   binQueue = binQueue.then(() => attempt().catch(() => attempt())).catch(() => {});
@@ -4222,6 +4223,60 @@ const PH_KEY = 'physList';
 let physList = [];
 try { physList = JSON.parse(localStorage.getItem(PH_KEY)) || []; } catch (e) { physList = []; }
 let physOps = {}, physFilter = 'all', physSyncing = false, physAsk = null;
+// ─── Stock entry outbox: server par pakka hone tak phone me safe ───
+const PH_OUT_KEY = 'physOutbox';
+let phOut = {}, phFlushing = false, phRetry = null;
+try { phOut = JSON.parse(localStorage.getItem(PH_OUT_KEY)) || {}; } catch (e) {}
+const phOutSave = () => { try { localStorage.setItem(PH_OUT_KEY, JSON.stringify(phOut)); } catch (e) {} };
+Object.keys(phOut).forEach(k => {
+  const p = phOut[k];
+  physOps[k] = p.action === 'removePhys' ? { type: 'remove', ts: p.at }
+    : { type: 'set', ts: p.at, item: { id: Number(p.id), sn: p.sn, sap: p.sap, name: p.name, loc: p.loc, sys: p.sys, phys: p.phys, ts: p.ts, remark: p.remark } };
+});
+function phFetch(url) {
+  const c = new AbortController();
+  const t = setTimeout(() => c.abort(), 30000);
+  return fetch(url, { signal: c.signal })
+    .then(r => r.json())
+    .finally(() => clearTimeout(t));
+}
+function phConfirmed(p, rows) {
+  const s = rows.find(r => String(Number(r.id) || Number(r.sn)) === String(p.id));
+  if (p.action === 'removePhys') return !s;
+  return !!s && (Number(s.ts) > p.ts || (Number(s.phys) === Number(p.phys) && String(s.remark || '').trim() === p.remark));
+}
+async function phFlush() {
+  if (phFlushing) return;
+  phFlushing = true; clearTimeout(phRetry);
+  let failed = false;
+  for (const k of Object.keys(phOut)) {
+    const p = phOut[k];
+    if (!p) continue;
+    try {
+      const { at, ...params } = p;
+      const get = () => phFetch(`${API}?action=getPhys&_=${Date.now()}`);
+      let rows = await get();
+      if (!Array.isArray(rows)) throw new Error('bad reply');
+      if (!phConfirmed(p, rows)) {
+        await phFetch(`${API}?${new URLSearchParams(params)}`);
+        rows = await get();
+        if (!Array.isArray(rows) || !phConfirmed(p, rows)) throw new Error('not saved');
+      }
+      if (phOut[k] === p) { delete phOut[k]; phOutSave(); if (p.action === 'setPhys') showToast('Server par save ho gaya ✓', 'green'); }
+    } catch (e) { failed = true; }
+  }
+  phFlushing = false;
+  if (failed) showToast('Abhi server par save NAHI hua. Phone me rakha hai, dobara bhejenge', 'red');
+  if (Object.keys(phOut).length) phRetry = setTimeout(phFlush, failed ? 20000 : 500);
+}
+function phQueue(params) {
+  phOut[params.id] = { ...params, at: Date.now() };
+  phOutSave();
+  return phFlush();
+}
+window.addEventListener('online', phFlush);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') phFlush(); });
+setTimeout(phFlush, 3000);
 const physSel = new Set();
 const PH_SEND_MAX = 20;
 const PH = { sn: 0, sys: 0, val: 0 };
@@ -4277,7 +4332,7 @@ function mergePhys(rows) {
   const now = Date.now();
   let list = rows.map(r => ({ id: Number(r.id) || Number(r.sn), sn: r.sn, sap: r.sap, name: r.name, loc: (r.loc === '—' ? 'No Loc' : r.loc), sys: r.sys, phys: r.phys, ts: r.ts, remark: r.remark || '' }));
   Object.keys(physOps).forEach(k => {
-    const op = physOps[k], s = list.find(x => String(x.id) === k), exp = now - op.ts > 120000;
+    const op = physOps[k], s = list.find(x => String(x.id) === k), exp = now - op.ts > 120000 && !phOut[k];
     if (op.type === 'remove') {
       if (!s || exp) delete physOps[k]; else list = list.filter(x => String(x.id) !== k);
     } else {
@@ -4440,7 +4495,7 @@ if (remark) { try { localStorage.setItem('lastPhysRemark', remark); } catch (e) 
     if (activeNotifTab === 'stock') phChipUpdate(it.sn);
     else renderActiveNotifTab();
   }
-  showToast(val < sys ? `Saved ✓ Physical Short ${sys - val}` : val > sys ? `Saved ✓ Physical Excess +${val - sys}` : 'Back to system stock — entry hata di',
+  showToast(val < sys ? `Saving… Physical Short ${sys - val}` : val > sys ? `Saving… Physical Excess +${val - sys}` : 'Entry hata rahe hain…',
             val < sys ? 'red' : val > sys ? 'blue' : 'green');
 }
 
