@@ -122,7 +122,9 @@
 
   // sirf number wale bol → ek digit string, warna ''
   function digitsOf(text) {
-    const t = tokens(text.toLowerCase().replace(SKIP, ' '), true);
+    let q = text.toLowerCase().replace(SKIP, ' ').trim();
+    if (/\s/.test(q)) q = q.replace(/\b(?:do|doo)\b/g, '2').replace(/\b(?:shunya|sunya|jiro|ziro)\b/g, '0');
+    const t = tokens(q, true);
     return t.length && t.every(x => /^\d+$/.test(x)) ? t.join('') : '';
   }
 
@@ -196,14 +198,67 @@
   };
 
   /* ── series akeli bolo, phir number (ya "teen 518" ek saath) ── */
-  const SERIES = { 2: '2|do|doh|dho|de|doo|two|to|too|tu', 3: '3|teen|tin|thin|three|tree|free', 5: '5|five|fiv|fife|paanch|panch',
+  const SERIES = { 1: '1|one|ek|van', 2: '2|do|doh|dho|de|doo|two|to|too|tu', 3: '3|teen|tin|thin|three|tree|free', 5: '5|five|fiv|fife|paanch|panch',
     7: '7|seven|sev|sewan|saat|sat', 51: '51|ikyavan|ikyawan|ekyavan|ekaban|ekban|fifty one|five one' };
   const seriesCode = w => Object.keys(SERIES).find(c => new RegExp('^(?:' + SERIES[c] + ')$').test(w)) || '';
   const clean = t => t.toLowerCase().replace(/(\d),(?=\d)/g, '$1').replace(/[.?!,\-]+/g, ' ').replace(/\s+/g, ' ').trim();
   const toSap = (code, num) => num && code.length + num.length <= 10 ? { sap: code + num.padStart(10 - code.length, '0'), num } : null;
 
+  /* ══ series + number, bol-chaal me: "teen series barah sau paintalis", "one three time zero 12" ══ */
+  const BNUM = {};
+  ('zero|shunya|sunya|jiro|ziro,ek|one|van,do|two|to|doo,teen|tin|three|tree,char|chaar|four|for,paanch|panch|five,chhe|che|chah|chhah|six,saat|sat|seven,aath|aat|eight,nau|nine,' +
+   'das|dus|ten,gyarah|gyara|eleven,barah|bara|baarah|twelve,terah|tera|thirteen,chaudah|chauda|fourteen,pandrah|pandra|fifteen,solah|sola|sixteen,satrah|satra|seventeen,atharah|athara|eighteen,unnis|unees|nineteen,' +
+   'bees|bis|twenty,ikkis,bais,teis,chaubis,pachis|pacchis|pachees,chabbis,sattais,atthais,untis,tees|thirty,ikattis,battis,taintis,chautis,paintis|pentis,chattis,saintis,adtis,untalis,chalis|chaalis|forty,' +
+   'iktalis,bayalis,taintalis,chavalis,paintalis|pentalis,chiyalis,saintalis,adtalis,unchas,pachas|pachaas|fifty,ikyavan|ikyawan|ekyavan,bavan,tirpan,chauvan,pachpan,chhappan,sattavan,atthavan,unsath,saath|sixty,' +
+   'iksath,basath,tirsath,chausath,painsath,chiyasath,sadsath,adsath,unhattar,sattar|seventy,ikhattar,bahattar,tihattar,chauhattar,pachhattar,chihattar,satattar,athhattar,unasi,assi|eighty,' +
+   'ikyasi,bayasi,tirasi,chaurasi,pachasi,chiyasi,sattasi,atthasi,navasi,nabbe|ninety,ikyanve,banve,tiranve,chauranve,pachanve,chiyanve,sattanve,atthanve,ninyanve')
+    .split(',').forEach((g, n) => g.split('|').forEach(w => (BNUM[w] = n)));
+  const SCODE = /^(?:1|2|3|5|7|51)$/;
+
+  // number wale bol → digit string; koi anjaan shabd ho to ''
+  function bolDigits(words) {
+    const w = words.slice();
+    let out = '';
+    const val = x => /^\d+$/.test(x) ? x : x in BNUM ? String(BNUM[x]) : null;
+    while (w.length) {
+      let x = w.shift();
+      if (x === 'double' || x === 'triple') { const v = val(w.shift() || ''); if (v === null) return ''; out += v.repeat(x === 'double' ? 2 : 3); continue; }
+      let v = val(x);
+      if (v === null) return '';
+      if (/^(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)$/.test(x) && BNUM[w[0]] > 0 && BNUM[w[0]] < 10) v = String(+v + BNUM[w.shift()]);
+      let big = 0, used = false;
+      for (const [re, m] of [[/^(hazaar|hazar|hajar|thousand)$/, 1000], [/^(sau|so|soo|hundred)$/, 100]]) {
+        if (re.test(w[0] || '')) { w.shift(); big += +v * m; used = true; v = val(w[0] || ''); if (v !== null) w.shift(); else v = '0'; }
+      }
+      out += used ? String(big + +v) : v;
+    }
+    return out;
+  }
+
+  // "3 time zero" / "teen baar zero" → "000"
+  const zeros = t => t.replace(/\b(\w+) (?:time|times|taim|tim|baar|bar) (?:zero|jiro|ziro|shunya|sunya|0)s?\b/g,
+    (m, n) => { const c = /^\d$/.test(n) ? +n : BNUM[n]; return c > 0 && c < 10 ? ' ZZ ' + '0'.repeat(c) + ' ' : m; });
+
+  function bolSeries(alts) {
+    for (const a of alts) {
+      const w = zeros(clean(a)).split(' ').filter(x => x && !/^(wali|wala|vali|ka|ki|ke|me|mein|main|number|no|code|sap|item|dash|fir|phir|aur|dikhao|kholo|search|karo)$/.test(x));
+      const codeOf = x => { const c = bolDigits(x); return SCODE.test(c) ? c : ''; };
+      const at = w.findIndex(x => x !== 'ZZ' && (x === 'siriz' || isSeries(x)));
+      let code = '', rest = [];
+      if (at > 0) { code = codeOf(w.slice(0, at)); rest = w.slice(at + 1); }
+      else if (at === 0) { const k = codeOf(w.slice(1, 3)) && w.length > 3 ? 2 : 1; code = codeOf(w.slice(1, 1 + k)); rest = w.slice(1 + k); }
+      else { const z = w.indexOf('ZZ'); if (z > 0) { code = codeOf(w.slice(0, z)); rest = w.slice(z); } }
+      const num = code && bolDigits(rest.filter(x => x !== 'ZZ')).replace(/^0+/, '');
+      const hit = num && toSap(code, num);
+      if (hit) return hit;
+    }
+    return null;
+  }
+
   // held = pehle boli hui series; needWord = akeli series ke saath "series" bolna zaroori (Gate Pass, warna wo qty hai)
   function voiceSeries(alts, held, needWord) {
+    const bol = bolSeries(alts);
+    if (bol) return bol;
     for (const a of alts) {                               // series + number ek saath
       const w = clean(a).split(' ');
       for (const k of [2, 1]) {
