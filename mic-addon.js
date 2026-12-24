@@ -240,6 +240,19 @@
   const NEXT = /\b(?:(?:add|ad|aid|and|ed|search|serch|sarch|find)\s+)?(?:new|neu|nyu|nue|naya|nayaa|nya|naiya|neya|niya|nayi|naye|knew)(?:\s+(?:items?|itam|aitem|aitam|iten|idem|itum|aitum|search|serch|sarch))?\b|\b(?:add|ad|aid|and|ed)\s+(?:nu|ne|na)\b|\b(?:next|nex|another|anadar|anather)(?:\s+(?:items?|itam|aitem|aitam|iten|one))?\b|^\s*(?:na|ne)\b/gi;
   const STOP = /^(?:bas|band|band karo|band ho jao|stop|stop mic|mic band|mic band karo|mic off|mic of|close mic|klose mic|mic close)$/;
 
+  /* ══ bol-chaal ko seedha banao: tameez ke shabd hatao, kriya ke roop ek jaise ══ */
+  const SOFT = [
+    [/^(?:(?:bhai|bhaiya|yaar|are|arey|suno|sun|achha|accha|acha|ok|okay|zara|jara|please|plz|ab|mujhe|mereko|muje) )+/, ''],
+    [/(?: (?:please|plz|na|zara|jara))+$/, ''],
+    [/\b(?:kar ?(?:dijiye|dijiyega|dena|dein|den|do)|kijiye|kijiyega|karna|karein|karen|kariye)\b/g, 'karo'],
+    [/\b(?:dikha ?(?:dijiye|dijiyega|dena|do)|dikhaiye|dikhaye|dikhana|dikhado|dikha)\b/g, 'dikhao'],
+    [/\b(?:khol ?(?:dijiye|dena|do)|kholiye|kholna|kholde)\b/g, 'kholo'],
+    [/\b(?:bana ?(?:dijiye|dena|do)|banaiye|banaye|banade)\b/g, 'banao'],
+    [/\bbana$/, 'banao'],
+    [/\bgate ?pass (?:ka )?(?:form|parchi|slip)\b/g, 'gate pass']
+  ];
+  const soft = a => SOFT.reduce((t, [re, to]) => t.replace(re, to), clean(a)).trim() || clean(a);
+
   /* ── main search ke voice command: map, photo, sticker ── */
   const SNUMS = { ek: 1, one: 1, do: 2, doo: 2, two: 2, too: 2, to: 2, teen: 3, tin: 3, three: 3, char: 4, chaar: 4, four: 4, for: 4, paanch: 5, panch: 5, five: 5,
     che: 6, chhe: 6, six: 6, saat: 7, seven: 7, aath: 8, eight: 8, nau: 9, nine: 9, das: 10, dus: 10, ten: 10, gyarah: 11, barah: 12, bara: 12,
@@ -546,21 +559,21 @@
   }
 
   const UI = [   // ye Gate Pass me bhi chalte hain
-    ['Command list', 'command dikhao|command|command list|command open|open command|dikhao command|help|help dikhao|kya bol sakta hu|kya bol sakte hai', () => showHelp()],
-    ['Screen band', 'band|close|back|go back|piche|peeche|piche jao|popup band|command band|list band|close command|band command', () => closeTop()]
+    ['Command list', 'command dikhao|command|command list|command open|open command|dikhao command|help|help dikhao|kya bol sakta hu|kya bol sakte hai|kya kya bol sakte hai|kaise bolu|madad|command batao', () => showHelp()],
+    ['Screen band', 'band|close|back|go back|piche|peeche|piche jao|popup band|command band|list band|close command|band command|band karo|bahar aao|wapas jao|ise band karo|isko band karo', () => closeTop()]
   ];
   const MAIN = [
-    ['Box khali', 'clear|clear search|erase|saaf|mitao|khali', () => { remember(); clearSearch(); return 'unlock'; }],
-    ['Stock sunna', 'tell stock|how much stock|stock kitna hai|kitna stock hai|kitna maal hai|quantity batao|stock batao', () => { const i = item(); if (i) speak('Stock ' + (i.curr_stock === undefined || i.curr_stock === '' ? 'nahi pata' : i.curr_stock)); }],
-    ['Location sunna', 'where is it|tell location|kahan hai|kaha hai|kahan rakha hai|kaha rakha hai|location batao|kis rack|kis rack hai', () => { const i = item(); if (i) speak(i.location ? 'Location ' + i.location : 'Location nahi hai'); }],
-    ['Naam sunna', 'item name|what is this|ye kya hai|yeh kya hai|naam batao|nam batao', () => { const i = item(); if (i) speak(i.name); }],
+    ['Box khali', 'clear|clear search|erase|saaf|mitao|khali|search hatao|box khali karo|sab saaf karo|search saaf karo', () => { remember(); clearSearch(); return 'unlock'; }],
+    ['Stock sunna', 'tell stock|how much stock|stock kitna hai|kitna stock hai|kitna maal hai|quantity batao|stock batao|kitna bacha hai|stock kitna bacha hai|kitna maal bacha hai|kitna pada hai|stock kitna|kitna stock|stock batado|kitne piece hai', () => { const i = item(); if (i) speak('Stock ' + (i.curr_stock === undefined || i.curr_stock === '' ? 'nahi pata' : i.curr_stock)); }],
+    ['Location sunna', 'where is it|tell location|kahan hai|kaha hai|kahan rakha hai|kaha rakha hai|location batao|kis rack|kis rack hai|kidhar hai|kidhar rakha hai|kahan pada hai|kahan padi hai|kahan milega|location kya hai|kis jagah hai', () => { const i = item(); if (i) speak(i.location ? 'Location ' + i.location : 'Location nahi hai'); }],
+    ['Naam sunna', 'item name|what is this|ye kya hai|yeh kya hai|naam batao|nam batao|iska naam kya hai|iska naam batao|naam kya hai', () => { const i = item(); if (i) speak(i.name); }],
     ['Map', 'naksha|naksha dikhao|nakasha dikhao', () => { if (item()) screen(openMap); }],
-    ['Photo', 'tasveer|tasveer dikhao|tasvir dikhao', () => { if (item()) photo(); }],
+    ['Photo', 'tasveer|tasveer dikhao|tasvir dikhao|photu dikhao|tasveer dikhado|photo kaisi hai', () => { if (item()) photo(); }],
     ['Naya material', 'add new material|new material|create item|naya material|naya material jodo|naya saman add', () => screen(() => showAddItemForm($id('searchBox').value))],
-    ['Scanner', 'scan|open scanner|scanner|scan dikhao|camera kholo|scanner kholo', () => screen(() => openScanner())],
-    ['Torch on', 'torch on|light on|light jalao|torch jalao', () => torch(true)],
+    ['Scanner', 'scan|open scanner|scanner|scan dikhao|camera kholo|scanner kholo|scanner chalu|camera chalu|scan karo hai|scanner chalao|camera kholo', () => screen(() => openScanner())],
+    ['Torch on', 'torch on|light on|light jalao|torch jalao|torch jala|light jala|torch chalu karo|batti jalao', () => torch(true)],
     ['Torch chalu', 'torch chalu|light chalu', () => torch(true)],
-    ['Torch off', 'torch off|light off|light band|torch band', () => torch(false)],
+    ['Torch off', 'torch off|light off|light band|torch band|torch bujhao|light bujhao|batti band|batti bujhao|light off karo', () => torch(false)],
     ['Scanner setting', 'scanner setting|scan setting|scan setting kholo|scanner setting kholo', () => { if (!isOpen('scannerOverlay')) screen(() => openScanner()); setTimeout(toggleScannerSettings, 900); }],
     ['Notification', 'notification|open notification|notification dikhao|alert kholo|suchna dikhao', () => tab()],
     ['Bina location stock', 'stock list|no location list|bina location dikhao|bina location', () => tab('stock')],
@@ -583,8 +596,8 @@
     ['List download (button tap karo)', 'download list|list download|list utaro', () => { tab(); say('Download button tap karo'); }],
     ['Download screen', 'open download|download kholo|download', () => { if (!dlOpen) toggleDlBar(); switchTab('normal'); $id('dlHead').scrollIntoView({ behavior: 'smooth' }); }],
     ['Upload screen', 'open upload|upload kholo|upload', () => { if (!dlOpen) toggleDlBar(); switchTab('stock'); $id('dlHead').scrollIntoView({ behavior: 'smooth' }); }],
-    ['Undo', 'undo|undo it|un do|and do|wapas|wapas lao|vapas lao|pehle jaisa|galti ho gayi|galati ho gayi', () => { const f = undoStack.pop(); if (f) f(); else say('Undo ke liye kuch nahi hai'); }],
-    ['Refresh', 'refresh|reload|taaza|taja', () => silentRefresh()]
+    ['Undo', 'undo|undo it|un do|and do|wapas|wapas lao|vapas lao|pehle jaisa|galti ho gayi|galati ho gayi|wapas karo|wapas le aao|pehle jaisa karo', () => { const f = undoStack.pop(); if (f) f(); else say('Undo ke liye kuch nahi hai'); }],
+    ['Refresh', 'refresh|reload|taaza|taja|dobara load karo|taaza karo', () => silentRefresh()]
   ];
   const OLD = [
     ['Naya search', 'new item, next, another, naya, agla item'], ['Photo', 'photo, view photo, photo dikhao'],
@@ -906,9 +919,47 @@
     const done = c[2]();
     return c[0] !== 'Screen band' || done;   // band karne ko kuch na ho to mic band wala chale
   }
+  /* ══ bina API ke "matlab" samajhna: shabdon ke group se irada pakdo ══
+     suraksha: vaakya me ek bhi anjaan shabd (item ka naam) ho to command nahi, search hi hoga */
+  const W = x => new Set(x.split(' '));
+  const ANY = W('ye yeh wo woh is us iska iski iske isko uska uski uske wala wali wale ka ki ke ko me mein par pe se hai hain tha thi ho hoga karo kar do de dena dedo zara bhai yaar na to ab abhi mujhe hume mera meri saman samaan item cheez chij maal material batao bata bolo dikhao dekhna dekho chahiye sakta sakte kya');
+  const BOL_INTENTS = [   // [naam, har group se kam se kam ek shabd, baaki allowed shabd]
+    ['Gate Pass', ['gate getpass gatepass parchi parchee bahar', 'pass paas parchi parchee kaat kato banao bhejna bhejo bhej nikalna getpass gatepass'], 'nag nug pcs piece qty form slip jana jaana gate pass'],
+    ['Stock sunna', ['kitna kitne kitni', 'stock maal nag piece pcs bacha bache bachi pada pade quantity qty'], 'total abhi balance store godown'],
+    ['Location sunna', ['kahan kaha kidhar kis konsi kaunsi', 'rakha rakhi rakhe pada padi pade milega milegi jagah location rack'], 'rakhna'],
+    ['Naam sunna', ['naam nam', 'kya batao bata bolo'], ''],
+    ['Photo', ['photo foto fotu tasveer tasvir', 'dikhao dekhna dekho chahiye kaisi kaisa'], 'kaisa kaisi dikhta lagta'],
+    ['Torch on', ['torch light batti andhera', 'jalao jala chalu on andhera'], 'bahut'],
+    ['Torch off', ['torch light batti', 'bujhao bujha band off'], ''],
+    ['Scanner', ['scan scanner camera barcode', 'chalu kholo karna karo chalao'], 'code qr'],
+    ['Refresh', ['data list page', 'refresh reload taaza taja'], 'naya dobara phir se'],
+    ['Undo', ['galti galat galati', 'ho gayi gaya hatao wapas'], 'wapas lo']
+  ];
+  function intent(alts) {
+    for (const a of alts.slice(0, 3)) {
+      const words = clean(a).split(' ').map(w => FIX[w] || w);
+      if (words.some(w => w === 'mat' || w === 'nahi')) continue;   // "mat banao" par kuch nahi
+      for (const [name, need, extra] of BOL_INTENTS) {
+        const groups = need.map(W), more = W(extra);
+        if (!groups.every(g => words.some(w => g.has(w)))) continue;
+        const rest = words.filter(w => !ANY.has(w) && !more.has(w) && !groups.some(g => g.has(w)));
+        if (name === 'Gate Pass') {
+          const qty = rest.length ? gpQty(rest.join(' ')) : 0;
+          if (rest.length && !qty) continue;
+          if (qty) return { type: 'gpqty', qty };
+          return { type: itemSelected() ? 'gpqty' : 'gatepass' };
+        }
+        if (rest.length) continue;
+        const c = MAIN.find(m => m[0] === name);
+        if (c) return { type: 'run', name, fn: () => c[2]() };
+      }
+    }
+    return null;
+  }
+
   function command(alts) {
     const run = c => c && { type: 'run', fn: () => { try { return c[2](); } catch (e) { say(c[0] + ' yahan nahi chala'); } } };
-    return run(match(MAIN, alts)) || oldCommand(alts) || run(loose(MAIN, alts));
+    return run(match(MAIN, alts)) || oldCommand(alts) || run(loose(MAIN, alts)) || intent(alts);
   }
   /* ══ poora vaakya samajhna: "6205 wali bearing kahan padi hai aur 5 sticker bana do" ══ */
   const Q_ = '(?:(\\d{1,3}|ek|do|teen|char|chaar|paanch|panch|che|chhe|saat|aath|nau|das|dus|one|two|three|four|five|six|seven|eight|nine|ten|twenty|fifty)\\s+)?';
@@ -1173,6 +1224,7 @@
     function arm() {}
 
     function heard(alts) {
+      if (!cFind(alts)) alts = alts.map(soft);   // sikhaye hue command jaise bole waise hi
       if (uiCommand(alts)) return;
       if (STOP.test(clean(alts[0]))) return stop();
       const cmd = command(alts);
@@ -1733,6 +1785,7 @@
     const SELECT = new RegExp('^' + OKW + '(?:\\s+(?:' + OKW + '|kar|karo|car|kr|kare|kardo|karde|do|de|it|item))*$');
 
     function handle(alts) {
+      alts = alts.map(soft);
       if (listOpen() && results().length === 1 && alts.some(a => SELECT.test(clean(a)))) return results()[0].click();
       if (uiCommand(alts)) return;
       if (alts.some(isClear)) return clearAll();
