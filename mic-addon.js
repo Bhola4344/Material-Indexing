@@ -187,15 +187,20 @@
     return true;
   }
 
-  const say = m => {
-    if (typeof showToast === 'function') showToast(m, 'blue');
-    if (window.speechSynthesis && !/^Suna:/.test(m)) {
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(m);
-      u.lang = 'hi-IN';
-      speechSynthesis.speak(u);
-    }
-  };
+  /* ── awaaz sirf zaroori jagah: poochha hua jawab (speak) ya kaam na ho paye; baaki sirf likha dikhega ── */
+  const MUTE_KEY = 'micMute';
+  const muted = () => { try { return localStorage.getItem(MUTE_KEY) === '1'; } catch (e) { return false; } };
+  const IMPORTANT = /^Kaunsa|nahi (?:mila|mili|hai|khula|hua|chala)|master me nahi|permission|samajh nahi|wapas nahi/i;
+  function voice(m) {
+    if (!window.speechSynthesis || muted()) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(m);
+    u.lang = 'hi-IN';
+    speechSynthesis.speak(u);
+  }
+  const toastBlue = m => { if (typeof showToast === 'function') showToast(m, 'blue'); };
+  const say = m => { toastBlue(m); if (!/^Suna:/.test(m) && IMPORTANT.test(m)) voice(m); };
+  const speak = m => { toastBlue(m); voice(m); };
 
   /* ── series akeli bolo, phir number (ya "teen 518" ek saath) ── */
   const SERIES = { 1: '1|one|ek|van', 2: '2|do|doh|dho|de|doo|two|to|too|tu', 3: '3|teen|tin|thin|three|tree|free', 5: '5|five|fiv|fife|paanch|panch',
@@ -306,7 +311,33 @@
     [/\bbana$/, 'banao'],
     [/\bgate ?pass (?:ka )?(?:form|parchi|slip)\b/g, 'gate pass']
   ];
-  const soft = a => SOFT.reduce((t, [re, to]) => t.replace(re, to), clean(a)).trim() || clean(a);
+  // dost se baat jaise aage-peeche ke shabd
+  const FRIEND = [
+    [/^(?:(?:hey|hello|hi|dost|bhai|yaar|sun|suno|accha|acha|ok|okay|zara|jara|please|ab) )*(?:(?:mera )?(?:ek )?(?:kaam|help) (?:karo|kar do|kardo) )/, ''],
+    [/^(?:(?:hey|hello|hi|dost|boss) )+/, ''],
+    [/^(?:kya (?:tum|aap) |mujhe zara )/, ''],
+    [/(?: (?:dost|yaar|bhai|na|please))+$/, ''],
+    [/ (?:sakte ho|sakte hai|sakta hai|sakti ho)(?: kya)?$/, '']
+  ];
+  const soft = a => FRIEND.concat(SOFT).reduce((t, [re, to]) => t.replace(re, to), clean(a)).trim() || clean(a);
+
+  // choti baat-cheet (poora vaakya match ho tabhi, item search par asar nahi)
+  const TALK = [
+    [/^(?:(?:hello|hi|hey|namaste)(?: (?:dost|bhai|yaar))?)$/, () => speak('Haan dost, bolo')],
+    [/^(?:kaise ho|kya haal hai|kya haal)(?: (?:dost|bhai|yaar))?$/, () => speak('Badhiya dost, kaam batao')],
+    [/^(?:thank you|thanks|thank u|shukriya|dhanyavad)(?: (?:dost|bhai|yaar))?$/, () => speak('Koi baat nahi dost')],
+    [/^(?:chup|chup raho|chup ho jao|mat bolo|bolna band(?: karo)?|awaaz band(?: karo)?|awaz band(?: karo)?)$/, () => { try { localStorage.setItem(MUTE_KEY, '1'); } catch (e) {} if (window.speechSynthesis) speechSynthesis.cancel(); toastBlue('Awaaz band, sirf likh kar bataunga'); }],
+    [/^(?:bolo ab|bolna chalu(?: karo)?|awaaz chalu(?: karo)?|awaz chalu(?: karo)?)$/, () => { try { localStorage.removeItem(MUTE_KEY); } catch (e) {} speak('Awaaz chalu'); }]
+  ];
+  // "gate pass mat banao", "rehne do" → kuch mat karo
+  const DONT = /\bmat (?:karo|karna|kar|banao|kholo|dikhao|hatao|lagao|dalo|daalo)\b|\brehne (?:do|de)$/;
+  function friendly(alts) {
+    const t = clean(alts[0]);
+    const talk = TALK.find(x => x[0].test(t));
+    if (talk) { talk[1](); return true; }
+    if (DONT.test(t)) { toastBlue('Theek hai, kuch nahi kiya'); return true; }
+    return false;
+  }
 
   /* ── main search ke voice command: map, photo, sticker ── */
   const SNUMS = { ek: 1, one: 1, do: 2, doo: 2, two: 2, too: 2, to: 2, teen: 3, tin: 3, three: 3, char: 4, chaar: 4, four: 4, for: 4, paanch: 5, panch: 5, five: 5,
@@ -465,7 +496,6 @@
   const isOpen = (i, c) => { const e = $id(i); return !!e && e.classList.contains(c || 'open'); };
   const item = () => (typeof currentItem !== 'undefined' && currentItem) || (say('Pehle item select karo'), null);
   const undoStack = [];
-  const speak = m => say(m);
   function closeTop() {
     if ($id('micHelp')) { $id('micHelp').remove(); return true; }
     if (isOpen('thPop', 'on')) { $id('thBack').click(); return true; }
@@ -757,12 +787,12 @@
     }
     if (any(new RegExp('^' + LOCW + '(?: (?:batao|bata|kya hai|hai|bolo|sunao))?$'))) {
       const i = item();
-      if (i) say(i.location ? 'Location ' + i.location : 'Location nahi hai');
+      if (i) speak(i.location ? 'Location ' + i.location : 'Location nahi hai');
       return true;
     }
     if (any(/^(?:stock|istock|stok)(?: (?:batao|bata|kya hai|hai|bolo|sunao))?$/)) {
       const i = item();
-      if (i) say(i.curr_stock === undefined || i.curr_stock === '' ? 'Stock pata nahi' : 'Stock ' + i.curr_stock);
+      if (i) speak(i.curr_stock === undefined || i.curr_stock === '' ? 'Stock pata nahi' : 'Stock ' + i.curr_stock);
       return true;
     }
     return false;
@@ -1059,7 +1089,7 @@
   /* ══ bina API ke "matlab" samajhna: shabdon ke group se irada pakdo ══
      suraksha: vaakya me ek bhi anjaan shabd (item ka naam) ho to command nahi, search hi hoga */
   const W = x => new Set(x.split(' '));
-  const ANY = W('ye yeh wo woh is us iska iski iske isko uska uski uske wala wali wale ka ki ke ko me mein par pe se hai hain tha thi ho hoga karo kar do de dena dedo zara bhai yaar na to ab abhi mujhe hume mera meri saman samaan item cheez chij maal material batao bata bolo dikhao dekhna dekho chahiye sakta sakte kya');
+  const ANY = W('ye yeh wo woh is us iska iski iske isko uska uski uske wala wali wale ka ki ke ko me mein par pe se hai hain tha thi ho hoga karo kar do de dena dedo zara bhai yaar na to ab abhi mujhe hume mera meri saman samaan item cheez chij maal material batao bata bolo dikhao dekhna dekho chahiye sakta sakte kya dost batana batado sun suno');
   const BOL_INTENTS = [   // [naam, har group se kam se kam ek shabd, baaki allowed shabd]
     ['Gate Pass', ['gate getpass gatepass parchi parchee bahar', 'pass paas parchi parchee kaat kato banao bhejna bhejo bhej nikalna getpass gatepass'], 'nag nug pcs piece qty form slip jana jaana gate pass'],
     ['Stock sunna', ['kitna kitne kitni', 'stock maal nag piece pcs bacha bache bachi pada pade quantity qty'], 'total abhi balance store godown'],
@@ -1275,9 +1305,15 @@
       hush();
       rec = new SR();
       rec.lang = 'en-IN';
+      rec.interimResults = false;
       rec.maxAlternatives = 5;
       btn.textContent = '🔴 Sun raha hoon…';
-      rec.onresult = ev => { Array.from(ev.results[0]).forEach(x => addPhrase(x.transcript)); chips(); };
+      rec.onresult = ev => {
+        const res = ev.results[ev.resultIndex ?? (ev.results.length - 1)];
+        if (!res || !res.isFinal) return;
+        Array.from(res).forEach(x => addPhrase(x.transcript));
+        chips();
+      };
       rec.onerror = ev => { if (ev.error === 'not-allowed') say('Mic ki permission do'); };
       rec.onend = () => { rec = null; btn.textContent = '🎙 Ek baar aur bolo'; };
       try { rec.start(); } catch (e) { rec = null; btn.textContent = '🎙 Bolke sikhao'; }
@@ -1361,7 +1397,10 @@
     function arm() {}
 
     function heard(alts) {
-      if (!cFind(alts)) alts = alts.map(soft);   // sikhaye hue command jaise bole waise hi
+      if (!cFind(alts)) {                        // sikhaye hue command jaise bole waise hi
+        if (friendly(alts)) return;
+        alts = alts.map(soft);
+      }
       if (uiCommand(alts)) return;
       if (STOP.test(clean(alts[0]))) return stop();
       const cmd = command(alts);
@@ -1404,7 +1443,8 @@
       rec.maxAlternatives = 5;
       rec.onresult = ev => {
         if (window.speechSynthesis && speechSynthesis.speaking) return;
-        const res = ev.results[0];
+        const res = ev.results[ev.resultIndex ?? (ev.results.length - 1)];
+        if (!res || !res.length) return;
         lastSound = Date.now();
         netFail = 0;
         if (!res.isFinal) { box.placeholder = res[0].transcript; return; }
@@ -1529,7 +1569,7 @@
     const results = () => DD.style.display === 'none' && !pending ? [] : Array.from(DD.querySelectorAll('.dd-item'));
     const tell = () => {
       const r = last && findLast();
-      if (r) say(r.el.querySelector('.gp-n').textContent + ' · qty ' + r.q.value + ' · ' + r.f.value + ' → ' + r.t.value);
+      if (r) toastBlue(r.el.querySelector('.gp-n').textContent + ' · qty ' + r.q.value + ' · ' + r.f.value + ' → ' + r.t.value);
     };
     const findLast = () => { const all = rows(); return all[last.i] && all[last.i].sap === last.sap ? all[last.i] : all.find(r => r.sap === last.sap); };
 
@@ -1950,6 +1990,7 @@
         if (list.length === 1) return list[0].click();
         if (list.length > 1) return say(list.length + ' item hain, pehla ya dusra bolo');
       }
+      if (friendly(alts)) return;
       alts = alts.map(soft);
       if (uiCommand(alts)) return;
       if (alts.some(isClear)) return clearAll();
@@ -2047,7 +2088,8 @@
       rec.maxAlternatives = 5;
       rec.onresult = ev => {
         if (window.speechSynthesis && speechSynthesis.speaking) return;   // apni hi awaaz mat suno
-        const res = ev.results[0];
+        const res = ev.results[ev.resultIndex ?? (ev.results.length - 1)];
+        if (!res || !res.length) return;
         if (!res.isFinal) { Q.placeholder = res[0].transcript; return; }
         quiet = 0;
         netErr = 0;
