@@ -538,7 +538,7 @@
 
   function pickRow(n) {
     const inGate = isOpen('gpOv', 'show');
-    const list = Array.from(document.querySelectorAll(inGate ? '#gpOv .gp-dd .dd-item' : '.dd-item[data-i]'))
+    const list = Array.from(document.querySelectorAll(inGate ? '.gp-dd .dd-item' : '.dd-item[data-i]'))
       .filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
     const el = list[n < 0 ? list.length - 1 : n];
     if (!el) return say(list.length ? 'List me itne item nahi hain' : 'Koi list khuli nahi hai');
@@ -648,7 +648,7 @@
     ['Item focus', 'focus item|item dikhao map', () => mapBtn('mpFoc')],
     ['Sticker print screen', 'print sticker|sticker chhapo|sticker chapo|sticker print', () => screen(() => stkPrint())],
     ['Bin print screen', 'print bin list|bin list chhapo|bin list print', () => screen(openBinPrintAll)],
-    ['List download (button tap karo)', 'download list|list download|list utaro', () => { tab(); say('Download button tap karo'); }],
+    ['List download', 'download list|list download|list utaro', () => { tab(); setTimeout(() => downloadCmd(['download']), 500); }],
     ['Download screen', 'open download|download kholo|download', () => { if (!dlOpen) toggleDlBar(); switchTab('normal'); $id('dlHead').scrollIntoView({ behavior: 'smooth' }); }],
     ['Upload screen', 'open upload|upload kholo|upload', () => { if (!dlOpen) toggleDlBar(); switchTab('stock'); $id('dlHead').scrollIntoView({ behavior: 'smooth' }); }],
     ['Undo', 'undo|undo it|un do|and do|wapas|wapas lao|vapas lao|pehle jaisa|galti ho gayi|galati ho gayi|wapas karo|wapas le aao|pehle jaisa karo', () => { const f = undoStack.pop(); if (f) f(); else say('Undo ke liye kuch nahi hai'); }],
@@ -663,6 +663,7 @@
     ['Notification ke tab', 'stock, alert, bin, moving, physical, sticker, shifted, next tab, pichla tab'],
     ['Band karna', 'band karo, close, notification band karo, map close'],
     ['Download & Upload', 'open download, enrich, upload, ledger, close download, band karo'],
+    ['File download (jo screen khuli ho)', 'download, download karo, with location download, no location download'],
     ['Location', 'location, location batao, location update'],
     ['Map zoom', 'zoom karo, zoom in, zoom out karo'],
     ['Tab ke andar search', 'search pawan, pawan, bearing search'],
@@ -960,11 +961,92 @@
     return false;
   }
 
+  /* ══ "download" har jagah: jo screen / tab saamne hai usi ka download button ══ */
+  // mic "download" ko jo jo sunta / likhta hai
+  const DLRE = /\b(?:d(?:ow|aw|au|ou|o|a)(?:w|u)?n?[ -]?l(?:oa|oo|ou|au|o|a)r?[dt](?:s|ed|ing)?|(?:don|down|daun|dawn) ?lo(?:o?d|ad)?)\b/gi;
+  const DLOK = new Set(('download karo kar do de dena kardo karna karni hai please plz zara jara bhai file list report data excel csv pdf sheet ko ki ka ke me mein ' +
+    'ye yeh is isko iska wala wali ab abhi it this the sab all pura poora with without no bina location lokation lokeshan locason cation pending stock item items').split(' '));
+  const DLSTRONG = /download|export|\bcsv\b|excel|xlsx|⬇|📥/i;
+  const NOLOC = /no[\s_-]*(?:loc|cation)|without|bina|noloc/i;
+  const WITHLOC = /with[\s_-]*loc|withloc|location[\s_-]*(?:wala|wali)/i;
+  let dlAsk = 0, dlLast = 0;
+
+  const dlLabel = e => [e.textContent, e.value, e.id, e.title, e.className && String(e.className)]
+    .concat(Array.from(e.attributes).filter(a => /^(?:onclick|aria-label|download|data-)/.test(a.name)).map(a => a.name + ' ' + a.value)).join(' ');
+
+  // saamne kaunsi screen hai; inBar = Download & Upload wala section
+  function dlScope() {
+    if (gpShown()) return { root: $id('gpOv') };
+    const id = ['bpBack', 'lcBack', 'mpBack', 'notifPanel'].find(i => isOpen(i));
+    if (id) return { root: $id(id) };
+    // koi aur popup / modal jo aadhi se zyada screen par ho
+    let e = document.elementFromPoint && document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+    while (e && e !== document.body && e !== document.documentElement) {
+      if (getComputedStyle(e).position === 'fixed' && e.offsetHeight > innerHeight / 2) return { root: e };
+      e = e.parentElement;
+    }
+    const head = $id('dlHead');
+    return head && typeof dlOpen !== 'undefined' && dlOpen ? { root: head.parentElement, inBar: true } : null;
+  }
+
+  function dlButtons(sc) {
+    const all = Array.from(sc.root.querySelectorAll('button,a,input[type=button],input[type=submit],[onclick],[role=button],[download]')).filter(e => {
+      if (!shown(e) || e.disabled || e.id === 'dlHead') return false;
+      // tab badalne / kholne-band karne wale button download nahi hain
+      if (/^tab[A-Z]|notifTab|(?:^|[\s_-])tabs?(?:[\s_-]|$)/.test(e.id + ' ' + e.getAttribute('class'))) return false;
+      if (/toggle|switch/i.test(e.getAttribute('onclick') || '')) return false;
+      const t = dlLabel(e);
+      if (/upload|delete|clear|remove/i.test(t) && !/download/i.test(t)) return false;
+      return DLSTRONG.test(t) || (sc.inBar && (NOLOC.test(t) || WITHLOC.test(t)));
+    });
+    return all.filter(e => !all.some(x => x !== e && e.contains(x)));   // andar wala asli button
+  }
+
+  const dlName = e => (e.textContent || e.title || e.getAttribute('aria-label') || '').replace(/[^\w ]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30);
+
+  // true = download wala bol tha aur sambhal liya
+  function downloadCmd(alts) {
+    if ($id('micHelp')) return false;
+    let text = '';
+    const asked = Date.now() - dlAsk < 20000;
+    for (const a of alts.slice(0, 3)) {
+      const t = clean(a.replace(DLRE, 'download'));
+      const w = t.split(' ');
+      const onlyWords = w.every(x => DLOK.has(x));
+      const choice = NOLOC.test(t) || WITHLOC.test(t);
+      // "download ..." ya (download section khula ho / abhi poocha ho) sirf "with location" / "no location"
+      if (onlyWords && (w.includes('download') || (choice && /location|cation/.test(t) && (asked || (dlScope() || {}).inBar)))) { text = t; break; }
+    }
+    if (!text) return false;
+    const sc = dlScope();
+    if (!sc) return false;                       // kuch khula nahi: purana kaam (Download tab kholna)
+    let list = dlButtons(sc);
+    if (!list.length) { say('Yahan download button nahi mila'); return true; }
+    const want = NOLOC.test(text) ? NOLOC : WITHLOC.test(text) ? WITHLOC : null;
+    if (want) {
+      list = list.filter(e => want.test(dlLabel(e)));
+      if (!list.length) { say('Is naam ka download button nahi mila'); return true; }
+    }
+    if (list.length > 1) {
+      dlAsk = Date.now();
+      say('Kaunsa download? ' + list.map(dlName).filter(Boolean).join(' ya '));
+      return true;
+    }
+    if (Date.now() - dlLast < 2500) return true;   // ek bol par do baar download nahi
+    dlLast = Date.now();
+    dlAsk = 0;
+    list[0].click();
+    say('Download ho raha hai');
+    return true;
+  }
+
   // true = command chal gaya
   function uiCommand(alts) {
     try {
       const mine = !gpShown() && !$id('micHelp') && cFind(alts);
       if (mine) { cRun(mine); return true; }
+      if (downloadCmd(alts)) return true;
+      alts = alts.map(a => a.replace(DLRE, 'download'));   // "open dowlod" bhi chale
       if (newCommand(alts)) return true;
       if (extra(alts)) return true;
       if (alts.slice(0, 3).some(smart)) return true;
@@ -1693,6 +1775,11 @@
         .replace(/\b(?:(?:add|ad|aid)(?:\s+kar(?:o| do)?|\s+kardo)?|ok|okk|oke|okey|okay|haan|yes|done|(?:theek|thik|thick|sahi)(?:\s+hai)?)\b/g, () => { v.add = true; return ' '; })
         .replace(/\b(?:bhej(?:na|o| do)?|kar do|kardo|karo)\b/g, ' ');
       if (v.qty != null || v.from || v.to) s = s.replace(/\b(?:set|ho|jaye|jaaye|jao|location|store|kar|rakho|lagao|bhi|and|hai)\b/g, ' ');
+      // location hatne ke baad sirf qty + unit bacha ho ("100 kg C3 me")
+      if (v.qty == null && (v.from || v.to)) {
+        const q = qtyOf(s.replace(/\b(?:set|ho|jaye|jaaye|jao|location|store|rakho|lagao|bhi|me|mein|se|ko)\b/g, ' '));
+        if (q != null && q < 1e9) { v.qty = q; s = ' '; }
+      }
       s = s.replace(/\s+/g, ' ').trim()
         .replace(/^(?:(?:aur|phir|fir|se|ko|to(?!\s+(?:ke\s+)?se))\b\s*)+|(?:\s*\b(?:aur|phir|fir|se|ko|to|me|mein|wala))+$/g, '').trim();
 
@@ -1750,10 +1837,18 @@
     /* qty: "do", "eek", "qty 5", "1,00,000", "do hazar", "ek lakh" */
     const QW = { ...WORDS, eek: 1, aik: 1, doo: 2, doh: 2, two: 2, to: 2, too: 2, tin: 3, for: 4, cheh: 6, sat: 7,
       gyarah: 11, barah: 12, terah: 13, chaudah: 14, solah: 16, satrah: 17, atharah: 18, unnis: 19, pachaas: 50, saath: 60, sattar: 70, assi: 80, nabbe: 90 };
-    const MULT = { sau: 100, so: 100, hundred: 100, hazar: 1000, hazaar: 1000, hajar: 1000, thousand: 1000, lakh: 100000, lac: 100000, lakhs: 100000, crore: 10000000 };
+    const MULT = { sau: 100, so: 100, sou: 100, soo: 100, sao: 100, saw: 100, sow: 100, hundred: 100, hundered: 100, hunderd: 100, handred: 100, hundread: 100, hazar: 1000, hazaar: 1000, hajar: 1000, thousand: 1000, lakh: 100000, lac: 100000, lakhs: 100000, crore: 10000000 };
+    // qty ke saath bole jane wale unit (mic jo jo sun sakta hai)
+    const QUNIT = UNIT + '|kg|kgs|k g|kay ji|kilo|kilos|kilogram|kilograms|kilo gram|gram|grams|gm|gms|ton|tonne|' +
+      'ltr|ltrs|liter|liters|litre|litres|ml|mtr|mtrs|meter|meters|metre|metres|feet|foot|ft|inch|' +
+      'p c s|pc s|pis|pics|knows|nose|noz|no s|unit|units|roll|rolls|bag|bags|box|boxes|drum|drums|packet|packets|pkt|pkts|pair|pairs|jodi|coil|coils|bundle|bundles|dabba|dibba|bori|adad';
     function qtyOf(text) {
-      const w = clean(text).replace(/^(?:(?:qty|qt|qnty|quantity|quantiti|qwantity|q t y|cutie)\s*(?:(?:is|hai)\s+)?)+/, '')
-        .replace(new RegExp('(?:\\s+(?:' + UNIT + '|kar|karo|kar do|hai))+$'), '').split(' ').filter(Boolean);
+      // decimal (2.5) bachana hai, isliye clean() nahi
+      const t = text.toLowerCase().replace(/₹/g, ' ').replace(/(\d),(?=\d)/g, '$1').replace(/[?!,\-]+|\.(?!\d)/g, ' ')
+        .replace(/(\d)(?=[a-z])/g, '$1 ').replace(/\s+/g, ' ').trim();
+      const w = t.replace(/^(?:(?:only|onli|sirf|bas|total|qty|qt|qnty|quantity|quantiti|qwantity|q t y|cutie)\s+(?:(?:is|hai|me|mein|main)\s+)?)+/, '')
+        .replace(new RegExp('(?:\\s+(?:' + QUNIT + '|only|onli|sirf|qty|quantity|ka|ki|ke|kar|karo|kardo|do kar|kar do|likho|likh do|dalo|daal do|bhar do|bharo|rakho|hai))+$'), '')
+        .split(' ').filter(x => x && x !== 'and' && x !== 'aur');
       if (!w.length) return null;
       if (w.length > 1 && w.some(x => x === 'to' || x === 'too')) return null;   // "5 to 7" qty nahi
       if (w.length > 1 && w.every(x => QW[x] >= 0 && QW[x] < 10)) return +w.map(x => QW[x]).join('');
@@ -1798,6 +1893,11 @@
       record();
       // location turant upar wale From/To me bhi dikhe
       [[FR, extra.from], [TO, extra.to]].forEach(([sel, code]) => { if (code) sel.value = optionOf(sel, code) ?? sel.value; });
+      // purane item form me hain aur "naya" nahi bola: qty aakhri item me bharo
+      if (!listOpen() && !waiting && !pending && extra.qty != null && !(last && findLast()) && rows().length) {
+        const all = rows(), i = all.length - 1;
+        last = { sap: all[i].sap, i, base: 0 };
+      }
       if (listOpen()) { pending = Object.assign(pending || {}, extra); say(extra.qty != null ? 'Qty ' + extra.qty + ' · ab item select karo' : 'Ab item select karo'); }
       else if (last && findLast()) { apply(extra); tell(); }
       else {
@@ -1835,13 +1935,22 @@
     }
     X.addEventListener('click', () => { pending = held = null; waiting = false; });
 
-    // list me ek hi item ho to "ok / okay / oke / select kar" se select
-    const OKW = '(?:ok|okay|oke|okey|okk|okka|o k|select|selct|selet|selat|slect|silect|selekt|silekt|celect|selec|selected|salect)';
-    const SELECT = new RegExp('^' + OKW + '(?:\\s+(?:' + OKW + '|kar|karo|car|kr|kare|kardo|karde|do|de|it|item))*$');
+    // "ok / select / yahi wala" bolne ke tareeke
+    const PICKW = /^(?:ok|okay|oke|okey|okk|okke|okka|o|kay|hokey|yes|haan|done|select|selct|selet|selat|slect|silect|selekt|silekt|celect|selec|selected|salect|sellect|selects|choose|chuno|chun|yahi|yehi)$/;
+    const PICKF = /^(?:k|kar|karo|kardo|karde|kare|car|kr|karlo|do|de|dedo|lo|le|it|this|that|item|items|aitem|wala|wali|isko|ise|is|ye|yeh|ko|hai|please|add|one|bhai)$/;
+    const isPick = t => {
+      const w = clean(t).split(' ');
+      return w.some(x => PICKW.test(x)) && w.every(x => PICKW.test(x) || PICKF.test(x));
+    };
 
     function handle(alts) {
+      // select / ok: soft() se PEHLE, warna "ok karo" ka "ok" hat jata hai
+      if (alts.some(isPick)) {
+        const list = listOpen() ? results() : [];
+        if (list.length === 1) return list[0].click();
+        if (list.length > 1) return say(list.length + ' item hain, pehla ya dusra bolo');
+      }
       alts = alts.map(soft);
-      if (listOpen() && results().length === 1 && alts.some(a => SELECT.test(clean(a)))) return results()[0].click();
       if (uiCommand(alts)) return;
       if (alts.some(isClear)) return clearAll();
       const said = alts.slice(0, 3).map(clean);
