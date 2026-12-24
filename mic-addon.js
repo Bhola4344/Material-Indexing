@@ -336,6 +336,7 @@
   const speak = m => say(m);
   function closeTop() {
     if ($id('micHelp')) { $id('micHelp').remove(); return true; }
+    if (isOpen('thPop', 'on')) { $id('thBack').click(); return true; }
     if (isOpen('scannerOverlay')) closeScanner();
     else if (isOpen('bpBack')) closeBinPrint();
     else if (isOpen('lcBack')) closeLocClean();
@@ -528,7 +529,12 @@
     ['Map zoom', 'zoom karo, zoom in, zoom out karo'],
     ['Tab ke andar search', 'search pawan, pawan, bearing search'],
     ['Gate Pass band', 'close gate pass, gate pass band karo, close it'],
-    ['Gate Pass ke andar', 'from C34 to C3, qty 5, person name Amit, first, cancel, undo, clear all']
+    ['Gate Pass ke andar', 'from C34 to C3, qty 5, person name Amit, first, cancel, undo, clear all'],
+    ['Similar items', 'open similar, similar items kholo, close similar'],
+    ['Similar ki location bharna', 'ye location fill karo, similar location fill karo, dusri location fill karo'],
+    ['Location bharna (location update ke baad)', 'saat athara ke teen, 71803, do ke athara ke char, urea godown no 1, first floor no 1'],
+    ['Location save', 'save, save location, sav loc'],
+    ['Theme aur effect', 'change theme, midnight theme, change effect, snow effect, stop effect, close effect']
   ];
 
   function match(table, alts) {
@@ -634,9 +640,192 @@
     return true;
   }
 
+  /* ══ location bolkar bharna, save, similar items, theme aur effect ══ */
+  // apni jagah yahan jodo: [form me jo likhna hai, bolne ke tareeke]
+  const PLACES = [
+    ['UREA GODOWN', '(?:urea|uria|yuria|yurea|yooria|ureya|uriya|yuriya|euria|eurea|your ?area)\\s*(?:go ?down|godaun|godam|godaam|gudam|gowdown|got ?down|gordon|golden)'],
+    ['FIRST FLOOR', '(?:first|firs|furst|fast|1st|pehla|pahla|pehli)\\s*(?:floor|flor|flour|flower|flow|phlor)']
+  ];
+  const HN = {};   // location ke number; yahan "sath" = 7
+  ('0:zero,jero,ziro,o,oh,shunya|1:1,ek,aik,one,won,van|2:do,doo,doh,dho,two,to,too,tu,de|3:teen,tin,tim,thin,three,tree|4:char,chaar,chor,four,for,chart|' +
+   '5:paanch,panch,punch,five|6:che,chhe,chah,cheh,chhah,six|7:saat,sat,sath,saath,seven|8:aath,aat,ath,eight,ate|9:nau,now,nine|10:das,dus,ten|' +
+   '11:gyarah,gyara,gyaarah,eleven|12:barah,bara,baarah,twelve|13:terah,tera,thirteen|14:chaudah,choda,chauda,fourteen|15:pandrah,pandra,pandhra,fifteen|' +
+   '16:solah,sola,sixteen|17:satrah,satra,satara,seventeen|18:atharah,athara,athar,athra,attara,atara,aathara,athaarah,eighteen|19:unnis,unees,unis,nineteen|' +
+   '20:bees,bis,twenty|21:ikkis,ikis|22:bais,baees|23:teis,teees|24:chaubis,chobis|25:pachis,pachees,pacchis|26:chabbis|27:sattais|28:attais|29:untis|' +
+   '30:tees,thirty|31:ikattis|32:battis|33:taintis|34:chauntis|35:paintis|36:chattis|37:saintis|38:adtis|39:untalis|40:chalis,forty|50:pachas,pachaas,fifty|60:sixty')
+    .split('|').forEach(g => { const [n, list] = g.split(':'); list.split(',').forEach(w => (HN[w] = n)); });
+
+  // "sat athara ke teen", "7 ke 18 ke 3", "71803" → 0007GF1803
+  function locCode(text) {
+    let s = ' ' + text.toLowerCase().replace(/[.,:\/\\\-]+/g, ' ') + ' ';
+    let floor = 'GF';
+    s = s.replace(/(\d)(?=[a-z])/g, '$1 ').replace(/([a-z])(?=\d)/g, '$1 ').replace(/\b(?:ground floor|g ?f|jee ef|ji ef|gee ef)(?![a-z])/g, ' ').replace(/(?<![a-z])(ff|sf)(?![a-z])/g, (m, f) => { floor = f.toUpperCase(); return ' '; })
+            .replace(/\b(?:location|lokation|lokeshan|locason|loc|rack|number|no|me|mein|may|main|par|pe|dalo|daalo|daal|dal|karo|kar|set|likho|likh|add|bharo|hai)\b/g, ' ');
+    const g = [];
+    for (const w of s.split(/\s+/).filter(Boolean)) {
+      if (/^(?:ke|k|ka|ki|kay|key|kai|kee)$/.test(w)) continue;
+      const n = /^\d+$/.test(w) ? w : HN[w];
+      if (n === undefined) return '';
+      const p = g[g.length - 1];
+      if (p && /^[2-9]0$/.test(p) && /^[1-9]$/.test(n)) g[g.length - 1] = String(+p + +n);   // twenty one
+      else g.push(n);
+    }
+    let a, b, c;
+    if (g.length === 3 && g[1].length <= 2 && g[2].length <= 2) [a, b, c] = g;
+    else if (g.length === 2 && g[1].length === 4) { a = g[0]; b = g[1].slice(0, 2); c = g[1].slice(2); }
+    else {
+      const d = g.join('');
+      if (d.length < 5 || d.length > 8) return '';
+      a = d.slice(0, -4); b = d.slice(-4, -2); c = d.slice(-2);
+    }
+    a = a.replace(/^0+/, '');
+    if (!a || a.length > 4) return '';
+    return a.padStart(4, '0') + floor + b.padStart(2, '0') + c.padStart(2, '0');
+  }
+
+  function placeName(text) {
+    const s = text.toLowerCase().replace(/[.,#\-]+/g, ' ').replace(/\s+/g, ' ').trim();
+    for (const [name, re] of PLACES) {
+      const m = s.match(new RegExp('^(?:location )?(?:' + re + ')\\s*(?:(?:number|nambar|numbar|no|n)\\s*)?([a-z]+|\\d{1,2})?(?: (?:me|mein|dalo|daal do|karo|likho))*$'));
+      if (!m) continue;
+      if (!m[1]) return name;
+      const n = /^\d+$/.test(m[1]) ? m[1] : HN[m[1]];
+      if (n !== undefined) return name + ' NO.' + n;
+    }
+    return '';
+  }
+
+  const locForm = () => { const f = $id('updateForm'); return shown(f) ? f : null; };
+  function fillLoc(value) {
+    const list = Array.from(locForm().querySelectorAll('input,textarea'))
+      .filter(e => /^(text|search|tel)?$/.test(e.getAttribute('type') || '') && shown(e) && !e.disabled && !e.readOnly);
+    const el = list.find(e => /loc/i.test([e.id, e.name, e.placeholder].join(' '))) || list[0];
+    if (!el) return say('Location wala box nahi mila');
+    const old = el.value;
+    const put = v => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+    put(value);
+    undoStack.push(() => put(old));
+    say('Location ' + value + ', save bolo');
+  }
+  function saveLoc() {
+    const f = locForm();
+    if (!f) return say('Pehle location update bolo');
+    const btn = Array.from(f.querySelectorAll('button,input[type=submit],input[type=button]'))
+      .find(b => shown(b) && /save|update|submit/i.test((b.textContent || '') + ' ' + (b.value || '') + ' ' + b.id));
+    if (!btn) return say('Save button nahi mila');
+    btn.click();
+  }
+
+  function openSimilar() {
+    const wrap = $id('aiPanelWrapper');
+    if (!shown(wrap)) return say('Pehle item select karo');
+    if (!isOpen('aiPanelBody')) toggleAI();
+    wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // "ye location fill karo", "dusri location fill karo" → Similar items wali location form me
+  const NTH = { pehla: 0, pehli: 0, pahla: 0, pahli: 0, first: 0, dusra: 1, dusri: 1, doosra: 1, doosri: 1, second: 1, teesra: 2, teesri: 2, tisra: 2, tisri: 2, third: 2,
+    chautha: 3, chauthi: 3, fourth: 3, paanchwa: 4, paanchwi: 4, panchvi: 4, fifth: 4, chhatha: 5, chhathi: 5, sixth: 5, saatwa: 6, saatwi: 6, seventh: 6 };
+  const FILLV = /^(?:fill|fil|phil|feel|field|fell|bhar|bharo|bhardo|dalo|daalo|daal|dal|likho|likh|copy|kopi|lagao|select|use)$/;
+  const FILLO = /^(?:location|lokation|lokeshan|locason|lokesan|loc|similar|similer|simillar|smiler|suggestion|sajeshan|suggested|wali|wala|ye|yeh|this|wo|woh|vo|same|se|ko|me|mein|form|kar|karo|kardo|do|de|the|it|number|no)$/;
+  function fillSimilar(text) {
+    const w = text.split(' ');
+    let nth = -1;
+    const rest = w.filter((x, i) => {
+      if (x in NTH) { nth = NTH[x]; return false; }
+      if (/^(?:number|no)$/.test(w[i - 1] || '') && HN[x] > 0) { nth = HN[x] - 1; return false; }
+      return true;
+    });
+    const verb = rest.some(x => FILLV.test(x));
+    if (!verb || !rest.every(x => FILLV.test(x) || FILLO.test(x))) return false;
+    if (!item()) return true;
+    if (typeof can === 'function' && !can('loc')) { say('Location update ki permission nahi hai'); return true; }
+    const el = nth < 0 ? document.querySelector('#aiPanel .sx-sug-loc') : document.querySelectorAll('#aiPanel .sx-row .sx-loc')[nth];
+    if (!el) { say('Similar items me ye location nahi hai'); return true; }
+    const loc = el.textContent.replace('📍', '').trim();
+    showNormalCard();
+    applySuggestion(loc);
+    say('Location ' + loc.toUpperCase() + ', save bolo');
+    return true;
+  }
+
+  // theme-addon ke popup ke button hi dabate hain
+  function themeDo(fn) {
+    const chip = $id('meChip'), pop = () => $id('thPop');
+    if (!chip || !pop()) return say('Theme file nahi mili');
+    const was = isOpen('thPop', 'on');
+    if (!was) chip.click();
+    const msg = fn(pop());
+    if (!was) $id('thBack').click();
+    if (msg) say(msg);
+  }
+  const press = (p, sel) => { const b = p.querySelector(sel); if (b) b.click(); return b; };
+  function nextOf(p, attr) {
+    const all = Array.from(p.querySelectorAll('[data-' + attr + ']')).filter(b => /^\d+$/.test(b.dataset[attr]));
+    const b = all[(all.findIndex(x => x.classList.contains('on')) + 1) % all.length];
+    if (!b) return 'Nayi theme file lagao';
+    const name = b.textContent.replace(/[^A-Za-z ]/g, '').trim();
+    b.click();
+    return name;
+  }
+
+  const TH = '(?:theme|themes|theam|theem|them|thim|thime|team|teem|deem)';
+  const EF = '(?:effect|effects|efect|affect|afect|effact|ifect|ifekt|efekt|infect|defect|ifact)';
+  const CHG = '(?:change|chenj|chanj|chang|chain|badlo|badal|badlo do|next|new|naya|dusra|doosra|another)';
+  const OFF = '(?:stop|stap|istop|close|klose|clos|cloj|band|bandh|off|of|hatao|remove|rok|roko)';
+  const ON = '(?:start|chalu|on|lagao|chalao|shuru)';
+  const either = (a, b) => new RegExp('^(?:' + a + ' ' + b + '|' + b + ' ' + a + ')$');
+  const FXN = { snow: 0, baraf: 0, rain: 1, barish: 1, baarish: 1, petals: 2, petal: 2, phool: 2, bubbles: 3, bubble: 3, stars: 4, star: 4, taare: 4,
+    fireflies: 5, firefly: 5, jugnu: 5, leaves: 6, leaf: 6, patte: 6, hearts: 7, heart: 7, dil: 7, confetti: 8, balloons: 9, balloon: 9, gubbare: 9 };
+
+  function newCommand(alts) {
+    if (gpShown() || $id('micHelp')) return false;
+    const raw = alts.slice(0, 5).map(clean);
+    const list = raw.map(t => t.replace(/\b(?:please|plz|zara|jara|bhai|mujhe|karo|kar|kr|do|de|dena|ko|ka|ki|wala|wali|the|ho|jao)\b/g, ' ').replace(/\s+/g, ' ').trim());
+    const any = re => raw.some(t => re.test(t)) || list.some(t => re.test(t));
+
+    // similar items
+    if (raw.slice(0, 3).some(fillSimilar)) return true;
+    if (any(/^(?:(?:close|klose|band) (?:similar|similer)(?: items?)?|(?:similar|similer)(?: items?)? (?:close|klose|band))$/)) { if (isOpen('aiPanelBody')) toggleAI(); return true; }
+    if (any(/^(?:(?:open|opan|show|dikhao|view|see) )?(?:similar|similer|simillar|similor|simlar|simmilar|semilar|smiler|similarly|milte julte|milta julta)(?: (?:items?|itam|aitem|aitam|iten|material|one))?(?: (?:tab|list))?(?: (?:kholo|khol|open|dikhao|dikha|batao))?$/)) { openSimilar(); return true; }
+
+    // save
+    const SAVE = '(?:save|sav|saev|seve|sev|sef|seif|safe|shave|saved|save it)';
+    const LW = '(?:location|lokation|lokeshan|locason|loc|lok|lock|log|look)';
+    if (any(new RegExp('^(?:' + SAVE + '(?: ' + LW + ')?|' + LW + ' ' + SAVE + ')$'))) { saveLoc(); return true; }
+
+    // effect
+    if (any(either(OFF, EF))) { themeDo(p => (press(p, '[data-fx="off"]') ? 'Effect band' : 'Nayi theme file lagao')); return true; }
+    if (any(either(CHG, EF))) { themeDo(p => 'Effect ' + nextOf(p, 'fx')); return true; }
+    if (any(either('(?:auto|oto)', EF))) { themeDo(p => (press(p, '[data-fx="auto"]') ? 'Effect auto' : 'Nayi theme file lagao')); return true; }
+    if (any(either(ON, EF))) { themeDo(p => (press(p, '[data-fx="auto"]') ? 'Effect chalu' : 'Nayi theme file lagao')); return true; }
+    const fx = Object.keys(FXN).find(n => any(either(n, EF)));
+    if (fx) { themeDo(p => (press(p, '[data-fx="' + FXN[fx] + '"]') ? fx + ' effect' : 'Nayi theme file lagao')); return true; }
+
+    // theme
+    if (any(either(CHG, TH))) { themeDo(p => 'Theme ' + nextOf(p, 'i')); return true; }
+    if (any(either('(?:auto|oto)', TH))) { themeDo(p => (press(p, '[data-m="1"]') ? 'Theme auto' : '')); return true; }
+    const NAMES_T = 'ocean emerald sunset royal rose teal midnight gold coffee slate forest amoled lavender coral indigo wine'.split(' ');
+    const k = NAMES_T.findIndex(n => any(either(n, TH)));
+    if (k >= 0) { themeDo(p => (press(p, '[data-i="' + k + '"]') ? 'Theme ' + NAMES_T[k] : '')); return true; }
+    if (any(new RegExp('^(?:(?:open|show|dikhao) )?(?:theme|themes|theam|theem|effect|effects)(?: (?:kholo|open|dikhao|setting))?$'))) {
+      if (!$id('meChip')) say('Theme file nahi mili'); else if (!isOpen('thPop', 'on')) $id('meChip').click();
+      return true;
+    }
+
+    // location form khula ho tabhi bola hua location bharo
+    if (locForm()) {
+      const value = alts.map(placeName).find(Boolean) || alts.map(locCode).find(Boolean);
+      if (value) { fillLoc(value); return true; }
+      if (/\d/.test(alts[0])) { say('Location samajh nahi aayi, dobara bolo'); return true; }
+    }
+    return false;
+  }
+
   // true = command chal gaya
   function uiCommand(alts) {
     try {
+      if (newCommand(alts)) return true;
       if (extra(alts)) return true;
       if (alts.slice(0, 3).some(smart)) return true;
     } catch (e) { say('Ye command yahan nahi chala'); return true; }
