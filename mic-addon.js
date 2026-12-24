@@ -254,7 +254,10 @@
   const STLEAD = /^(?:(?:make a|make|mek|meik|mac|add|create|creat|kriyate|print|prin|pirint|i want|give me)\s+)/;
   const STTAIL = /\s+(?:lagao|laga do|banao|bana do|add karo|add|karo|chahiye|nikalo|de do|de)$/;
   const STC = new RegExp('^(.*?)\\s*\\b' + STW + '\\b\\s*(.*)$');
-  const GPC = /^(?:(?:open|opan|opun|oppen|oven|show|start|go to|goto|new|naya|make|create|chalo)\s+)?(?:gate|get|gait|geet|gat|kate)\s*(?:pass|pas|paas|pus|bass)(?:\s+(?:kholo|khol|khol do|khol de|open|open karo|karo|kar do|banao|bana do|banana hai|dikhao|chalu karo|par chalo|pe chalo|me jao))*$/;
+  // mic "gate pass" ko jo jo sunta hai
+  const GPG = '(?:gate|gates|get|gets|gait|geet|gat|gath|gaet|gayt|ghat|gad|kate|cate|cat|kat)';
+  const GPP = '(?:pass|paas|paass|pas|pa|paa|pus|bass|bas|past|bus|path|paste|pars|parse|pos)';
+  const GPC = new RegExp('^(?:(?:open|opan|opun|oppen|oven|show|start|go to|goto|new|naya|make|create|chalo)\\s+)?' + GPG + '\\s*' + GPP + '(?:\\s+(?:kholo|khol|khol do|khol de|open|open karo|karo|kar do|banao|bana do|banana hai|dikhao|chalu karo|par chalo|pe chalo|me jao))*$');
   const MAPX = /^(?:(?:close|klose|cloj|band)\s+map|map\s+(?:close|klose|band)(?:\s+(?:karo|kar do))?)$/;
 
   // "25", "twenty five", "das" → number; samajh na aaye to 0
@@ -268,7 +271,7 @@
   }
 
   // "dus ka gate pass", "do ka gate pas bana", "25 nag ka getpass banao"
-  const GPQ = /^(?:(?:iska|isko|is ka|ye|is item ka)\s+)?(.+?)\s*(?:(?:nag|nug|pcs|pc|piece|pieces|peace|nos|qty|quantity|set)\s*)?(?:(?:ka|ke|ki|kaa|ko|car)\s+)?(?:gate|get|gait|geet|gat|kate|gets|gates)\s*(?:pass|pas|paas|pus|bass|paas|past|bus)(?:\s+(?:bana|banao|banado|bana do|bna|bna do|banaye|kar|karo|kardo|do|de|kaat|kaato|kato))*$/;
+  const GPQ = new RegExp('^(?:(?:iska|isko|is ka|ye|is item ka)\\s+)?(.+?)\\s*(?:(?:nag|nug|pcs|pc|piece|pieces|peace|nos|qty|quantity|set)\\s*)?(?:(?:ka|ke|ki|kaa|ko|car)\\s+)?' + GPG + '\\s*' + GPP + '(?:\\s+(?:ban\\w*|bna\\w*|kar\\w*|do|de|dedo|hai|kaat\\w*|kato|nikal\\w*|chahiye|jaye|jaaye))*$');
   const GPN = { ...NUM, ...SNUMS, do: 2, to: 2, das: 10, dus: 10, dass: 10, duss: 10, gyarah: 11, barah: 12, terah: 13, chaudah: 14, solah: 16, satrah: 17, atharah: 18, unnis: 19, pachis: 25, pachees: 25, tees: 30, chalis: 40, saath: 60, sattar: 70, assi: 80, nabbe: 90 };
   const GPM = { sau: 100, so: 100, hundred: 100, hazar: 1000, hazaar: 1000, hajar: 1000, thousand: 1000, lakh: 100000, lac: 100000 };
   function gpQty(text) {
@@ -281,10 +284,31 @@
     }
     return total + cur;
   }
+  let gpWait = 0;
   function gatePassWithQty(qty) {
-    if (typeof currentItem === 'undefined' || !currentItem) return say('Pehle item select karo');
+    clearInterval(gpWait);
     if (!gpAdd) return say('Gate Pass nahi mila');
-    const sap = String(currentItem.sap).trim();
+    const box = document.getElementById('searchBox');
+    const open = typeof dropdownEl !== 'undefined' && dropdownEl.classList.contains('open') && ddItems.length;
+    // list me ek hi item hai to khud select karo
+    if (open && ddItems.length === 1) { pickItem(0); return gatePassNow(currentItem, qty); }
+    // kai item hain: chunne ka intezaar, phir Gate Pass
+    if (open) {
+      const at = Date.now();
+      say('Pehle item chuno, qty ' + qty + ' yaad hai');
+      gpWait = setInterval(() => {
+        if (!dropdownEl.classList.contains('open') && currentItem && box.value === currentItem.name) { clearInterval(gpWait); gatePassNow(currentItem, qty); }
+        else if (Date.now() - at > 30000) clearInterval(gpWait);
+      }, 300);
+      return;
+    }
+    // purana item galti se na chala jaye: box me wahi item hona chahiye
+    const it = typeof currentItem !== 'undefined' && currentItem, v = box.value.trim();
+    if (!it || !v || !(v === it.name || v === String(it.sap) || (/^\d+$/.test(v) && typeof padSAP === 'function' && padSAP(v) === String(it.sap)))) return say('Pehle item select karo');
+    gatePassNow(it, qty);
+  }
+  function gatePassNow(it, qty) {
+    const sap = String(it.sap).trim();
     openGatePass();
     let tries = 0;
     const timer = setInterval(() => {
@@ -296,7 +320,7 @@
   function oldCommand(alts) {
     for (const a of alts) {
       const t = clean(a);
-      const g = t.match(GPQ), n = g ? gpQty(g[1]) : 0;
+      const g = t.replace(/₹\s*/g, '').replace(/(\d)(?=ka\b)/g, '$1 ').match(GPQ), n = g ? gpQty(g[1]) : 0;
       if (n) return { type: 'gpqty', qty: n };
       if (GPC.test(t)) return { type: 'gatepass' };
       if (MAPX.test(t)) return { type: 'mapclose' };
@@ -318,6 +342,7 @@
     if (!box || !document.getElementById('gpOv')) return say('Gate Pass nahi mila');
     if (box.value && typeof clearSearch === 'function') { clearSearch(); box.blur(); }
     box.dispatchEvent(new Event('dblclick', { bubbles: true }));
+    setTimeout(() => { if (isOpen('gpOv', 'show') && gpListen) gpListen(); }, 450);
   }
 
   // popup ruke to isi tab me kholo, extra tap nahi
@@ -420,8 +445,14 @@
   }
 
   const SV = new Set('scroll upar neeche up down thoda aur more sabse bilkul top bottom jao jai chalo sa bahut pura poora karte raho chalte lagatar continue dheere page end karo kar do'.split(' '));
-  const ORD = { first: 0, pehla: 0, pahla: 0, fast: 0, furst: 0, second: 1, dusra: 1, doosra: 1, dusara: 1, third: 2, teesra: 2, tisra: 2,
-    fourth: 3, chautha: 3, chotha: 3, fifth: 4, paanchwa: 4, panchva: 4, sixth: 5, chhatha: 5, chatha: 5, last: -1, aakhri: -1, akhri: -1 };
+  const ORD = {};
+  ['pehla pehle pehli pahla pahle pahela pahila pahala phela pela paila first frist furst fast fist farst ferst',
+    'dusra dusre dusri doosra doosre doosri dusara doosara dosra dusraa second secand sekand secend sekend sacond',
+    'teesra teesre teesri tisra tisre tisri thisra tisara teesara tesra third thard thrid thurd tird therd',
+    'chautha chauthe chauthi choutha chouthe chouthi chotha chothe chothi chauta fourth forth forunth fourt fort phorth foorth',
+    'fifth fift fith paanchwa paanchva panchwa panchva pachwa pachva panchvi paanchvi',
+    'sixth sikth chhatha chatha chhata chhathi'].forEach((words, i) => words.split(' ').forEach(w => { ORD[w] = i; }));
+  'last lost aakhri akhri aakhiri akhiri'.split(' ').forEach(w => { ORD[w] = -1; });
   const TABS = { stock: 'stock', 'bina location': 'stock', 'no location': 'stock', alert: 'alert', 'stock alert': 'alert', 'kam stock': 'alert', 'low stock': 'alert',
     bin: 'bin', moving: 'mov', 'moving item': 'mov', physical: 'phys', 'physical stock': 'phys', ginti: 'phys' };
   const SUBS = { sticker: 'sp', shifted: 'sh', shift: 'sh', 'bin print': 'bp' };
@@ -455,7 +486,7 @@
       const n = numOf(without(rest, 'number').join(' '));
       if (n) { pickRow(n - 1); return true; }
     }
-    rest = without(rest, 'one');
+    rest = without(rest, 'one number no ne');
     if (rest.length === 1 && rest[0] in ORD) { pickRow(ORD[rest[0]]); return true; }
 
     const core = without(words, 'tab list dikhao kholo khol open jao par pe me wala switch chalo hai karo kar do').join(' ');
@@ -576,7 +607,7 @@
   }
   /* ══ naye command: download bar, location, zoom, gate pass band, tab ke andar search ══ */
   const CL = '(?:close|klose|cloj|clos|klos|band|bandh|bund|exit|bahar|hatao)';
-  const GPW = '(?:gate|get|gait|geet|gat|kate|gets)\\s*(?:pass|pas|paas|pus|bass|path)';
+  const GPW = GPG + '\\s*' + GPP;
   const PAD = /\b(?:please|plz|zara|jara|bhai|mujhe|karo|kar|kr|do|de|dena|ko|ka|ki|ke|me|mein|wala|wali|it|this|isko|ise|ye|yeh|the|jao|ho)\b/g;
   const DL = [
     ['normal', /^(?:download|downlod|down load|daunlod|donload|download bar)$/],
@@ -1271,6 +1302,7 @@
 
   /* ── gate pass search: item + qty + From/To, bol kar ──
      Indexing ko chhede bina: list ke row par click aur fields me value daal kar */
+  let gpListen = null;   // voice se Gate Pass khule to uska mic chalu
   let gpAdd = null;   // main search se Gate Pass me item + qty daalne ke liye
   const gp = document.getElementById('gpOv');
   const Q = gp && gp.querySelector('.gp-sr input');
@@ -1352,6 +1384,7 @@
       if (hit) hit.click();
     }
 
+    gpListen = () => start();
     gpAdd = (sap, qty) => {
       const full = itemMaster;
       const one = full.filter(i => String(i.sap).trim() === sap);
@@ -1782,6 +1815,7 @@
       rec.interimResults = true;
       rec.maxAlternatives = 5;
       rec.onresult = ev => {
+        if (window.speechSynthesis && speechSynthesis.speaking) return;   // apni hi awaaz mat suno
         const res = ev.results[0];
         if (!res.isFinal) { Q.placeholder = res[0].transcript; return; }
         quiet = 0;
