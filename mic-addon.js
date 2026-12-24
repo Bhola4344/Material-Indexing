@@ -267,9 +267,37 @@
     return w.length === 2 && table[w[0]] >= 20 && table[w[1]] < 10 ? table[w[0]] + table[w[1]] : 0;
   }
 
+  // "dus ka gate pass", "do ka gate pas bana", "25 nag ka getpass banao"
+  const GPQ = /^(?:(?:iska|isko|is ka|ye|is item ka)\s+)?(.+?)\s*(?:(?:nag|nug|pcs|pc|piece|pieces|peace|nos|qty|quantity|set)\s*)?(?:(?:ka|ke|ki|kaa|ko|car)\s+)?(?:gate|get|gait|geet|gat|kate|gets|gates)\s*(?:pass|pas|paas|pus|bass|paas|past|bus)(?:\s+(?:bana|banao|banado|bana do|bna|bna do|banaye|kar|karo|kardo|do|de|kaat|kaato|kato))*$/;
+  const GPN = { ...NUM, ...SNUMS, do: 2, to: 2, das: 10, dus: 10, dass: 10, duss: 10, gyarah: 11, barah: 12, terah: 13, chaudah: 14, solah: 16, satrah: 17, atharah: 18, unnis: 19, pachis: 25, pachees: 25, tees: 30, chalis: 40, saath: 60, sattar: 70, assi: 80, nabbe: 90 };
+  const GPM = { sau: 100, so: 100, hundred: 100, hazar: 1000, hazaar: 1000, hajar: 1000, thousand: 1000, lakh: 100000, lac: 100000 };
+  function gpQty(text) {
+    let total = 0, cur = 0;
+    for (const x of text.replace(/^(?:qty|quantity)\s+/, '').split(' ')) {
+      if (/^\d+(\.\d+)?$/.test(x)) cur += +x;
+      else if (x in GPM) { if (GPM[x] === 100) cur = (cur || 1) * 100; else { total += (cur || 1) * GPM[x]; cur = 0; } }
+      else if (x in GPN) cur += GPN[x];
+      else return 0;
+    }
+    return total + cur;
+  }
+  function gatePassWithQty(qty) {
+    if (typeof currentItem === 'undefined' || !currentItem) return say('Pehle item select karo');
+    if (!gpAdd) return say('Gate Pass nahi mila');
+    const sap = String(currentItem.sap).trim();
+    openGatePass();
+    let tries = 0;
+    const timer = setInterval(() => {
+      if (isOpen('gpOv', 'show')) { clearInterval(timer); gpAdd(sap, qty); }
+      else if (++tries > 20) { clearInterval(timer); say('Gate Pass nahi khula'); }
+    }, 150);
+  }
+
   function oldCommand(alts) {
     for (const a of alts) {
       const t = clean(a);
+      const g = t.match(GPQ), n = g ? gpQty(g[1]) : 0;
+      if (n) return { type: 'gpqty', qty: n };
       if (GPC.test(t)) return { type: 'gatepass' };
       if (MAPX.test(t)) return { type: 'mapclose' };
       if (MAPC.test(t)) return { type: 'map' };
@@ -301,6 +329,7 @@
   function runCommand(c) {
     if (c.type === 'run') return c.fn();
     if (c.type === 'gatepass') return openGatePass();
+    if (c.type === 'gpqty') return gatePassWithQty(c.qty);
     if (c.type === 'mapclose') {
       const m = document.getElementById('mpBack');
       if (m && m.classList.contains('open')) closeMap();
@@ -825,6 +854,8 @@
   // true = command chal gaya
   function uiCommand(alts) {
     try {
+      const mine = !gpShown() && !$id('micHelp') && cFind(alts);
+      if (mine) { cRun(mine); return true; }
       if (newCommand(alts)) return true;
       if (extra(alts)) return true;
       if (alts.slice(0, 3).some(smart)) return true;
@@ -903,18 +934,162 @@
     return true;
   }
 
+  /* ══ sikhaye hue commands (is mobile/PC me localStorage) ══ */
+  const CKEY = 'micCustomCmds';
+  const cList = () => { try { const a = JSON.parse(localStorage.getItem(CKEY)); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+  const cSave = a => { try { localStorage.setItem(CKEY, JSON.stringify(a)); return true; } catch (e) { say('Save nahi hua'); return false; } };
+  const cKey = t => clean(t).split(' ').filter(w => !/^(?:karo|kar|kardo|do|de|dena|zara|jara|please|ok|okay|na|to)$/.test(w)).join('');
+  function cFind(alts) {
+    const list = cList();
+    for (const slack of [0, 1]) for (const a of alts.slice(0, 5)) {
+      const t = cKey(a);
+      if (!t) continue;
+      const hit = list.find(c => c.phrases.some(p => {
+        const q = cKey(p);
+        if (!slack) return q === t;
+        const max = q.length >= 10 ? 2 : q.length >= 5 ? 1 : 0;   // chhote shabd me galti nahi
+        return max > 0 && q.replace(/\D/g, '') === t.replace(/\D/g, '') && dist(q, t) <= max;
+      }));
+      if (hit) return hit;
+    }
+    return null;
+  }
+  // [value, naam, value box ka hint]
+  const cActions = () => [['search', 'Item / SAP search', 'SAP code ya item ka naam'], ['url', 'Link / page kholo', 'https://... ya page.html'],
+    ['gatepass', 'Gate Pass kholo'], ['gpqty', 'Selected item ka Gate Pass', 'Qty'], ['photo', 'Selected item ki photo'],
+    ['map', 'Selected item ka map'], ['sticker', 'Selected item ka sticker', 'Qty']]
+    .concat(MAIN.concat(UI).map(c => ['cmd:' + c[0], c[0]]));
+  function cDo(x) {
+    if (x.t === 'search') { const b = $id('searchBox'); b.value = x.v; b.dispatchEvent(new Event('input', { bubbles: true })); return; }
+    if (x.t === 'url') { if (!window.open(x.v, '_blank')) say('Popup block hai, browser me allow karo'); return; }
+    if (x.t === 'gatepass') return openGatePass();
+    if (x.t === 'gpqty') return gatePassWithQty(+x.v || 1);
+    if (x.t === 'photo') return photo();
+    if (x.t === 'map') { if (item()) openMap(); return; }
+    if (x.t === 'sticker') return runCommand({ type: 'sticker', qty: +x.v || 1 });
+    const c = MAIN.concat(UI).find(m => 'cmd:' + m[0] === x.t);
+    if (c) c[2]();
+  }
+  function cRun(c) {
+    if ($id('micHelp')) $id('micHelp').remove();
+    say(c.name);
+    c.acts.forEach((x, i) => setTimeout(() => { try { cDo(x); } catch (e) { say(c.name + ' yahan nahi chala'); } }, i * 900));
+  }
+
   function showHelp() {
     if ($id('micHelp')) return;
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const d = document.createElement('div');
     d.id = 'micHelp';
-    d.style.cssText = 'position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:14px';
-    const row = (n, w) => '<div style="padding:9px 0;border-bottom:1px solid var(--surface2)"><b>' + n + '</b><div style="color:var(--muted);font-size:13px">' + w + '</div></div>';
-    d.innerHTML = '<div style="background:var(--surface,#fff);color:var(--text,#111);border-radius:16px;width:100%;max-width:460px;max-height:82vh;display:flex;flex-direction:column">' +
-      '<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px"><b>🎙️ Voice commands</b><button type="button" style="border:0;background:none;color:inherit;font-size:18px">✕</button></div>' +
-      '<div id="micHelpBody" style="overflow-y:auto;padding:0 16px 16px">' +
-      OLD.map(c => row(c[0], c[1])).join('') + MAIN.concat(UI).map(c => row(c[0], c[1].split('|').join(', '))).join('') + '</div></div>';
-    d.querySelector('button').onclick = () => d.remove();
+    d.innerHTML = '<style>#micHelp{position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,.55)}' +
+      '#micHelp .mh{box-sizing:border-box;position:absolute;top:10px;bottom:0;left:50%;transform:translateX(-50%);width:calc(100% - 20px);max-width:600px;display:flex;flex-direction:column;overflow:hidden;background:var(--surface,#fff);color:var(--text,#111);border:1px solid var(--border,#ddd);border-bottom:0;border-radius:14px 14px 0 0}' +
+      '#micHelp .hd{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--surface2,#ddd)}' +
+      '#micHelp .bd{flex:1;overflow-y:auto;padding:12px 16px 24px}' +
+      '#micHelp button{font:inherit;cursor:pointer;border:1px solid var(--surface2,#ddd);background:none;color:inherit;border-radius:10px;padding:9px 12px}' +
+      '#micHelp .pri{background:var(--accent,#2563eb);border-color:transparent;color:#fff;font-weight:700;width:100%}' +
+      '#micHelp input,#micHelp select{font:inherit;font-size:16px;box-sizing:border-box;width:100%;padding:10px;border-radius:10px;border:1px solid var(--surface2,#ddd);background:var(--surface,#fff);color:inherit}' +
+      '#micHelp .card{border:1px solid var(--surface2,#ddd);border-radius:14px;padding:12px;margin-top:10px}' +
+      '#micHelp .row{display:flex;gap:8px;align-items:center;margin-top:8px}#micHelp small{color:var(--muted,#777);display:block}' +
+      '#micHelp .chip{display:inline-block;margin:6px 6px 0 0;padding:5px 10px;border-radius:20px;background:var(--surface2,#eee);font-size:13px}</style>' +
+      '<div class="mh"><div class="hd"><b>🎙️ Voice commands</b><button type="button" data-x="close">✕</button></div><div class="bd"></div></div>';
+    const body = d.querySelector('.bd');
+    const row = (n, w) => '<div style="padding:9px 0;border-bottom:1px solid var(--surface2)"><b>' + n + '</b><small>' + w + '</small></div>';
+    let phrases = [], editId = null, rec = null;
+    const hush = () => { if (rec) { rec.onend = rec.onresult = rec.onerror = null; try { rec.abort(); } catch (e) {} rec = null; } };
+
+    function home() {
+      hush();
+      const mine = cList().map(c => '<div class="card"><b>' + esc(c.name) + '</b><small>' + c.phrases.map(esc).join(', ') + '</small>' +
+        '<div class="row"><button type="button" data-x="test" data-id="' + c.id + '">▶ Test</button><button type="button" data-x="edit" data-id="' + c.id + '">✎ Edit</button>' +
+        '<button type="button" data-x="del" data-id="' + c.id + '">🗑 Delete</button></div></div>').join('');
+      body.innerHTML = '<button type="button" class="pri" data-x="new">＋ Naya command sikhao</button>' +
+        (mine ? '<div style="margin-top:14px"><b>Mere commands</b>' + mine + '</div>' : '') +
+        '<div style="margin-top:14px">' + OLD.map(c => row(c[0], c[1])).join('') + MAIN.concat(UI).map(c => row(c[0], c[1].split('|').join(', '))).join('') + '</div>';
+    }
+    const chips = () => {
+      body.querySelector('#cChips').innerHTML = phrases.map((p, i) => '<button type="button" class="chip" data-x="rm" data-i="' + i + '">' + esc(p) + ' ✕</button>').join('');
+    };
+    const hint = sel => {
+      const a = cActions().find(x => x[0] === sel.value), inp = sel.nextElementSibling;
+      inp.style.display = a && a[2] ? '' : 'none';
+      inp.placeholder = (a && a[2]) || '';
+    };
+    function form(c) {
+      editId = c ? c.id : null;
+      phrases = c ? c.phrases.slice() : [];
+      const opts = cActions().map(a => '<option value="' + esc(a[0]) + '">' + esc(a[1]) + '</option>').join('');
+      const act = (n, head, first) => '<div class="card"><b>' + head + '</b><div class="row"><div style="flex:1"><select id="cA' + n + '">' + first + opts +
+        '</select><input id="cV' + n + '" style="margin-top:8px"></div></div></div>';
+      body.innerHTML = '<button type="button" data-x="back">‹ Wapas</button>' +
+        '<div class="card"><b>1. Naam</b><div class="row"><input id="cName" placeholder="Jaise: Bearing list"></div></div>' +
+        '<div class="card"><b>2. Kya bologe</b><small>Mic dabake 2–3 baar bolo, jo bhi sunega sab save hoga</small>' +
+        '<div class="row"><button type="button" class="pri" data-x="mic">🎙 Bolke sikhao</button></div>' +
+        '<div class="row"><input id="cType" placeholder="Ya likho"><button type="button" data-x="add">Add</button></div><div id="cChips"></div></div>' +
+        act(1, '3. Kya karna hai', '') + act(2, '4. Uske baad (optional)', '<option value="">— kuch nahi —</option>') +
+        '<div class="row"><button type="button" class="pri" data-x="save">✓ Save command</button></div>';
+      [1, 2].forEach(n => {
+        const sel = body.querySelector('#cA' + n), x = c && c.acts[n - 1];
+        if (x) { sel.value = x.t; body.querySelector('#cV' + n).value = x.v; }
+        sel.onchange = () => hint(sel);
+        hint(sel);
+      });
+      body.querySelector('#cName').value = c ? c.name : '';
+      body.scrollTop = 0;
+      chips();
+    }
+    const addPhrase = p => { p = clean(p); if (p && cKey(p) && !phrases.includes(p)) phrases.push(p); };
+
+    function teach(btn) {
+      if (!SR) return say('Is browser me mic nahi chalta');
+      if (isOpen('gpOv', 'show')) return say('Gate Pass band karke sikhao');
+      stopMain();
+      hush();
+      rec = new SR();
+      rec.lang = 'en-IN';
+      rec.maxAlternatives = 5;
+      btn.textContent = '🔴 Sun raha hoon…';
+      rec.onresult = ev => { Array.from(ev.results[0]).forEach(x => addPhrase(x.transcript)); chips(); };
+      rec.onerror = ev => { if (ev.error === 'not-allowed') say('Mic ki permission do'); };
+      rec.onend = () => { rec = null; btn.textContent = '🎙 Ek baar aur bolo'; };
+      try { rec.start(); } catch (e) { rec = null; btn.textContent = '🎙 Bolke sikhao'; }
+    }
+
+    function save() {
+      const val = id => body.querySelector(id).value.trim();
+      addPhrase(val('#cType'));
+      const acts = [1, 2].map(n => ({ t: val('#cA' + n), v: val('#cV' + n) })).filter(x => x.t);
+      if (!phrases.length) return say('Pehle bolne wala phrase add karo');
+      for (const x of acts) {
+        const a = cActions().find(y => y[0] === x.t);
+        if (a && a[2] && !x.v) return say(a[2] + ' bharo');
+        if (x.t === 'url' && /^\s*(?:javascript|data):/i.test(x.v)) return say('Ye link allowed nahi');
+      }
+      const rest = cList().filter(c => c.id !== editId);
+      const clash = phrases.find(p => rest.some(c => c.phrases.some(q => cKey(q) === cKey(p))));
+      if (clash) return say('"' + clash + '" dusre command me hai');
+      const builtin = phrases.find(p => match(MAIN, [p]) || match(UI, [p]) || oldCommand([p]));
+      if (builtin && !confirm('"' + builtin + '" pehle se ek command hai. Aapka wala chale?')) return;
+      rest.push({ id: editId || Date.now(), name: val('#cName') || phrases[0], phrases, acts });
+      if (cSave(rest)) { say('Command save ✓'); home(); }
+    }
+
+    d.addEventListener('click', e => {
+      const b = e.target.closest('[data-x]');
+      if (!b) return;
+      const x = b.dataset.x, c = cList().find(k => String(k.id) === b.dataset.id);
+      if (x === 'close') { hush(); d.remove(); }
+      else if (x === 'new') form();
+      else if (x === 'back') home();
+      else if (x === 'edit' && c) form(c);
+      else if (x === 'test' && c) cRun(c);
+      else if (x === 'del' && c && confirm(c.name + ' delete karein?')) { cSave(cList().filter(k => k.id !== c.id)); home(); }
+      else if (x === 'mic') teach(b);
+      else if (x === 'add') { const i = body.querySelector('#cType'); addPhrase(i.value); i.value = ''; chips(); }
+      else if (x === 'rm') { phrases.splice(+b.dataset.i, 1); chips(); }
+      else if (x === 'save') save();
+    });
     document.body.appendChild(d);
+    home();
   }
 
   // ek search box par mic lagao; showList batata hai ki number wali list kahan dikhani hai
@@ -1096,6 +1271,7 @@
 
   /* ── gate pass search: item + qty + From/To, bol kar ──
      Indexing ko chhede bina: list ke row par click aur fields me value daal kar */
+  let gpAdd = null;   // main search se Gate Pass me item + qty daalne ke liye
   const gp = document.getElementById('gpOv');
   const Q = gp && gp.querySelector('.gp-sr input');
   const SC = gp && gp.querySelector('.gp-sr button');
@@ -1175,6 +1351,16 @@
       const hit = DD.querySelector('.dd-item');
       if (hit) hit.click();
     }
+
+    gpAdd = (sap, qty) => {
+      const full = itemMaster;
+      const one = full.filter(i => String(i.sap).trim() === sap);
+      if (!one.length) return say(sap + ' master me nahi hai');
+      pending = { qty }; noAuto = false;
+      try { itemMaster = one; set(Q, sap, 'input'); } finally { itemMaster = full; }
+      const hit = DD.querySelector('.dd-item');
+      if (hit) hit.click(); else say('Item add nahi hua, list se select karo');
+    };
 
     function undo() {
       const now = JSON.stringify(shot());
@@ -1377,7 +1563,7 @@
     }
 
     /* "person name amit kumar" → naam wala box */
-    const PERSON = /^(?:(?:ok|add)\s+)?(?:person|persan|persen|parson|pearson|prson|pershan|purson|receiver|risiver|reciver)(?:s)?(?:\s*(?:ka|ke))?(?:\s*(?:name|nem|neme|naam|nam))?(?![a-z])\s*(.*)$/i;
+    const PERSON = /^(?:(?:ok|add)\s+)?(?:(?:(?:person|persan|persen|parson|pearson|prson|pershan|purson|receiver|risiver|reciver)s?(?:\s*(?:ka|ke))?(?:\s*(?:name|nem|neme|naam|nam))?)|(?:name|neme|naam|naame|nam|naem)(?!\s+(?:batao|bata|kya)))(?![a-z])\s*(.*)$/i;
     let waitName = false;   // sirf "person name" bola, naam agli baar aayega
     function personBox() {
       const all = $$('input').filter(x => !x.closest('.gp-sr,.gp-it') && /^(text|search)?$/.test(x.getAttribute('type') || ''));
@@ -1495,7 +1681,12 @@
     }
     X.addEventListener('click', () => { pending = held = null; waiting = false; });
 
+    // list me ek hi item ho to "ok / okay / oke / select kar" se select
+    const OKW = '(?:ok|okay|oke|okey|okk|okka|o k|select|selct|selet|selat|slect|silect|selekt|silekt|celect|selec|selected|salect)';
+    const SELECT = new RegExp('^' + OKW + '(?:\\s+(?:' + OKW + '|kar|karo|car|kr|kare|kardo|karde|do|de|it|item))*$');
+
     function handle(alts) {
+      if (listOpen() && results().length === 1 && alts.some(a => SELECT.test(clean(a)))) return results()[0].click();
       if (uiCommand(alts)) return;
       if (alts.some(isClear)) return clearAll();
       const said = alts.slice(0, 3).map(clean);
