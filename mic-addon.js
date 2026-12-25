@@ -187,20 +187,16 @@
     return true;
   }
 
-  /* ── awaaz sirf zaroori jagah: poochha hua jawab (speak) ya kaam na ho paye; baaki sirf likha dikhega ── */
-  const MUTE_KEY = 'micMute';
-  const muted = () => { try { return localStorage.getItem(MUTE_KEY) === '1'; } catch (e) { return false; } };
-  const IMPORTANT = /^Kaunsa|nahi (?:mila|mili|hai|khula|hua|chala)|master me nahi|permission|samajh nahi|wapas nahi/i;
-  function voice(m) {
-    if (!window.speechSynthesis || muted()) return;
+  // say = sirf screen par; speak = bolkar bhi (sirf pooche hue sawaal ka jawab)
+  const say = m => { if (typeof showToast === 'function') showToast(m, 'blue'); };
+  const voice = m => {
+    say(m);
+    if (!window.speechSynthesis) return;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(m);
     u.lang = 'hi-IN';
     speechSynthesis.speak(u);
-  }
-  const toastBlue = m => { if (typeof showToast === 'function') showToast(m, 'blue'); };
-  const say = m => { toastBlue(m); if (!/^Suna:/.test(m) && IMPORTANT.test(m)) voice(m); };
-  const speak = m => { toastBlue(m); voice(m); };
+  };
 
   /* ── series akeli bolo, phir number (ya "teen 518" ek saath) ── */
   const SERIES = { 1: '1|one|ek|van', 2: '2|do|doh|dho|de|doo|two|to|too|tu', 3: '3|teen|tin|thin|three|tree|free', 5: '5|five|fiv|fife|paanch|panch',
@@ -302,6 +298,8 @@
 
   /* ══ bol-chaal ko seedha banao: tameez ke shabd hatao, kriya ke roop ek jaise ══ */
   const SOFT = [
+    [/^(?:(?:hey|hello|hi|can you|could you|will you|i want to|i need to|let me) )+/, ''],
+    [/^show me /, 'show '],
     [/^(?:(?:bhai|bhaiya|yaar|are|arey|suno|sun|achha|accha|acha|ok|okay|zara|jara|please|plz|ab|mujhe|mereko|muje) )+/, ''],
     [/(?: (?:please|plz|na|zara|jara))+$/, ''],
     [/\b(?:kar ?(?:dijiye|dijiyega|dena|dein|den|do)|kijiye|kijiyega|karna|karein|karen|kariye)\b/g, 'karo'],
@@ -311,33 +309,7 @@
     [/\bbana$/, 'banao'],
     [/\bgate ?pass (?:ka )?(?:form|parchi|slip)\b/g, 'gate pass']
   ];
-  // dost se baat jaise aage-peeche ke shabd
-  const FRIEND = [
-    [/^(?:(?:hey|hello|hi|dost|bhai|yaar|sun|suno|accha|acha|ok|okay|zara|jara|please|ab) )*(?:(?:mera )?(?:ek )?(?:kaam|help) (?:karo|kar do|kardo) )/, ''],
-    [/^(?:(?:hey|hello|hi|dost|boss) )+/, ''],
-    [/^(?:kya (?:tum|aap) |mujhe zara )/, ''],
-    [/(?: (?:dost|yaar|bhai|na|please))+$/, ''],
-    [/ (?:sakte ho|sakte hai|sakta hai|sakti ho)(?: kya)?$/, '']
-  ];
-  const soft = a => FRIEND.concat(SOFT).reduce((t, [re, to]) => t.replace(re, to), clean(a)).trim() || clean(a);
-
-  // choti baat-cheet (poora vaakya match ho tabhi, item search par asar nahi)
-  const TALK = [
-    [/^(?:(?:hello|hi|hey|namaste)(?: (?:dost|bhai|yaar))?)$/, () => speak('Haan dost, bolo')],
-    [/^(?:kaise ho|kya haal hai|kya haal)(?: (?:dost|bhai|yaar))?$/, () => speak('Badhiya dost, kaam batao')],
-    [/^(?:thank you|thanks|thank u|shukriya|dhanyavad)(?: (?:dost|bhai|yaar))?$/, () => speak('Koi baat nahi dost')],
-    [/^(?:chup|chup raho|chup ho jao|mat bolo|bolna band(?: karo)?|awaaz band(?: karo)?|awaz band(?: karo)?)$/, () => { try { localStorage.setItem(MUTE_KEY, '1'); } catch (e) {} if (window.speechSynthesis) speechSynthesis.cancel(); toastBlue('Awaaz band, sirf likh kar bataunga'); }],
-    [/^(?:bolo ab|bolna chalu(?: karo)?|awaaz chalu(?: karo)?|awaz chalu(?: karo)?)$/, () => { try { localStorage.removeItem(MUTE_KEY); } catch (e) {} speak('Awaaz chalu'); }]
-  ];
-  // "gate pass mat banao", "rehne do" → kuch mat karo
-  const DONT = /\bmat (?:karo|karna|kar|banao|kholo|dikhao|hatao|lagao|dalo|daalo)\b|\brehne (?:do|de)$/;
-  function friendly(alts) {
-    const t = clean(alts[0]);
-    const talk = TALK.find(x => x[0].test(t));
-    if (talk) { talk[1](); return true; }
-    if (DONT.test(t)) { toastBlue('Theek hai, kuch nahi kiya'); return true; }
-    return false;
-  }
+  const soft = a => SOFT.reduce((t, [re, to]) => t.replace(re, to), clean(a)).trim() || clean(a);
 
   /* ── main search ke voice command: map, photo, sticker ── */
   const SNUMS = { ek: 1, one: 1, do: 2, doo: 2, two: 2, too: 2, to: 2, teen: 3, tin: 3, three: 3, char: 4, chaar: 4, four: 4, for: 4, paanch: 5, panch: 5, five: 5,
@@ -496,6 +468,7 @@
   const isOpen = (i, c) => { const e = $id(i); return !!e && e.classList.contains(c || 'open'); };
   const item = () => (typeof currentItem !== 'undefined' && currentItem) || (say('Pehle item select karo'), null);
   const undoStack = [];
+  const speak = m => voice(m);
   function closeTop() {
     if ($id('micHelp')) { $id('micHelp').remove(); return true; }
     if (isOpen('thPop', 'on')) { $id('thBack').click(); return true; }
@@ -801,6 +774,7 @@
   // notification tab khula ho aur koi command na ho → usi tab me search
   function panelFallback(alts) {
     if (!isOpen('notifPanel') || gpShown() || $id('micHelp')) return false;
+    if (!noAI && meaning(clean(roman(alts[0])), true).length) return false;   // search nahi, command hai
     if (STOP.test(clean(alts[0])) || UI.some(c => c === match(UI, alts)) || command(alts)) return false;
     const t = plain(alts[0]);
     if (!t) return false;
@@ -986,7 +960,7 @@
     if (locForm()) {
       const value = alts.map(placeName).find(Boolean) || alts.map(locCode).find(Boolean);
       if (value) { fillLoc(value); return true; }
-      if (/\d/.test(alts[0])) { say('Location samajh nahi aayi, dobara bolo'); return true; }
+      // samajh na aaye to chup: ye agle item ka number ho sakta hai
     }
     return false;
   }
@@ -1071,9 +1045,278 @@
   }
 
   // true = command chal gaya
+  /* ══ bareek kaam: stock form, tick, PR, transfer, koi bhi button ══ */
+  let pending = null, taught = false, activeRun = null;
+  const RISKY = /save|delete|remove|clear|saaf|hata|merge|move|shift all|yes|send|bhej|print|done|update|submit/i;
+  const ask = (label, fn) => { pending = { fn, till: Date.now() + 12000 }; voice(label + '? Haan ya nahi bolo'); return true; };
+  const seen = el => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+  // sabse upar wali khuli screen
+  function topLayer() {
+    if (isOpen('phSheet')) return $id('phSheet');
+    const pr = $id('prmList');
+    if (seen(pr)) return pr.parentElement;
+    if (isOpen('mpBack')) return $id('mpBack');
+    if (isOpen('imBack')) return $id('imBack');
+    if (isOpen('lcBack')) return $id('lcBack');
+    if (isOpen('gpOv', 'show')) return $id('gpOv');
+    if (isOpen('notifPanel')) return $id('notifPanel');
+    return document.body;
+  }
+  const labelOf = el => clean([el.getAttribute('aria-label'), el.title, el.textContent].filter(Boolean).join(' '));
+  // browser share / WhatsApp sirf ungli ke tap se kholta hai, isliye button chamka do
+  function point(el) {
+    el.scrollIntoView({ block: 'center' });
+    el.style.outline = '4px solid #f59e0b';
+    setTimeout(() => { el.style.outline = ''; }, 6000);
+    voice('Is button ko tap karo');
+  }
+  function tapByName(name) {
+    const want = clean(name).split(' ').filter(Boolean);
+    if (!want.length) return false;
+    const all = [...topLayer().querySelectorAll('button,[role="button"],[role="switch"],a[href]')].filter(el => seen(el) && !el.disabled && !/logout|micBtn/i.test(el.id));
+    const scored = all.map(el => ({ el, words: labelOf(el).split(' ') }))
+      .filter(x => want.every(w => x.words.some(y => y === w || (w.length > 3 && (y.startsWith(w) || near(w, y))))));
+    if (!scored.length) return false;
+    scored.sort((a, b) => a.words.length - b.words.length);
+    if (scored[1] && scored[1].words.length === scored[0].words.length) { say('"' + name + '" naam ke kai button hain, poora naam bolo'); return true; }
+    const el = scored[0].el, label = labelOf(el);
+    if (/whatsapp|share/.test(label) || el.classList.contains('wa')) { point(el); return true; }
+    if (RISKY.test(label)) return ask(name, () => el.click());
+    el.click();
+    return true;
+  }
+
+  const numWords = { ek: 1, one: 1, do: 2, two: 2, teen: 3, three: 3, char: 4, four: 4, paanch: 5, panch: 5, five: 5, das: 10, ten: 10 };
+  const toNums = t => t.replace(/\b(ek|one|do|two|teen|three|char|four|paanch|panch|five|das|ten)\b(?=\s*(?:kam|jodo|add|minus|ghatao|badhao))/g, w => numWords[w])
+    .replace(/\b(minus|plus)\s+(ek|one|do|two|teen|three|char|four|paanch|panch|five|das|ten)\b/g, (m, a, w) => a + ' ' + numWords[w]);
+
+  // khula stock (physical) form
+  function stockForm(t) {
+    let m = t.match(/^(?:remark|note)\s+(?:me\s+)?(?:likho\s+|likh do\s+)?(.+)$/);
+    if (m) { $id('phRem').value = m[1]; say('Remark: ' + m[1]); return true; }
+    if (/^(?:save|save karo|save kar do|save kardo)$/.test(t)) return ask('Stock ' + $id('phVal').textContent + ' save karun', () => savePhys());
+    if (/^(?:band karo|close|cancel|band kar do)$/.test(t)) { closePhys(); return true; }
+    if (/^(?:zero|zero karo)$/.test(t)) { phSet(0); return true; }
+    if (/^(?:match|match karo|system jitna)$/.test(t)) { phSet(PH.sys); return true; }
+    const u = toNums(t).replace(/\bminus\s*/g, '-').replace(/\bplus\s*/g, '+')
+      .replace(/(\d+(?:\.\d+)?)\s*(?:kam|ghatao|nikalo)\b(?:\s*(?:karo|kar do))?/g, '-$1')
+      .replace(/(\d+(?:\.\d+)?)\s*(?:jodo|add|badhao|zyada)\b(?:\s*(?:karo|kar do))?/g, '+$1');
+    const rest = u.replace(/[+-]\s*\d+(?:\.\d+)?|\b(?:aur|and|phir|then|karo|kar do)\b|,/g, '').trim();
+    if (!rest && /\d/.test(u)) {
+      const d = u.match(/[+-]\s*\d+(?:\.\d+)?/g).reduce((a, x) => a + Number(x.replace(/\s/g, '')), 0);
+      phSet(Math.max(0, PH.val + d));
+      say('Quantity ' + PH.val);
+      return true;
+    }
+    m = t.match(/^(?:(?:quantity|qty|physical|stock)\s+)?(\d+(?:\.\d+)?)(?:\s+(?:karo|kar do|kardo|hai|rakho))?$/);
+    if (m) { phSet(Number(m[1])); say('Quantity ' + PH.val); return true; }
+    return false;
+  }
+
+  // notification list me tick
+  function tickRows(t) {
+    const tabNow = typeof activeNotifTab !== 'undefined' ? activeNotifTab : '';
+    const sel = { alert: '.notif-row[data-sk]', mov: '.notif-row[data-sk]', phys: '.notif-row.ph-row' }[tabNow];
+    if (!sel) return false;
+    const rows = [...$id('notifPanel').querySelectorAll(sel)].filter(seen);
+    const on = r => r.classList.contains(tabNow === 'phys' ? 'sel' : 'mv-sel');
+    const tog = r => tabNow === 'alert' ? alTog(r.dataset.sk, r) : tabNow === 'mov' ? movTog(r.dataset.sk, r) : physToggle(r.dataset.sn);
+    const m = t.match(/^(.*?)\s*\b(untick|un tick|tick|select|chuno)\b\s*(.*)$/);
+    if (!m) return false;
+    const off = /un/.test(m[2]) || /\b(?:hatao|nikalo|remove)\b/.test(t);
+    const what = (m[1] + ' ' + m[3]).replace(/\b(?:karo|kar|do|kardo|ko|item|items|number|wala|wali|hatao|nikalo|remove|and|aur)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    const nth = { pehla: 1, pahla: 1, first: 1, dusra: 2, second: 2, teesra: 3, third: 3, chautha: 4, paanchva: 5 };
+    const words = what.split(' ').filter(Boolean);
+    let pickRows;
+    if (/^(?:sab|sabhi|all|saare)(?: ko)?$/.test(what)) pickRows = rows;
+    else if (words.length && words.every(w => nth[w] || /^\d{1,2}$/.test(w))) pickRows = words.map(w => rows[(nth[w] || +w) - 1]).filter(Boolean);
+    else {
+      pickRows = words.length ? rows.filter(r => words.every(w => r.textContent.toLowerCase().includes(w))) : [];
+      if (pickRows.length > 1) { say(pickRows.length + ' item mile, number bolo ya "sab tick"'); return true; }
+    }
+    if (!pickRows.length) { say('Wo item list me nahi mila'); return true; }
+    pickRows.filter(r => on(r) === off).forEach(tog);
+    say(pickRows.length + (off ? ' untick' : ' tick'));
+    return true;
+  }
+
+  /* ══ forms aur baaki screen: alert, naya item, received list, count, sticker, map, scanner ══ */
+  const put = (el, v) => ['input', 'change'].forEach((n, i) => { if (!i) el.value = v; el.dispatchEvent(new Event(n, { bubbles: true })); });
+  const code = v => v.toUpperCase().replace(/\s+/g, '');
+  // [bolne wale naam, input id, value kaise likhein]
+  const FIELDS = [
+    ['min|minimum', 'alMin', 'num'], ['reorder|re order', 'alRe', 'num'], ['max|maximum', 'alMax', 'num'],
+    ['mobile|phone|number mobile', 'alMob', 'phone'], ['email|mail id', 'alEml', 'mail'],
+    ['sap|sap code', 'newSap', 'num'], ['description|naam|name', 'newName', 'text'], ['location', 'newLoc', 'code'], ['location', 'ccLocInp', 'code']
+  ];
+  function fillFields(t) {
+    const open = FIELDS.filter(f => seen($id(f[1])));
+    if (!open.length) return false;
+    const names = open.map(f => f[0]).join('|');
+    // "min 2 max 10" ek saath bhi
+    const parts = t.split(new RegExp('\\b(?=(?:' + names + ')\\b)')).map(x => x.replace(/\b(?:aur|and)\s*$/, '').trim()).filter(Boolean);
+    const found = [];
+    for (const p of parts) {
+      let hit = null;
+      for (const [say_, id, type] of open) {
+        const m = p.match(new RegExp('^(?:' + say_ + ')\\s+(?:me\\s+|is\\s+)?(.+?)(?:\\s+(?:karo|kar do|likho|rakho|dalo|daalo))?$'));
+        if (!m) continue;
+        let v = m[1];
+        if (type === 'num' || type === 'phone') { v = v.replace(type === 'phone' ? /[^\d+]/g : /\s+/g, ''); if (!/^\+?\d+(?:\.\d+)?$/.test(v)) continue; }
+        if (type === 'mail') v = v.replace(/\s+at\s+/g, '@').replace(/\s+dot\s+/g, '.').replace(/\s+/g, '');
+        if (type === 'code') v = code(v);
+        if (type === 'text') v = v.toUpperCase();
+        hit = [id, v];
+        break;
+      }
+      if (!hit) return false;
+      found.push(hit);
+    }
+    found.forEach(([id, v]) => put($id(id), v));
+    say('Bhar diya: ' + found.map(x => x[1]).join(', '));
+    return true;
+  }
+
+  // "3 ki quantity 10", "2 match", "4 zero" jaisi row wali baat
+  const rowNo = t => t.match(/^(?:number\s+|item\s+)?(\d{1,3})\s+(?:(?:ki|ka|me|number|ko)\s+)?(.+?)(?:\s+(?:karo|kar do|kardo))?$/);
+  const openId = id => isOpen(id);
+
+  function forms(t) {
+    if (fillFields(t)) return true;
+    const item_ = typeof currentItem !== 'undefined' && currentItem;
+    const need = () => { say('Pehle item select karo'); return true; };
+    const done = /(?:\s+(?:karo|kar do|kardo))?$/.source;
+
+    // alert levels
+    if (new RegExp('^alert (?:form|level|levels|set)(?: kholo| open| lagao| edit)?' + done).test(t)) { if (!item_) return need(); openAlertForm(); return true; }
+    if (new RegExp('^alert (on|off|chalu|band)' + done).test(t)) {
+      if (!item_) return need();
+      return ask('Is item ka alert ' + (/off|band/.test(t) ? 'band' : 'chalu') + ' karun', () => {
+        const sw = document.querySelector('#stockAlertBox .sa-sw');
+        if (!sw) return say('Pehle alert level set karo');
+        if (sw.classList.contains('on') === /off|band/.test(t)) toggleAlertOff();
+      });
+    }
+    if (seen($id('alMin')) && /^(?:alert )?save(?: karo| kar do)?$/.test(t)) return ask('Alert save karun', () => saveAlertLevels());
+
+    // naya item
+    if (/^(?:naya|new) item (?:add|jodo|banao|form)(?: karo| kholo)?$|^add (?:a )?new item$/.test(t)) {
+      if (typeof showAddItemForm === 'function') showAddItemForm($id('searchBox').value); else say('Pehle item search karo, na mile to Add button dabao');
+      return true;
+    }
+    if (seen($id('newSap')) && /^(?:item )?save(?: karo| kar do)?$/.test(t)) return ask('Naya item ' + $id('newName').value + ' save karun', () => submitNewItem());
+
+    // received list
+    if (/^(?:received|recieved|import) list(?: kholo| open| dikhao)?$/.test(t)) { imOpen(); return true; }
+    if (openId('imBack')) {
+      const box = $id('imBack'), q = x => box.querySelector(x), rows = [...box.querySelectorAll('.im-it')].filter(seen);
+      let m = t.match(/^search\s+(.+)$/);
+      if (m && q('#imQ')) { put(q('#imQ'), m[1]); return true; }
+      if (/^(?:band karo|close|band kar do)$/.test(t)) { imClose(); return true; }
+      if (/^(?:sab|all)(?: ko)?\s+(?:select|tick|untick)(?: karo)?$|^select all$/.test(t)) {
+        const a = q('#imAll'); if (a && a.checked === /untick/.test(t)) a.click(); return true;
+      }
+      m = t.match(/^(sticker aur shift|sticker|shift)(?:\s+(?:karo|kar do|banao|mark karo))?$/);
+      if (m) {
+        const b = q('[data-a="' + (/aur/.test(m[1]) ? 'bo' : m[1] === 'sticker' ? 'st' : 'sh') + '"]');
+        if (!b || b.disabled) { say('Pehle item select karo'); return true; }
+        return ask('Selected item ka ' + m[1] + ' karun', () => b.click());
+      }
+      m = rowNo(t);
+      const row = m && rows[m[1] - 1];
+      if (row) {
+        const w = m[2];
+        let v;
+        if (/^(?:select|tick|untick|chuno)$/.test(w)) { const c = row.querySelector('input[data-c]'); if (c && !c.disabled && c.checked === (w === 'untick')) c.click(); return true; }
+        if ((v = w.match(/^(sticker |shift )?(?:quantity|qty)\s+(\d+(?:\.\d+)?)$/))) {
+          const i = row.querySelector('input[data-k="' + (v[1] === 'sticker ' ? 's' : 'q') + '"]');
+          if (i) { put(i, v[2]); say(m[1] + ' me quantity ' + v[2]); return true; }
+        }
+        if ((v = w.match(/^location\s+(.+)$/))) { const i = row.querySelector('input[data-l]'); if (i) { put(i, code(v[1])); say('Location ' + code(v[1]) + ', ab "' + m[1] + ' save" bolo'); return true; } }
+        if (w === 'save') { const b = row.querySelector('[data-a="loc"]'); if (b) return ask(m[1] + ' ki location save karun', () => b.click()); }
+      }
+    }
+
+    // cycle count aur sticker list ki rows
+    const cc = [...document.querySelectorAll('.cc-row')].filter(seen);
+    const tabNow = typeof activeNotifTab !== 'undefined' && isOpen('notifPanel') ? activeNotifTab : '';
+    const m = rowNo(t);
+    if (m && cc.length && cc[m[1] - 1]) {
+      const row = cc[m[1] - 1], v = m[2].match(/^(?:(?:quantity|qty)\s+)?(\d+(?:\.\d+)?)$/);
+      if (v) { put(row.querySelector('input'), v[1]); say(m[1] + ' me ' + v[1]); return true; }
+      const b = /^match(?:ed)?$/.test(m[2]) ? row.querySelector('[data-m]') : /^zero$/.test(m[2]) ? row.querySelector('[data-z]') : null;
+      if (b) { b.click(); return true; }
+    }
+    if (seen($id('ccSend')) && /^(?:count )?(?:send|bhejo|bhej do|submit)(?: karo)?$/.test(t)) return ask('Count bhej dun', () => $id('ccSend').click());
+    if (m && tabNow === 'sticker') {
+      const row = [...$id('notifPanel').querySelectorAll('.notif-row[data-sap]')].filter(seen)[m[1] - 1], v = m[2].match(/^(?:quantity|qty)\s+(\d{1,3})$/);
+      if (row && v) { stkQty(row.dataset.sap, +v[1]); say(m[1] + ' me quantity ' + v[1]); return true; }
+    }
+
+    // map
+    if (isOpen('mpBack')) {
+      const id = /^(?:poora |pura )?(?:route|rasta)(?: dikhao)?$/.test(t) ? 'mpRt' : /^focus(?: item| karo)?$/.test(t) ? 'mpFoc' : /^reset(?: karo)?$/.test(t) ? 'mpRst' : '';
+      if (id && $id(id)) { $id(id).click(); return true; }
+    }
+
+    // scanner settings
+    let k = t.match(/^(?:scanner|scan) (?:mode )?(auto|qr|ocr)(?: only| mode)?(?: karo)?$/);
+    if (k) { setScanSetting('mode', k[1]); say('Scanner ' + k[1]); return true; }
+    k = t.match(/^(?:scanner|scan) (?:speed )?(fast|normal|saver)(?: karo)?$/);
+    if (k) { setScanSetting('ocrMs', { fast: 400, normal: 800, saver: 1500 }[k[1]]); say('Scanner ' + k[1]); return true; }
+
+    // location cleanup
+    if (/^location (?:clean ?up|saaf|list)(?: kholo| open| karo)?$/.test(t)) { openLocClean(); return true; }
+    if (openId('lcBack')) {
+      const tab = /duplicate/.test(t) ? 'merge' : /^move(?: tab| kholo)?$/.test(t) ? 'move' : /^(?:all|sab)(?: tab| location)?(?: dikhao)?$/.test(t) ? 'all' : '';
+      if (tab) { lcSetTab(tab); return true; }
+      if (/^(?:band karo|close|band kar do)$/.test(t)) { closeLocClean(); return true; }
+    }
+    return false;
+  }
+
+  function bareek(alts) {
+    if ($id('micHelp') || (!taught && cFind(alts))) return false;
+    const t = String(alts[0]).toLowerCase().replace(/[.?!,]+(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
+    if (pending) {
+      const p = pending;
+      pending = null;
+      if (Date.now() < p.till) {
+        if (/^(?:haan|han|ha|yes|confirm|haan karo|yes karo|kar do|ok)$/.test(t)) { p.fn(); return true; }
+        if (/^(?:nahi|nahin|no|cancel|mat karo|rehne do)$/.test(t)) { say('Theek hai, nahi kiya'); return true; }
+      }
+    }
+    if (isOpen('phSheet')) { if (stockForm(t)) return true; }
+    else if (/^(?:stock|physical|ginti)\s*(?:form|from|adjust|adjustment|sheet)\b(?:\s+(?:kholo|khol do|open|karo))?$|^(?:open\s+)(?:stock|physical) (?:form|from)$/.test(t)) {
+      if (typeof currentItem !== 'undefined' && currentItem) openPhys(currentItem.sn); else say('Pehle item select karo');
+      return true;
+    }
+    if (isOpen('notifPanel') && !isOpen('gpOv', 'show')) {
+      if (tickRows(t)) return true;
+      const tabNow = typeof activeNotifTab !== 'undefined' ? activeNotifTab : '';
+      if (/^(?:pr|p r)\s*(?:banao|bana do|banana|banado|make)$|^make pr$/.test(t) && (tabNow === 'alert' || tabNow === 'mov')) { tabNow === 'alert' ? alMakePR() : movMakePR(); return true; }
+      if (/^(?:transfer|gate pass me (?:dalo|daalo|add karo))(?:\s+(?:karo|kar do|me dalo|me daalo))?$/.test(t) && (tabNow === 'alert' || tabNow === 'mov')) { tabNow === 'alert' ? alTransfer() : movTransfer(); return true; }
+    }
+    if (seen($id('prmList'))) {
+      const m = t.match(/^(?:number\s+)?(\d{1,2})\s+(?:me|ki|ka|number)\s+(?:quantity\s+|qty\s+)?(\d+(?:\.\d+)?)(?:\s+(?:karo|kar do))?$/);
+      const box = m && $id('prmList').querySelectorAll('input')[m[1] - 1];
+      if (box) { box.value = m[2]; box.dispatchEvent(new Event('input', { bubbles: true })); say(m[1] + ' me quantity ' + m[2]); return true; }
+      if (/^(?:pr )?download(?: karo| kar do)?$/.test(t)) return tapByName('download pr excel');
+    }
+    if (/^(?:whatsapp|whats app)(?:\s+(?:bhejo|bhej do|karo|send|share))*$|^send (?:to )?whats ?app$/.test(t)) {
+      const el = [...topLayer().querySelectorAll('button.wa,#mpWa')].find(seen);
+      if (el) point(el); else say('Yahan WhatsApp button nahi hai, pehle item tick karo');
+      return true;
+    }
+    try { if (forms(t)) return true; } catch (e) { say('Ye kaam yahan nahi chala'); return true; }
+    const m = t.match(/^(?:click|press|tap)\s+(?:on\s+)?(.+)$/) || t.match(/^(.+?)\s+(?:dabao|daba do|dabado|button dabao|par click karo|pe click karo|click karo)$/);
+    if (m) { if (!tapByName(m[1].replace(/\s+(?:button|ko|wala)$/, ''))) say('"' + m[1] + '" button nahi mila'); return true; }
+    return false;
+  }
+
   function uiCommand(alts) {
     try {
-      const mine = !gpShown() && !$id('micHelp') && cFind(alts);
+      const mine = !taught && !gpShown() && !$id('micHelp') && cFind(alts);
       if (mine) { cRun(mine); return true; }
       if (downloadCmd(alts)) return true;
       alts = alts.map(a => a.replace(DLRE, 'download'));   // "open dowlod" bhi chale
@@ -1089,7 +1332,7 @@
   /* ══ bina API ke "matlab" samajhna: shabdon ke group se irada pakdo ══
      suraksha: vaakya me ek bhi anjaan shabd (item ka naam) ho to command nahi, search hi hoga */
   const W = x => new Set(x.split(' '));
-  const ANY = W('ye yeh wo woh is us iska iski iske isko uska uski uske wala wali wale ka ki ke ko me mein par pe se hai hain tha thi ho hoga karo kar do de dena dedo zara bhai yaar na to ab abhi mujhe hume mera meri saman samaan item cheez chij maal material batao bata bolo dikhao dekhna dekho chahiye sakta sakte kya dost batana batado sun suno');
+  const ANY = W('ye yeh wo woh is us iska iski iske isko uska uski uske wala wali wale ka ki ke ko me mein par pe se hai hain tha thi ho hoga karo kar do de dena dedo zara bhai yaar na to ab abhi mujhe hume mera meri saman samaan item cheez chij maal material batao bata bolo dikhao dekhna dekho chahiye sakta sakte kya');
   const BOL_INTENTS = [   // [naam, har group se kam se kam ek shabd, baaki allowed shabd]
     ['Gate Pass', ['gate getpass gatepass parchi parchee bahar', 'pass paas parchi parchee kaat kato banao bhejna bhejo bhej nikalna getpass gatepass'], 'nag nug pcs piece qty form slip jana jaana gate pass'],
     ['Stock sunna', ['kitna kitne kitni', 'stock maal nag piece pcs bacha bache bachi pada pade quantity qty'], 'total abhi balance store godown'],
@@ -1122,6 +1365,96 @@
       }
     }
     return null;
+  }
+
+  /* ══ bol-chaal samajhna (phone ke andar hi, bina API) ══
+     suraksha: ek bhi anjaan shabd ho to andaaza nahi lagata; save / delete kabhi nahi karta */
+  let noAI = false, busy = false;
+  // Devanagari me suna to roman me badlo
+  const HI = { 'खोलो': 'kholo', 'खोल': 'kholo', 'दिखाओ': 'dikhao', 'दिखा': 'dikhao', 'बताओ': 'batao', 'करो': 'karo', 'कर': 'karo', 'बंद': 'band',
+    'नोटिफिकेशन': 'notification', 'डाउनलोड': 'download', 'अपलोड': 'upload', 'स्टॉक': 'stock', 'लोकेशन': 'location', 'कहां': 'kahan', 'कहाँ': 'kahan',
+    'कितना': 'kitna', 'नाम': 'naam', 'फोटो': 'photo', 'मैप': 'map', 'नक्शा': 'map', 'स्कैन': 'scan', 'स्कैनर': 'scanner', 'टॉर्च': 'torch', 'लाइट': 'light',
+    'जलाओ': 'jalao', 'बुझाओ': 'bujhao', 'नीचे': 'neeche', 'ऊपर': 'upar', 'अगला': 'agla', 'पिछला': 'pichla', 'टैब': 'tab', 'लिस्ट': 'list', 'गेट': 'gate',
+    'पास': 'pass', 'और': 'aur', 'फिर': 'phir', 'में': 'me', 'का': 'ka', 'की': 'ki', 'के': 'ke', 'वाली': 'wali', 'वाला': 'wala', 'दो': 'do', 'मुझे': 'mujhe', 'है': 'hai' };
+  const roman = t => /[\u0900-\u097F]/.test(t) ? t.split(/\s+/).map(w => HI[w] || w).join(' ') : t;
+
+  const CONCEPT = {
+    open: 'kholo khol open dikhao dikha show batao bata chalo jao dekhna dekho see view chalu on start jalao jala lagao',
+    close: 'band close hatao bahar exit bujhao bujha off stop', down: 'neeche niche down', up: 'upar uper up', next: 'next agla agle', prev: 'previous pichla pichhla',
+    scroll: 'scroll sarkao khisko', notif: 'notification notifications suchna', download: 'download downlod utaro nikalo', upload: 'upload daalo',
+    stock: 'stock maal quantity qty balance', much: 'kitna kitne kitni much many bacha', where: 'kahan kaha kidhar where', location: 'location jagah rack',
+    name: 'naam name', map: 'map naksha rasta', photo: 'photo foto tasveer picture image', scanner: 'scanner scan camera barcode', torch: 'torch light batti flashlight',
+    refresh: 'refresh reload taaza', theme: 'theme', change: 'change badlo badal', similar: 'similar milta milte julta', zoom: 'zoom', big: 'bada in', small: 'chhota out',
+    gate: 'gate getpass gatepass', moving: 'moving', alert: 'alert alerts kam low', bin: 'bin bins', physical: 'physical ginti', sticker: 'sticker stickers label', shift: 'shifted shift', nolocation: 'bina without'
+  };
+  const FIL = new Set(('ye yeh wo woh is us iska iski iske isko uska uski item wala wali wale ka ki ke ko me mein par pe se hai hain ho karo kar kardo do de dena dedo zara jara bhai yaar na to ab abhi ' +
+    'mujhe hume mera meri saman samaan cheez material kya sakta sakte chahiye thoda aur list tab screen page pass paas please plz can you could will the a an this that it of me my i want need how hey hello ok okay ' +
+    'tell accha achha suno jara zaroor jaldi ek baar wapas rakha rakhi pada padi padha hua karna karke section waqt').split(' '));
+  const WHERE = {};
+  Object.keys(CONCEPT).forEach(k => CONCEPT[k].split(' ').forEach(w => (WHERE[w] = k)));
+  const conceptOf = w => WHERE[w] || (FIL.has(w) ? '' : WHERE[Object.keys(WHERE).find(x => near(x, w))]);
+
+  const TABCMD = { moving: 'moving list', alert: 'stock alert', bin: 'bin list', physical: 'physical list', sticker: 'sticker list', shift: 'shifted list' };
+  // ek tukde ka matlab → app ke command; [] = samajh nahi aaya
+  function meaning(part, inNotif) {
+    const words = clean(part.replace(/\b(?:don't|dont|mat)\b/gi, ' nahimat ')).split(' ').map(w => FIX[w] || w);
+    if (words.includes('nahimat')) return [];
+    const c = new Set();
+    for (const w of words) {
+      const k = conceptOf(w);
+      if (k) c.add(k); else if (k === undefined && !FIL.has(w)) return [];
+    }
+    const h = k => c.has(k);
+    const tabName = Object.keys(TABCMD).find(h) || (h('stock') && (h('nolocation') || (inNotif && !h('much'))) ? 'stockTab' : '');
+    if (h('scroll') || ((h('down') || h('up')) && !h('notif'))) return [h('up') ? 'scroll upar' : 'scroll neeche'];
+    if (h('gate')) return [h('close') ? 'close gate pass' : 'open gate pass'];
+    if (h('torch')) return [h('close') ? 'torch off' : 'torch on'];
+    if (h('zoom')) return [h('small') ? 'zoom out' : 'zoom in'];
+    if (h('close')) return ['band karo'];
+    const out = [];
+    if (h('notif') && !inNotif) out.push('open notification');
+    if (h('next') || h('prev')) return out.concat(h('next') ? 'next tab' : 'pichla tab');
+    if (tabName) out.push(tabName === 'stockTab' ? 'stock list' : TABCMD[tabName]);
+    if (h('download')) return out.concat(h('nolocation') ? 'no location download' : 'download');
+    if (out.length) return out;
+    if (h('notif')) return ['open notification'];
+    if (h('upload')) return ['open upload'];
+    if (h('scanner')) return ['scanner kholo'];
+    if (h('similar')) return ['open similar'];
+    if (h('theme')) return ['change theme'];
+    if (h('refresh')) return ['refresh'];
+    if (h('map')) return ['map'];
+    if (h('photo')) return ['photo'];
+    if (h('name')) out.push('naam batao');
+    if (h('where') || h('location')) out.push('location batao');
+    if (h('stock') || h('much')) out.push('stock batao');
+    return out;
+  }
+
+  // true = samajh kar kaam kar diya; multi = sirf "ye karo aur wo karo" wale vaakya
+  function samjho(alts, run, multi) {
+    if (noAI || $id('micHelp')) return false;
+    let inNotif = isOpen('notifPanel');
+    for (const a of alts.slice(0, 3)) {
+      const parts = clean(roman(a)).split(/\s+(?:aur phir|uske baad|and then|phir|fir|then|and|aur)\s+/).filter(Boolean);
+      if (multi && parts.length < 2) continue;
+      const steps = [];
+      let ok = true;
+      for (const p of parts) {
+        const m = meaning(p, inNotif || steps.includes('open notification'));
+        if (!m.length) { ok = false; break; }
+        steps.push(...m);
+      }
+      if (!ok || !steps.length) continue;
+      if (busy) return true;
+      busy = true;
+      steps.forEach((x, i) => setTimeout(() => {
+        noAI = true;
+        try { run([x]); } finally { noAI = false; if (i === steps.length - 1) busy = false; }
+      }, i * 1000));
+      return true;
+    }
+    return false;
   }
 
   function command(alts) {
@@ -1216,9 +1549,18 @@
   // [value, naam, value box ka hint]
   const cActions = () => [['search', 'Item / SAP search', 'SAP code ya item ka naam'], ['url', 'Link / page kholo', 'https://... ya page.html'],
     ['gatepass', 'Gate Pass kholo'], ['gpqty', 'Selected item ka Gate Pass', 'Qty'], ['photo', 'Selected item ki photo'],
-    ['map', 'Selected item ka map'], ['sticker', 'Selected item ka sticker', 'Qty']]
+    ['map', 'Selected item ka map'], ['sticker', 'Selected item ka sticker', 'Qty'],
+    ['say', 'Koi bhi voice command', 'Jaise: moving list, sab tick, pr banao'], ['press', 'Button dabao', 'Button par likha naam']]
     .concat(MAIN.concat(UI).map(c => ['cmd:' + c[0], c[0]]));
   function cDo(x) {
+    if (x.t === 'press') { if (!tapByName(x.v)) say('"' + x.v + '" button nahi mila'); return; }
+    if (x.t === 'say') {
+      const run = activeRun;
+      if (!run) return say('Pehle mic chalu karo');
+      taught = true;
+      try { run([x.v]); } finally { taught = false; }
+      return;
+    }
     if (x.t === 'search') { const b = $id('searchBox'); b.value = x.v; b.dispatchEvent(new Event('input', { bubbles: true })); return; }
     if (x.t === 'url') { if (!window.open(x.v, '_blank')) say('Popup block hai, browser me allow karo'); return; }
     if (x.t === 'gatepass') return openGatePass();
@@ -1284,9 +1626,9 @@
         '<div class="card"><b>2. Kya bologe</b><small>Mic dabake 2–3 baar bolo, jo bhi sunega sab save hoga</small>' +
         '<div class="row"><button type="button" class="pri" data-x="mic">🎙 Bolke sikhao</button></div>' +
         '<div class="row"><input id="cType" placeholder="Ya likho"><button type="button" data-x="add">Add</button></div><div id="cChips"></div></div>' +
-        act(1, '3. Kya karna hai', '') + act(2, '4. Uske baad (optional)', '<option value="">— kuch nahi —</option>') +
+        act(1, '3. Kya karna hai', '') + [2, 3, 4, 5].map(n => act(n, (n + 2) + '. Uske baad (optional)', '<option value="">— kuch nahi —</option>')).join('') +
         '<div class="row"><button type="button" class="pri" data-x="save">✓ Save command</button></div>';
-      [1, 2].forEach(n => {
+      [1, 2, 3, 4, 5].forEach(n => {
         const sel = body.querySelector('#cA' + n), x = c && c.acts[n - 1];
         if (x) { sel.value = x.t; body.querySelector('#cV' + n).value = x.v; }
         sel.onchange = () => hint(sel);
@@ -1322,7 +1664,7 @@
     function save() {
       const val = id => body.querySelector(id).value.trim();
       addPhrase(val('#cType'));
-      const acts = [1, 2].map(n => ({ t: val('#cA' + n), v: val('#cV' + n) })).filter(x => x.t);
+      const acts = [1, 2, 3, 4, 5].map(n => ({ t: val('#cA' + n), v: val('#cV' + n) })).filter(x => x.t);
       if (!phrases.length) return say('Pehle bolne wala phrase add karo');
       for (const x of acts) {
         const a = cActions().find(y => y[0] === x.t);
@@ -1397,16 +1739,19 @@
     function arm() {}
 
     function heard(alts) {
-      if (!cFind(alts)) {                        // sikhaye hue command jaise bole waise hi
-        if (friendly(alts)) return;
-        alts = alts.map(soft);
-      }
+      activeRun = heard;
+      if (bareek(alts)) return;
+      if (!cFind(alts)) alts = alts.map(soft);   // sikhaye hue command jaise bole waise hi
+      if (samjho(alts, heard, true)) return;
       if (uiCommand(alts)) return;
       if (STOP.test(clean(alts[0]))) return stop();
       const cmd = command(alts);
       if (cmd) { held = null; if (runCommand(cmd) === 'unlock') locked = false; return; }
       if ($id('micHelp')) return;
+      if (samjho(alts, heard)) return;
       if (sentence(alts)) { held = null; locked = true; arm(); return; }
+
+      
 
       const fresh = alts.some(a => a.search(NEXT) >= 0);
       if (fresh) alts = alts.map(a => a.replace(NEXT, ' ').trim()).filter(Boolean);
@@ -1569,7 +1914,7 @@
     const results = () => DD.style.display === 'none' && !pending ? [] : Array.from(DD.querySelectorAll('.dd-item'));
     const tell = () => {
       const r = last && findLast();
-      if (r) toastBlue(r.el.querySelector('.gp-n').textContent + ' · qty ' + r.q.value + ' · ' + r.f.value + ' → ' + r.t.value);
+      if (r) say(r.el.querySelector('.gp-n').textContent + ' · qty ' + r.q.value + ' · ' + r.f.value + ' → ' + r.t.value);
     };
     const findLast = () => { const all = rows(); return all[last.i] && all[last.i].sap === last.sap ? all[last.i] : all.find(r => r.sap === last.sap); };
 
@@ -1984,14 +2329,15 @@
     };
 
     function handle(alts) {
+      if (bareek(alts)) return;
       // select / ok: soft() se PEHLE, warna "ok karo" ka "ok" hat jata hai
       if (alts.some(isPick)) {
         const list = listOpen() ? results() : [];
         if (list.length === 1) return list[0].click();
         if (list.length > 1) return say(list.length + ' item hain, pehla ya dusra bolo');
       }
-      if (friendly(alts)) return;
       alts = alts.map(soft);
+      if (samjho(alts, handle, true)) return;
       if (uiCommand(alts)) return;
       if (alts.some(isClear)) return clearAll();
       const said = alts.slice(0, 3).map(clean);
@@ -2001,6 +2347,7 @@
       if (person) return setPerson(person[1]);
       if (STOP.test(clean(alts[0]))) return stop();
       if (waitName) return setPerson(alts[0]);
+      if (samjho(alts, handle)) return;
 
       const fresh = alts.some(a => a.search(NEXT) >= 0);
       if (fresh) {
