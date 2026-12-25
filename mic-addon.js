@@ -1757,7 +1757,7 @@ const GATE = (() => {
     d.innerHTML = '<style>#micHelp{position:fixed;inset:0;z-index:100001;background:rgba(8,12,20,.55);-webkit-tap-highlight-color:transparent}' +
       '#micHelp *{box-sizing:border-box}' +
       // mobile: neeche se sheet; system: beech me dialog
-      '#micHelp .mh{position:absolute;left:0;right:0;bottom:0;height:92%;height:92dvh;display:flex;flex-direction:column;overflow:hidden;background:var(--surface,#fff);color:var(--text,#111);border-radius:22px 22px 0 0;box-shadow:0 -8px 40px rgba(0,0,0,.3);text-align:left;line-height:1.4}' +
+      '#micHelp .mh{position:absolute;left:0;right:0;bottom:0;height:calc(100% - 10px);display:flex;flex-direction:column;overflow:hidden;background:var(--surface,#fff);color:var(--text,#111);border-radius:22px 22px 0 0;box-shadow:0 -8px 40px rgba(0,0,0,.3);text-align:left;line-height:1.4}' +
       '#micHelp .grab{width:40px;height:4px;border-radius:4px;background:' + LINE + ';margin:8px auto 0;flex:none}' +
       '#micHelp .hd{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px 12px 18px;border-bottom:1px solid ' + LINE + '}' +
       '#micHelp .ttl{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700}#micHelp .ttl svg{width:22px;height:22px;color:var(--accent,#2563eb)}' +
@@ -1784,7 +1784,7 @@ const GATE = (() => {
       '#micHelp summary b{margin-left:auto;font-size:12px;padding:2px 9px;border-radius:20px;background:var(--surface2,#eef0f3)}' +
       '#micHelp summary::after{content:"";width:7px;height:7px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg);opacity:.55}#micHelp details[open] summary::after{transform:rotate(225deg)}' +
       '#micHelp .it{padding:10px 0 12px;border-top:1px solid ' + LINE + '}' +
-      '@media (min-width:700px){#micHelp .mh{left:50%;right:auto;top:50%;bottom:auto;transform:translate(-50%,-50%);width:680px;height:min(760px,88vh);border-radius:18px;border:1px solid ' + LINE + '}#micHelp .grab{display:none}}' +
+      '@media (min-width:700px){#micHelp .mh{left:50%;right:auto;top:50%;bottom:auto;transform:translate(-50%,-50%);width:680px;height:calc(100% - 32px);border-radius:18px;border:1px solid ' + LINE + '}#micHelp .grab{display:none}}' +
       '@media (prefers-reduced-motion:reduce){#micHelp *{transition:none!important}}</style>' +
       '<div class="mh" role="dialog" aria-modal="true" aria-label="Voice commands"><div class="grab"></div><div class="hd"><span class="ttl">' + MIC + 'Voice commands</span><button type="button" class="x" data-x="close" aria-label="Close">✕</button></div><div class="bd"></div></div>';
     const body = d.querySelector('.bd');
