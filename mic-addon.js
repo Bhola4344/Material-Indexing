@@ -3,6 +3,27 @@
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (document.getElementById('micBtn')) return;
 
+/* ══ mobile keyboard: sirf tab khule jab haath se text box par tap ho ══ */
+(() => {
+  if (!(/Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent) || matchMedia('(hover: none) and (pointer: coarse)').matches)) return;
+  const isText = el => !!el && (el.isContentEditable || el.tagName === 'TEXTAREA' ||
+    (el.tagName === 'INPUT' && !/^(?:button|submit|reset|checkbox|radio|file|range|color|hidden|image)$/i.test(el.type)));
+  let tapped = null, at = 0;
+  document.addEventListener('pointerdown', e => {
+    if (!e.isTrusted) return;
+    const label = e.target.closest && e.target.closest('label');
+    tapped = (label && label.control) || e.target;
+    at = Date.now();
+  }, true);
+  const allowed = el => !isText(el) || el === document.activeElement || (el === tapped && Date.now() - at < 1500);
+  const focus = HTMLElement.prototype.focus;
+  HTMLElement.prototype.focus = function (...a) { if (allowed(this)) return focus.apply(this, a); };
+  [HTMLInputElement, HTMLTextAreaElement].forEach(C => {
+    const select = C.prototype.select;
+    C.prototype.select = function (...a) { if (allowed(this)) return select.apply(this, a); };
+  });
+})();
+
 /* ══ SAFETY GATE: awaaz se hone wala har save / delete pehle "OK / Yes" maangega ══ */
 const GATE = (() => {
   const YES = /^(?:ok|okay|okey|okk|o k|yes|ओके|ओक|यस)$/;
@@ -1180,7 +1201,7 @@ const GATE = (() => {
 
   // true = baat yahin khatam, item search tak nahi jayegi
   function formMode(alts) {
-    if (!isOpen('phSheet') || $id('micHelp')) return false;
+    if (!isOpen('phSheet') || $id('micHelp') || (!taught && cFind(alts))) return false;
     const list = alts.slice(0, 5).map(phText);
     if (/^(?:mic band|mic off|stop|bas)$/.test(list[0])) return false;
     if (pending) {
@@ -1645,13 +1666,44 @@ const GATE = (() => {
     return true;
   }
 
+  /* ══ learning mode: sirf "sikho / sikh le / learn / learning mode" bolne par ══ */
+  const LOFF = 'micLearnOff';
+  const learnOn = () => { try { return localStorage.getItem(LOFF) !== '1'; } catch (e) { return true; } };
+  const setLearn = on => { try { localStorage.setItem(LOFF, on ? '0' : '1'); } catch (e) { say('Setting save nahi hui'); } };
+  const LEARN_RE = /^(?:(?:ab|ye|yeh|isko|ise|esko|naya|new|mic|command) )*(?:s(?:i|ee|hi|hee)(?:k|kh|c|ch|q)(?:h)?(?:o|oo|ao|na|lo|le|lena)?|सीखो|सीख|सिखो|सिख|l(?:e|ea|a|u|i)rn(?:ing)?)(?: ?(?:lo|le|lena|ja|jao|karo|mode|mod|more|mood|on|chalu|kholo|ले|लो|जाओ|मोड))*$/;
+  const FORGET_RE = /^(?:(?:ye|yeh|isko|ise) )?(?:bhool|bhul|bool|bul) (?:jao|ja|jaao|jav)$|^forget (?:it|this|last)$/;
+  const ctxNow = () => isOpen('phSheet') ? 'form' : isOpen('gpOv', 'show') ? 'gate' : isOpen('mpBack') ? 'map' : isOpen('notifPanel') ? 'notif' : 'main';
+  const CTX = { form: 'Stock form', gate: 'Gate Pass', map: 'Map', notif: 'Notification', main: 'Main screen' };
+  let lastSaid = null;
+
+  // true = learning se judi baat thi
+  function learnHear(alts, stopMic) {
+    if (taught || $id('micHelp')) return false;
+    const said = alts.slice(0, 3).map(clean);
+    if (LEARN_RE.test(said[0])) {
+      if (!learnOn()) { voice('Learning band hai. Help me chalu karo'); return true; }
+      stopMic();
+      showHelp(lastSaid || { text: '', ctx: ctxNow() });
+      return true;
+    }
+    if (FORGET_RE.test(said[0])) {
+      const mine = cList(), last = mine.filter(c => c.learned).sort((a, b) => b.id - a.id)[0];
+      if (!last) say('Seekha hua kuch nahi hai');
+      else GATE.ask('"' + last.phrases[0] + '" bhool jaun', () => { if (cSave(cList().filter(c => c.id !== last.id))) say('Bhool gaya'); });
+      return true;
+    }
+    if (!/^(?:help|command|command list|mic band|stop|bas)$/.test(said[0])) lastSaid = { text: said[0], ctx: ctxNow() };
+    return false;
+  }
+
   /* ══ sikhaye hue commands (is mobile/PC me localStorage) ══ */
   const CKEY = 'micCustomCmds';
   const cList = () => { try { const a = JSON.parse(localStorage.getItem(CKEY)); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
   const cSave = a => { try { localStorage.setItem(CKEY, JSON.stringify(a)); return true; } catch (e) { say('Save nahi hua'); return false; } };
   const cKey = t => clean(t).split(' ').filter(w => !/^(?:karo|kar|kardo|do|de|dena|zara|jara|please|ok|okay|na|to)$/.test(w)).join('');
   function cFind(alts) {
-    const list = cList();
+    if (!learnOn()) return null;   // toggle off = sikha hua sab band
+    const at = ctxNow(), list = cList().filter(c => !c.ctx || c.ctx === at);
     for (const slack of [0, 1]) for (const a of alts.slice(0, 5)) {
       const t = cKey(a);
       if (!t) continue;
@@ -1696,7 +1748,7 @@ const GATE = (() => {
     c.acts.forEach((x, i) => setTimeout(() => { try { cDo(x); } catch (e) { say(c.name + ' yahan nahi chala'); } }, i * 900));
   }
 
-  function showHelp() {
+  function showHelp(learn) {
     if ($id('micHelp')) return;
     const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const d = document.createElement('div');
@@ -1717,14 +1769,89 @@ const GATE = (() => {
     let phrases = [], editId = null, rec = null;
     const hush = () => { if (rec) { rec.onend = rec.onresult = rec.onerror = null; try { rec.abort(); } catch (e) {} rec = null; } };
 
+    const CSS = '<style>#micHelp .mh{border-radius:20px 20px 0 0;box-shadow:0 -8px 40px rgba(0,0,0,.3)}' +
+      '#micHelp .tg{display:flex;justify-content:space-between;align-items:center;gap:12px}#micHelp .sw{min-width:64px;border-radius:20px;font-weight:700}' +
+      '#micHelp .sw.on{background:var(--accent,#2563eb);border-color:transparent;color:#fff}' +
+      '#micHelp details{border:1px solid var(--surface2,#ddd);border-radius:14px;margin-top:10px;padding:0 12px}#micHelp summary{cursor:pointer;font-weight:700;padding:12px 0}' +
+      '#micHelp .it{padding:9px 0;border-top:1px solid var(--surface2,#ddd)}#micHelp .h{margin-top:16px;font-weight:700}</style>';
+    const item_ = (n, w) => '<div class="it"><b>' + n + '</b><small>' + w + '</small></div>';
+    const group = (title, rows) => '<details><summary>' + title + ' (' + rows.length + ')</summary>' + rows.join('') + '</details>';
+
     function home() {
       hush();
-      const mine = cList().map(c => '<div class="card"><b>' + esc(c.name) + '</b><small>' + c.phrases.map(esc).join(', ') + '</small>' +
-        '<div class="row"><button type="button" data-x="test" data-id="' + c.id + '">▶ Test</button><button type="button" data-x="edit" data-id="' + c.id + '">✎ Edit</button>' +
-        '<button type="button" data-x="del" data-id="' + c.id + '">🗑 Delete</button></div></div>').join('');
-      body.innerHTML = '<button type="button" class="pri" data-x="new">＋ Naya command sikhao</button>' +
-        (mine ? '<div style="margin-top:14px"><b>Mere commands</b>' + mine + '</div>' : '') +
-        '<div style="margin-top:14px">' + OLD.map(c => row(c[0], c[1])).join('') + MAIN.concat(UI).map(c => row(c[0], c[1].split('|').join(', '))).join('') + '</div>';
+      const on = learnOn();
+      const mine = cList().map(c => '<div class="card"><b>' + esc(c.name) + '</b><small>' + c.phrases.map(esc).join(', ') +
+        (c.ctx ? ' · ' + CTX[c.ctx] : '') + '</small><div class="row"><button type="button" data-x="test" data-id="' + c.id + '">▶ Test</button>' +
+        '<button type="button" data-x="edit" data-id="' + c.id + '">✎ Edit</button><button type="button" data-x="del" data-id="' + c.id + '">🗑 Delete</button></div></div>').join('');
+      body.innerHTML = CSS +
+        '<div class="card tg"><div><b>Sikhe hue commands</b><small>' + (on ? 'Chalu hain' : 'Band hain (delete nahi hue)') + '</small></div>' +
+        '<button type="button" class="sw' + (on ? ' on' : '') + '" role="switch" aria-checked="' + on + '" data-x="toggle">' + (on ? 'ON' : 'OFF') + '</button></div>' +
+        '<div class="row"><button type="button" class="pri" data-x="new">＋ Naya command sikhao</button></div>' +
+        '<div class="row"><input id="hFind" placeholder="🔍 Command dhundo"></div>' +
+        (mine ? '<div class="h">Mere commands</div>' + mine : '') +
+        '<div class="h">Saare commands</div>' +
+        group('⭐ Zaroori', [item_('Sikhana', 'sikho, sikh le, learn, learning mode'), item_('Aakhri seekha hua hatana', 'bhool jao'),
+          item_('Save / delete pakka karna', 'OK, okay, okey, yes'), item_('Stock form kholna', 'stock khol, stock form kholo'),
+          item_('Stock form ke andar', '50, 5 jodo, 2 kam, zero, match, remark ..., save, close'), item_('Location save', 'location A12 save karo')]) +
+        group('🔎 Search aur Gate Pass', OLD.map(c => item_(c[0], c[1]))) +
+        group('📦 Item', MAIN.map(c => item_(c[0], c[1].split('|').join(', ')))) +
+        group('🖥️ Screen', UI.map(c => item_(c[0], c[1].split('|').join(', '))));
+      body.querySelector('#hFind').oninput = e => {
+        const q = e.target.value.trim().toLowerCase();
+        body.querySelectorAll('details').forEach(g => {
+          let n = 0;
+          g.querySelectorAll('.it').forEach(it => { const hit = it.textContent.toLowerCase().includes(q); it.style.display = hit ? '' : 'none'; if (hit) n++; });
+          g.style.display = n ? '' : 'none';
+          g.open = !!q && n > 0;
+        });
+      };
+    }
+
+    const TRY = { form: ['match', 'zero', 'save', 'close'], gate: ['close gate pass', 'undo'], map: ['band karo'],
+      notif: ['next tab', 'sab tick', 'band karo'],
+      main: ['stock batao', 'location batao', 'stock form kholo', 'photo', 'map', 'open notification', 'open gate pass', 'scanner kholo'] };
+    let at = 'main';
+    function learnForm(l) {
+      hush();
+      at = l.ctx;
+      body.innerHTML = CSS + '<button type="button" data-x="back">‹ Wapas</button>' +
+        '<div class="card"><b>1. Aapne kya bola</b><small>Screen: ' + CTX[at] + '</small><div class="row"><input id="lSaid" placeholder="Bolne wali baat"></div></div>' +
+        '<div class="card"><b>2. Isse kya karna hai</b><small>Neeche se chuno, likho ya bolo</small><div>' +
+        TRY[at].map(t => '<button type="button" class="chip" data-x="pick">' + t + '</button>').join('') + '</div>' +
+        '<div class="row"><input id="lDo" placeholder="Sahi command"></div>' +
+        '<div class="row"><button type="button" data-x="lmic">🎙 Bolke batao</button></div></div>' +
+        '<div class="row"><button type="button" class="pri" data-x="lsave">✓ Haan, yaad rakho</button></div>';
+      body.querySelector('#lSaid').value = l.text;
+    }
+    function learnMic(btn) {
+      if (!SR) return say('Is browser me mic nahi chalta');
+      hush();
+      rec = new SR();
+      rec.lang = 'en-IN';
+      rec.onresult = ev => {
+        const res = ev.results[ev.resultIndex ?? (ev.results.length - 1)];
+        if (!res || !res.isFinal) return;
+        const t = clean(res[0].transcript), box = body.querySelector('#lDo');
+        if (/^(?:ok|okay|okey|yes)$/.test(t) && box.value) learnSave();
+        else { box.value = t; say('Sahi hai to Yes bolne ke liye mic dobara dabao'); }
+      };
+      rec.onerror = ev => { if (ev.error === 'not-allowed') say('Mic ki permission do'); };
+      rec.onend = () => { rec = null; btn.textContent = '🎙 Bolke batao'; };
+      btn.textContent = '🔴 Sun raha hoon…';
+      try { rec.start(); } catch (e) { rec = null; btn.textContent = '🎙 Bolke batao'; }
+    }
+    function learnSave() {
+      const p = clean(body.querySelector('#lSaid').value), v = clean(body.querySelector('#lDo').value);
+      if (!p || !cKey(p) || !v) return say('Dono box bharo');
+      if (/^(?:ok|okay|okey|yes|no|nahi|cancel|stop|bas|mic band|help)$/.test(p) || LEARN_RE.test(p) || FORGET_RE.test(p)) return say('Ye shabd badal nahi sakte');
+      if (cKey(p) === cKey(v)) return say('Dono baatein same hain');
+      const list = cList(), same = c => (!c.ctx || c.ctx === at) && c.phrases.some(q => cKey(q) === cKey(p));
+      const old = list.find(same);
+      if (old && !old.learned) return say('Ye phrase "' + old.name + '" command me pehle se hai');
+      if (!confirm('"' + p + '" bolne par "' + v + '" chale? (' + CTX[at] + ')')) return;
+      const rest = list.filter(c => c !== old);
+      rest.push({ id: Date.now(), name: p, phrases: [p], acts: [{ t: 'say', v }], ctx: at, learned: true });
+      if (cSave(rest)) { setLearn(true); voice('Seekh liya'); hush(); d.remove(); }
     }
     const chips = () => {
       body.querySelector('#cChips').innerHTML = phrases.map((p, i) => '<button type="button" class="chip" data-x="rm" data-i="' + i + '">' + esc(p) + ' ✕</button>').join('');
@@ -1795,7 +1922,8 @@ const GATE = (() => {
       if (clash) return say('"' + clash + '" dusre command me hai');
       const builtin = phrases.find(p => match(MAIN, [p]) || match(UI, [p]) || oldCommand([p]));
       if (builtin && !confirm('"' + builtin + '" pehle se ek command hai. Aapka wala chale?')) return;
-      rest.push({ id: editId || Date.now(), name: val('#cName') || phrases[0], phrases, acts });
+      const prev = cList().find(c => c.id === editId) || {};
+      rest.push({ id: editId || Date.now(), name: val('#cName') || phrases[0], phrases, acts, ctx: prev.ctx, learned: prev.learned });
       if (cSave(rest)) { say('Command save ✓'); home(); }
     }
 
@@ -1806,6 +1934,10 @@ const GATE = (() => {
       if (x === 'close') { hush(); d.remove(); }
       else if (x === 'new') form();
       else if (x === 'back') home();
+      else if (x === 'toggle') { setLearn(!learnOn()); home(); }
+      else if (x === 'pick') body.querySelector('#lDo').value = b.textContent;
+      else if (x === 'lmic') learnMic(b);
+      else if (x === 'lsave') learnSave();
       else if (x === 'edit' && c) form(c);
       else if (x === 'test' && c) cRun(c);
       else if (x === 'del' && c && confirm(c.name + ' delete karein?')) { cSave(cList().filter(k => k.id !== c.id)); home(); }
@@ -1815,7 +1947,7 @@ const GATE = (() => {
       else if (x === 'save') save();
     });
     document.body.appendChild(d);
-    home();
+    if (learn && learn.ctx) learnForm(learn); else home();
   }
 
   /* ══ notification tabs: search, "ye item", scroll, tick, clear — sirf panel khula ho tab ══ */
@@ -2166,6 +2298,7 @@ const GATE = (() => {
     function heard(alts) {
       activeRun = heard;
       if (GATE.hear(alts)) return;
+      if (learnHear(alts, stop)) return;
       if (formMode(alts)) return;
       if (panelSmart(alts)) return;
       if (codePick(alts)) return;
@@ -2765,6 +2898,9 @@ const GATE = (() => {
 
     function handle(alts) {
       if (GATE.hear(alts)) return;
+      if (learnHear(alts, stop)) return;
+      const mine = !taught && cFind(alts);
+      if (mine) { activeRun = handle; return cRun(mine); }
       if (formMode(alts)) return;
       if (codePick(alts, true)) return;
       if (bareek(alts)) return;
