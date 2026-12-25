@@ -488,8 +488,8 @@ const QA_NEW_EN = [
 .rc-tt{flex:1;min-width:0}.rc-tt b{display:block;font-size:15px;font-weight:700;letter-spacing:-.2px}.rc-tt span{font-size:11.5px;color:var(--muted)}
 .rc-i{width:40px;height:40px;border-radius:10px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-size:14px;flex-shrink:0}
 .rc-i:active{border-color:var(--accent);color:var(--accent)}.rc-i.on{background:var(--accent);border-color:var(--accent);color:#fff}
-.rc-tabs{position:relative;display:grid;grid-template-columns:repeat(6,1fr);margin:0 16px 8px;padding:3px;background:var(--surface2);border:1px solid var(--border);border-radius:12px;--i:0;flex-shrink:0}
-.rc-pill{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/6);border-radius:9px;background:var(--accent);transform:translateX(calc(var(--i)*100%));transition:transform .32s cubic-bezier(.34,1.3,.64,1);pointer-events:none}
+.rc-tabs{position:relative;display:grid;grid-template-columns:repeat(7,1fr);margin:0 16px 8px;padding:3px;background:var(--surface2);border:1px solid var(--border);border-radius:12px;--i:0;flex-shrink:0}
+.rc-pill{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/7);border-radius:9px;background:var(--accent);transform:translateX(calc(var(--i)*100%));transition:transform .32s cubic-bezier(.34,1.3,.64,1);pointer-events:none}
 .rc-tabs button{position:relative;z-index:1;height:44px;border:0;background:transparent;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:700 10.5px 'Inter',sans-serif;color:var(--muted);transition:color .25s;padding:0}
 .rc-tabs button i{font-style:normal;font-size:16px;line-height:1}.rc-tabs button.on{color:#fff}
 .rc-bd{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:4px 16px 14px;scrollbar-width:none}.rc-bd::-webkit-scrollbar{display:none}
@@ -553,6 +553,16 @@ const QA_NEW_EN = [
 .rc-ls{border:1px solid var(--border);border-radius:12px;overflow:hidden}
 .rc-ls div{display:flex;align-items:center;gap:8px;padding:9px 10px;border-top:1px solid var(--border)}.rc-ls div:first-child{border-top:0}
 .rc-ls .m{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;flex-shrink:0}
+.rc-fl{list-style:none;margin:0;padding:0}
+.rc-fl li{position:relative;padding:0 0 8px 36px}
+.rc-fl li:not(:last-child)::before{content:'';position:absolute;left:12px;top:30px;bottom:0;width:2px;background:var(--border)}
+.rc-fl summary,.rc-fl li>div{display:block;list-style:none;cursor:pointer;min-height:40px;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--surface);font-weight:700}
+.rc-fl summary::-webkit-details-marker{display:none}
+.rc-fl summary::after{content:'▾';float:right;color:var(--muted)}.rc-fl details[open] summary::after{content:'▴'}
+.rc-fl b{position:absolute;left:0;top:7px;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--green);color:#fff;font-size:12px}
+.rc-fl p{margin:4px 0 0;padding:6px 10px;font-size:13px;line-height:1.5}
+.rc-fl em{display:block;margin-top:4px;font:600 11px 'JetBrains Mono',monospace;color:var(--accent2)}
+.rc-warn{margin-top:4px;border-left:3px solid var(--red)}
 .rc-ls .m.ok{background:var(--green)}.rc-ls .m.no{background:var(--red)}
 .rc-ls .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.rc-ls .n{font-size:11px;font-weight:700;color:var(--muted);white-space:nowrap}
 .rc-set{display:flex;flex-direction:column;gap:8px}
@@ -671,7 +681,7 @@ const QA_NEW_EN = [
   document.head.appendChild(st);
   document.body.insertAdjacentHTML('beforeend', '<div id="rcBk"><div class="rc-bx" id="rcBx"></div></div>');
   const bx = $('rcBx'), gp = k => GAP[k] === 1 ? tr('kal', 'tomorrow') : tr(GAP[k] + ' din baad', 'in ' + GAP[k] + ' days'), visible = () => $('rcBk').style.display === 'flex';
-  const TABS = [['drill', '🧠', 'Drill'], ['brain', '🧩', 'Brainstorm'], ['iv', '💼', 'Interview'], ['prac', '🎯', 'Practice'], ['ln', '🏭', 'Lines'], ['news', '📰', 'Updates']];
+  const TABS = [['drill', '🧠', 'Drill'], ['brain', '🧩', 'Brainstorm'], ['iv', '💼', 'Interview'], ['prac', '🎯', 'Practice'], ['ln', '🏭', 'Lines'], ['news', '📰', 'Updates'], ['proc', '🔄', 'Process']];
 
   // ================= VIEWS: DRILL =================
   function statsHTML() {
@@ -1313,6 +1323,167 @@ const QA_NEW_EN = [
     }
   }
 
+  // ================= PROCESS: store ke process yaad karo + apne jodo =================
+  const PK = 'recallProc', PR = ld(PK, { own: [], g: {} });
+  if (!Array.isArray(PR.own)) PR.own = [];
+  const P0 = [
+    ['b1', '📥', ['Maal receive (GRN)', 'Goods receipt (GRN)'], ['PO aur challan milao', 'Match PO and challan'], ['Ginti aur quality check karo', 'Check quantity and quality'], ['Damage / short ho to challan par likho', 'Note damage or shortage on the challan'], ['SAP me GRN karo', 'Post the GRN in SAP'], ['Sahi bin me rakho, label lagao', 'Put away in the right bin and label it']],
+    ['b2', '📤', ['Material issue', 'Material issue'], ['Approved slip lo', 'Take an approved slip'], ['Stock aur bin check karo', 'Check stock and bin'], ['FIFO / FEFO se uthao', 'Pick by FIFO / FEFO'], ['Receiver ke sign lo', 'Get the receiver to sign'], ['Usi din SAP me issue post karo', 'Post the issue in SAP the same day']],
+    ['b3', '↩️', ['Material return', 'Material return'], ['Return slip lo', 'Take a return slip'], ['Condition check karo', 'Check the condition'], ['Sahi bin me rakho', 'Store in the right bin'], ['SAP me return posting karo', 'Post the return in SAP']],
+    ['b4', '🚚', ['Returnable gate pass', 'Returnable gate pass'], ['Approval lo', 'Get approval'], ['Gate pass banao, due date likho', 'Make the gate pass with a due date'], ['Security entry karwao', 'Get the security entry'], ['Due date par follow-up karo', 'Follow up on the due date'], ['Wapas aane par check karke band karo', 'Check on return and close it']],
+    ['b5', '🔢', ['Cycle count', 'Cycle count'], ['Aaj ke bin chuno', 'Pick the bins for today'], ['Bina system qty dekhe gino', 'Count without seeing the system qty'], ['Farak ho to dobara gino', 'Recount if there is a difference'], ['Kaaran dhundho aur likho', 'Find and write the cause'], ['Approval lekar adjust karo', 'Adjust after approval']],
+    ['b6', '🛒', ['PR banana', 'Raising a PR'], ['Kam stock wale item dekho', 'Look at low stock items'], ['Open PO / pending GRN check karo', 'Check open PO / pending GRN'], ['Qty nikalo (Max minus stock)', 'Work out qty (Max minus stock)'], ['PR banao aur approval lo', 'Raise the PR and get approval'], ['Purchase se follow-up karo', 'Follow up with purchase']]
+,
+    ["b7","🔍",["Quality inspection","Quality inspection"],["Maal QC area me rakho","Move it to the QC area"],["QC ko inform karo","Inform QC"],["Result lo","Get the result"],["Pass maal ko unrestricted karo","Move passed stock to unrestricted"],["Reject ko block aur tag karo","Block and tag rejects"]],
+    ["b8","🔙",["Vendor ko maal wapas","Return to vendor"],["Rejection report lo","Get the rejection report"],["Purchase ko batao","Inform purchase"],["SAP me return posting karo","Post the return in SAP"],["Challan aur gate pass banao","Make challan and gate pass"],["Debit note / replacement follow-up","Follow up debit note / replacement"]],
+    ["b9","🧾",["Bill milaan (3-way match)","Invoice 3-way match"],["Bill receive karke date lagao","Receive and date-stamp the bill"],["PO se rate aur tax milao","Match rate and tax with PO"],["GRN se qty milao","Match qty with GRN"],["Farak ho to hold karo","Hold if there is a mismatch"],["Accounts ko bhejo","Send to accounts"]],
+    ["b10","🔀",["Stock transfer","Stock transfer"],["Request aur approval lo","Get request and approval"],["Stock check karke pick karo","Check stock and pick"],["SAP me transfer post karo","Post the transfer in SAP"],["Challan ke saath bhejo","Send with a challan"],["Receipt confirm karwao","Get receipt confirmed"]],
+    ["b11","🛠️",["Job work / Subcontracting","Job work / Subcontracting"],["Job work PO check karo","Check the job work PO"],["Challan banakar maal bhejo","Send with a delivery challan"],["Vendor stock track karo","Track stock at vendor"],["Processed maal receive karo","Receive processed material"],["Balance / scrap ka hisaab karo","Reconcile balance and scrap"]],
+    ["b12","♻️",["Scrap disposal","Scrap disposal"],["Scrap alag karke list banao","Segregate and list scrap"],["Approval lo","Get approval"],["SAP me scrapping post karo","Post scrapping in SAP"],["Buyer ko tolkar do","Weigh and hand to buyer"],["Gate pass aur bill file karo","File gate pass and bill"]],
+    ["b13","🐢",["Slow / dead stock review","Slow / dead stock review"],["Ageing report nikalo","Pull the ageing report"],["Physical check karo","Check physically"],["User dept se poochho","Ask the user department"],["Action tay karo","Decide the action"],["Har mahine follow-up karo","Follow up monthly"]],
+    ["b14","🧪",["Chemical storage aur expiry","Chemical storage and expiry"],["MSDS aur label padho","Read MSDS and label"],["Alag aur hawadar jagah rakho","Store apart, ventilated"],["Batch aur expiry likho","Record batch and expiry"],["FEFO se issue karo","Issue by FEFO"],["Har hafte expiry check karo","Check expiry weekly"]],
+    ["b15","📅",["Month-end closing","Month-end closing"],["Pending GRN clear karo","Clear pending GRN"],["Pending issue / return post karo","Post pending issues / returns"],["Open gate pass aur transfer dekho","Review open gate passes and transfers"],["Stock reconcile karo","Reconcile stock"],["Report bhejo","Send the report"]],
+    ["b16","🆕",["Naya material code","New material code"],["Pehle search karo","Search first"],["Poori spec ikattha karo","Collect full specification"],["Request bhejo aur approval lo","Send request and get approval"],["Code verify karo","Verify the new code"],["Min / Max aur bin set karo","Set Min / Max and bin"]],
+    ["b17","🚛",["Non-returnable gate pass","Non-returnable gate pass"],["Kaaran aur document check karo","Check reason and document"],["Approval lo","Get approval"],["NRGP banao","Make the NRGP"],["Security se jaanch karwao","Security verification"],["Signed copy file karo","File the signed copy"]],
+    ["b18","🚨",["Emergency issue","Emergency issue"],["Breakdown confirm karo","Confirm the breakdown"],["Emergency slip aur approval lo","Get emergency slip and approval"],["Maal do aur sign lo","Issue and take signature"],["SAP entry jaldi karo","Post in SAP promptly"],["Min stock check karo","Check minimum stock"]]
+  ].map(p => ({ id: p[0], ic: p[1], n: p[2], s: p.slice(3), base: true }));
+  // har base process ki detail: c=category, a=kya hai, d=documents, w=aam galti, s=[step hi, step en, SAP]
+  const PX = {
+    b1: { c: 'in', a: ["Vendor se aaya maal check karke stock me lena.","Checking vendor material and taking it into stock."], d: "PO, challan / invoice, LR, e-way bill, test certificate", w: ["Bina gine challan sign kar dena.","Signing the challan without counting."], s: [["PO number, item code, rate, qty aur delivery date dekho. PO na ho to purchase se confirm kiye bina receive mat karo.","Check PO number, item code, rate, qty and delivery date. Without a PO, do not receive until purchase confirms.","ME23N"],["Packing list se gino / tolo. Size, grade, brand aur expiry dekho. Technical item user dept / QC ko dikhao.","Count or weigh against the packing list. Check size, grade, brand and expiry. Get technical items checked by the user dept / QC.",""],["Driver ke sign ke saath remark likho, photo lo aur usi din purchase ko batao.","Write the remark with the driver's signature, take photos and inform purchase the same day.",""],["PO ke against movement 101. Challan number aur date sahi bharo, material document number challan par likho.","Movement 101 against the PO. Enter challan number and date correctly and write the material document number on the challan.","MIGO (101)"],["Code, naam, qty aur date ka label. Purana stock aage, naya peeche. SAP me bin update karo.","Label with code, name, qty and date. Old stock in front, new behind. Update the bin in SAP.","MM02 / bin master"]] },
+    b2: { c: 'out', a: ["User department ko approved maang par material dena.","Giving material to a user department against an approved request."], d: "Requisition slip / reservation, issue register", w: ["Bina slip ke dena aur baad me entry karna.","Issuing without a slip and posting later."], s: [["Item code, qty, cost center / order aur authorised sign dekho.","Check item code, qty, cost center / order and the authorised signature.","MB25"],["Stock dekho aur bin me physically confirm karo. Kam ho to user ko turant batao.","Check stock and confirm physically in the bin. If short, tell the user at once.","MMBE / MB52"],["Pehle aaya pehle do. Expiry wale me jiski expiry pehle hai wo pehle.","First in goes out first. For dated items, the earliest expiry goes first.",""],["Naam, employee code aur sign. Qty receiver ke saamne gino.","Name, employee code and signature. Count in front of the receiver.",""],["201 cost center ke liye, 261 order ke liye. Slip par document number likho.","201 for a cost center, 261 for an order. Write the document number on the slip.","MIGO (201 / 261)"]] },
+    b3: { c: 'out', a: ["Issue kiya hua bacha maal store me wapas lena.","Taking unused issued material back into the store."], d: "Return slip, original issue number", w: ["Kharab maal ko achhe stock me mila dena.","Mixing damaged material with good stock."], s: [["Slip me item, qty, kaaran aur purana issue document number ho.","The slip must have item, qty, reason and the original issue document number.","MB51"],["Naya / use kiya / kharab alag karo. Kharab ko alag tag karke rakho.","Separate new, used and damaged. Tag damaged items and keep them apart.",""],["Usi item ke bin me, purane batch ko aage rakhte hue.","In the same item's bin, keeping older batches in front.",""],["202 (cost center) ya 262 (order). Original issue ke reference se karo.","202 (cost center) or 262 (order), with reference to the original issue.","MIGO (202 / 262)"]] },
+    b4: { c: 'gate', a: ["Repair, calibration ya trial ke liye bahar jaane wala maal jo wapas aayega.","Material going out for repair, calibration or trial that will come back."], d: "RGP, approval, delivery challan, photo", w: ["Due date ke baad follow-up bhool jana.","Forgetting to follow up after the due date."], s: [["User dept head / authorised person se kaaran aur vendor ke saath approval.","Approval with reason and vendor from the department head / authorised person.",""],["Item, serial number, qty, vendor aur wapasi ki tareekh. Photo lo.","Item, serial number, qty, vendor and return date. Take a photo.",""],["Gate register me entry, gaadi number aur security ke sign.","Gate register entry, vehicle number and security signature.",""],["Pending RGP list har hafte dekho, vendor aur user dono ko yaad dilao.","Review the pending RGP list weekly and remind both vendor and user.",""],["Serial number, condition aur accessories milao, phir RGP close karo.","Match serial number, condition and accessories, then close the RGP.",""]] },
+    b5: { c: 'ctl', a: ["Roz thoda stock ginkar SAP se milana.","Counting a little stock every day and matching it with SAP."], d: "Count sheet, difference report", w: ["System qty dekhkar ginti likh dena.","Writing the count after seeing the system qty."], s: [["ABC ke hisaab se: A item zyada baar, C kam baar. Count document banao.","By ABC class: A items more often, C less. Create the count document.","MI01 / MI31"],["Count sheet me system qty chhupi rahe. Ho sake to do log.","Keep system qty hidden on the count sheet. Use two people if possible.","MI04"],["Dusra aadmi gine. Aas paas ke bin bhi dekho.","Let a second person count. Check nearby bins too.","MI11"],["Pending GRN / issue, galat bin, UOM galti ya damage check karo.","Check pending GRN / issue, wrong bin, UOM error or damage.","MB51"],["Value ke hisaab se sahi level ka approval, phir difference post karo.","Get approval at the right level for the value, then post the difference.","MI20 / MI07"]] },
+    b6: { c: 'buy', a: ["Stock khatam hone se pehle purchase ko maang bhejna.","Sending a purchase request before stock runs out."], d: "PR, stock report, consumption history", w: ["Pending PO dekhe bina dobara PR banana.","Raising a PR again without checking pending POs."], s: [["Reorder level ya Min se neeche wale item nikalo.","List items below reorder level or Min.","MB52 / MD04"],["Jo pehle se aa raha hai use ghatao.","Subtract what is already on the way.","ME2M / ME5A"],["Qty = Max − (stock + aane wali qty). Lead time aur consumption bhi dekho.","Qty = Max − (stock + incoming qty). Also consider lead time and consumption.","MC.9"],["Sahi spec, make, required date aur cost center likho.","Give the correct spec, make, required date and cost center.","ME51N / ME54N"],["PO bana ya nahi, delivery kab, urgent item alag batao.","Check PO status and delivery date, flag urgent items.","ME53N"]] },
+    b7: { c: 'in', a: ["Quality pass hone tak maal ko alag rakhna.","Keeping material apart until quality clears it."], d: "GRN, test certificate, inspection report", w: ["QC se pehle hi issue kar dena.","Issuing before QC clears it."], s: [["HOLD tag lagao, achhe stock se alag rakho.","Put a HOLD tag and keep it apart from good stock.","MIGO (101 to QI)"],["GRN number, item aur urgency likhkar bhejo.","Send GRN number, item and urgency.",""],["Likhit report: pass, reject ya deviation approval.","Written report: pass, reject or deviation approval.",""],["QI se unrestricted me transfer, phir bin me rakho.","Transfer from QI to unrestricted, then put away.","MIGO (321)"],["Red tag lagao aur purchase ko batao.","Red tag it and inform purchase.","MIGO (350)"]] },
+    b8: { c: 'in', a: ["Reject ya galat maal vendor ko lautana.","Sending rejected or wrong material back to the vendor."], d: "Rejection report, return challan, gate pass, debit note", w: ["SAP entry ke bina maal gate se bhej dena.","Sending material out without the SAP entry."], s: [["Kaaran, qty aur photo ke saath.","With reason, qty and photos.",""],["Vendor se return ya replacement tay ho.","Agree return or replacement with the vendor.",""],["GRN ke reference se 122. Return PO ho to 161.","122 against the GRN; 161 if there is a return PO.","MIGO (122)"],["Non-returnable gate pass, vendor / transporter ke sign.","Non-returnable gate pass with vendor / transporter signature.",""],["Accounts ko copy do aur replacement track karo.","Give accounts a copy and track the replacement.","ME2M"]] },
+    b9: { c: 'buy', a: ["PO, GRN aur bill teeno ka milaan.","Matching PO, GRN and invoice."], d: "PO, GRN, vendor invoice", w: ["GRN se zyada qty ka bill pass karwana.","Passing a bill for more than the GRN qty."], s: [["Inward register me entry, GSTIN aur PO number dekho.","Enter in the inward register; check GSTIN and PO number.",""],["Rate, discount, freight, GST.","Rate, discount, freight, GST.","ME23N"],["Sirf accept hui qty ka bill.","Bill only for the accepted qty.","MB51"],["Purchase ko likhkar batao.","Report it to purchase in writing.",""],["Sign ke saath do aur receiving lo. Invoice verification aksar accounts karta hai.","Hand over with signatures and get acknowledgement. Accounts usually does invoice verification.","MIRO"]] },
+    b10: { c: 'out', a: ["Ek storage location ya plant se dusre me maal bhejna.","Moving material between storage locations or plants."], d: "Transfer request, challan, e-way bill (jahan lagu / if applicable)", w: ["Bhejne wale ne post kiya, lene wale ne receive hi nahi kiya.","Sender posts it but receiver never confirms."], s: [["Item, qty, kahan se kahan.","Item, qty, from and to.",""],["FIFO / FEFO, achhi packing.","FIFO / FEFO, pack well.","MMBE"],["Same plant: 311. Plant to plant: 301, ya 303 phir 305.","Same plant: 311. Plant to plant: 301, or 303 then 305.","MIGO (311 / 301)"],["Plant ke bahar ho to gate pass aur zaruri tax document.","Outside the premises, add gate pass and required tax documents.",""],["Signed challan wapas lo, qty milao.","Get the signed challan back and match qty.","MB51"]] },
+    b11: { c: 'gate', a: ["Cutting, coating jaise kaam ke liye vendor ko maal dena aur wapas lena.","Sending material to a vendor for cutting, coating etc. and taking it back."], d: "Job work PO, delivery challan, e-way bill (jahan lagu / if applicable)", w: ["Vendor ke paas pada stock bhool jana.","Losing track of stock lying with the vendor."], s: [["Kaunsa maal, kitna, kya output, kab tak.","Which material, how much, what output, by when.","ME23N"],["GST me inputs aam taur par 1 saal me wapas aane chahiye; accounts se confirm karo.","Under GST, inputs normally must return within 1 year; confirm with accounts.","MIGO (541)"],["Har hafte pending qty dekho.","Review pending qty weekly.","MBLB / ME2O"],["Output ka GRN; component consumption saath me lagta hai.","GRN for output; component consumption posts with it.","MIGO (101 + 543)"],["Bacha maal wapas lo aur wastage milao.","Take back leftovers and match wastage.","MIGO (542)"]] },
+    b12: { c: 'ctl', a: ["Bekaar maal ko approval ke saath nikalna.","Disposing of unusable material with approval."], d: "Scrap note, approval, weighment slip, gate pass, invoice", w: ["Bina tulai aur approval ke scrap uthne dena.","Letting scrap leave without weighment and approval."], s: [["Metal, wood, plastic, e-waste, hazardous alag.","Keep metal, wood, plastic, e-waste and hazardous apart.",""],["Kaaran aur value ke saath committee / head se.","From committee / head, with reason and value.",""],["Stock item ho to 551 (blocked se 555). Policy ke hisaab se.","For stock items use 551 (555 from blocked), as per policy.","MIGO (551)"],["Khali aur bhari gaadi ka weight, security aur accounts maujood. Hazardous sirf authorised vendor ko.","Empty and loaded weight, security and accounts present. Hazardous only to authorised vendors.",""],["Non-returnable gate pass, weighment slip, invoice ek saath.","Non-returnable gate pass, weighment slip and invoice together.",""]] },
+    b13: { c: 'ctl', a: ["Na chalne wale stock ko pehchan kar action lena.","Finding stock that does not move and acting on it."], d: "Ageing report, action list", w: ["Sirf list banana, action na lena.","Making the list and taking no action."], s: [["90 / 180 / 365 din ke hisaab se.","By 90 / 180 / 365 days.","MC46 / MC50"],["Qty aur condition dekho, photo lo.","Check qty and condition, take photos.",""],["Kab aur kahan lagega, likhit me.","When and where it will be used, in writing.",""],["Use, transfer, vendor return ya scrap.","Use, transfer, return to vendor or scrap.",""],["Value kitni ghati, ye report karo.","Report how much value has reduced.",""]] },
+    b14: { c: 'safe', a: ["Chemical, adhesive aur dated maal ko surakshit rakhna.","Storing chemicals, adhesives and dated items safely."], d: "MSDS / SDS, expiry register, PPE", w: ["Expiry tabhi dekhna jab issue karna ho.","Checking expiry only at the time of issue."], s: [["Hazard, temperature aur kiske saath nahi rakhna.","Hazards, temperature and what not to store with.",""],["Flammable aag se door, spill tray aur extinguisher paas.","Flammables away from heat, with spill tray and extinguisher nearby.",""],["GRN ke waqt hi SAP / register me.","At GRN, in SAP / register.",""],["Jiski expiry pehle, wo pehle.","Earliest expiry goes first.",""],["30 din wali list user dept aur QC ko bhejo.","Send the 30-day list to user dept and QC.","MB52"]] },
+    b15: { c: 'ctl', a: ["Mahine ke end me sab entry poori karke stock band karna.","Completing all entries and closing stock at month end."], d: "Pending list, stock report, reconciliation", w: ["Entry agle mahine par taal dena.","Pushing entries into next month."], s: [["Gate entry register se GRN milao.","Match the gate register with GRNs.","MB51"],["Saari slip aur SAP entry milao.","Match every slip with a SAP entry.","MB25"],["In-transit aur overdue RGP ka status.","Status of in-transit stock and overdue RGPs.","MB5T"],["Count ke difference band karo.","Close count differences.","MI20"],["Stock value, consumption, dead stock.","Stock value, consumption, dead stock.","MB5B"]] },
+    b16: { c: 'buy', a: ["Naye item ka SAP code sahi tarike se banwana.","Getting a SAP code created properly for a new item."], d: "Code request form, spec / datasheet", w: ["Pehle se code hote hue duplicate banwana.","Creating a duplicate when a code already exists."], s: [["Naam, part number aur size se dhundho.","Search by name, part number and size.","MM60"],["Size, grade, make, part number, UOM, photo.","Size, grade, make, part number, UOM, photo.",""],["Master data team ko standard format me.","To the master data team in the standard format.",""],["Description, UOM, material group, views check karo.","Check description, UOM, material group and views.","MM03"],["User dept ke saath consumption ke hisaab se.","With the user dept, based on consumption.","MM02"]] },
+    b17: { c: 'gate', a: ["Maal jo bahar jayega aur wapas nahi aayega.","Material going out that will not return."], d: "NRGP, approval, invoice / challan", w: ["RGP wale maal par NRGP bana dena.","Using an NRGP for material that should return."], s: [["Sale, scrap, vendor return ya permanent transfer.","Sale, scrap, vendor return or permanent transfer.",""],["Authorised signatory se.","From an authorised signatory.",""],["Item, qty, party, gaadi number, reference.","Item, qty, party, vehicle number, reference.",""],["Gaadi me maal aur pass ka milaan.","Match the load with the pass.",""],["Gate out time ke saath.","With the gate-out time.",""]] },
+    b18: { c: 'out', a: ["Raat ya chhutti me machine band ho to turant material dena.","Urgent issue at night or on holidays during a breakdown."], d: "Emergency slip, breakdown number", w: ["Agle din entry karna bhool jana.","Forgetting to post it the next day."], s: [["Shift in-charge ka naam aur machine number.","Shift in-charge name and machine number.",""],["Phone approval ho to naam, time likho aur baad me sign.","For phone approval note name and time, get signature later.",""],["Qty, receiver, time register me.","Record qty, receiver and time.",""],["Usi din ya agle working time sabse pehle.","Same day, or first thing next working time.","MIGO (261)"],["Kam ho gaya ho to PR.","Raise a PR if it has dropped.","MD04"]] }
+  };
+  const PC = [['all', 'Sab', 'All'], ['in', '📥 Inward', '📥 Inward'], ['out', '📤 Issue', '📤 Issue'], ['ctl', '🔢 Stock control', '🔢 Stock control'], ['buy', '🛒 Purchase', '🛒 Purchase'], ['gate', '🚚 Gate / Job work', '🚚 Gate / Job work'], ['safe', '🧪 Safety', '🧪 Safety'], ['my', '📌 Mere', '📌 Mine']];
+  const pCatOf = p => PX[p.id] ? PX[p.id].c : 'my';
+  // detail step ke text se milti hai, taaki badle hue process me galat step par na lage
+  const pInfo = (p, s) => { const b = P0.find(z => z.id === p.id); if (!b) return null; const t = pk(s), k = b.s.findIndex(z => z.includes(t)); return k < 0 ? null : PX[p.id].s[k]; };
+  const pT = a => a[S.lang === 'en' ? 1 : 0];
+  let pv = 'list', pid = '', PG = null, PF = null, pn = 1, pc = 'all', pOpen = false;
+  const pAll = () => P0.map(p => PR.own.find(o => o.id === p.id) || p).concat(PR.own.filter(o => !P0.some(p => p.id === o.id)));
+  const pGet = () => pAll().find(p => p.id === pid);
+  const pDue = p => PR.g[p.id] && PR.g[p.id].d <= Date.now();
+  const pBtn = (a, t, c, x) => `<button class="${c || 'rc-gh'}" data-a="${a}"${x === undefined ? '' : ` data-x="${esc(x)}"`}>${t}</button>`;
+  const pRow = (s, i) => `<div><span class="m ok">${i + 1}</span><span style="flex:1;font-weight:600">${esc(pk(s))}</span></div>`;
+
+  function pFlow(p, n) {
+    return '<ol class="rc-fl">' + p.s.slice(0, n).map((s, i) => {
+      const d = pInfo(p, s), head = `<b>${i + 1}</b><span>${esc(pk(s))}</span>`;
+      return d ? `<li><details${pOpen ? ' open' : ''}><summary>${head}</summary><p>${esc(pT(d))}${d[2] ? `<em>SAP: ${esc(d[2])}</em>` : ''}</p></details></li>` : `<li><div>${head}</div></li>`;
+    }).join('') + '</ol>';
+  }
+
+  function pDone() {
+    const g = PR.g[PG.id] || { l: -1 }, l = PG.miss ? 0 : Math.min(3, g.l + 1);
+    PR.g[PG.id] = { l, d: Date.now() + GAP[l] * DAY }; sv(PK, PR);
+  }
+  function pOpts() {                       // "agla step" ke 4 option
+    const p = pGet(), right = pk(p.s[PG.nx]);
+    const other = shuf(p.s.slice(PG.nx + 1).map(pk)).concat(shuf(pAll().filter(x => x.id !== p.id).flatMap(x => x.s.map(pk))));
+    PG.o = shuf([right].concat([...new Set(other)].filter(t => t !== right).slice(0, 3)));
+  }
+  function procView() {
+    const p = pGet();
+    if (pv === 'form') {
+      return { b: `<div class="rc-note">${tr('Har step nayi line me likho. Keyboard ke mic se bolkar bhi likh sakte ho.', 'Write one step per line. You can also dictate with your keyboard mic.')}</div><input class="rc-in" id="rcPn" maxlength="60" placeholder="${tr('Process ka naam', 'Process name')}" value="${esc(PF.n)}"><textarea class="rc-ta" id="rcPs" placeholder="${tr('Step 1&#10;Step 2&#10;Step 3', 'Step 1&#10;Step 2&#10;Step 3')}" style="min-height:220px">${esc(PF.s)}</textarea>`,
+        f: `<div class="rc-two">${pBtn('p_home', tr('Wapas', 'Back'))}${pBtn('p_save', '💾 Save', 'rc-go')}</div>` };
+    }
+    if (pv === 'io') {
+      return { b: `<div class="rc-note">${tr('Dusre phone par bhejne ke liye Copy karo. Wahan yahi box me paste karke Import dabao.', 'Copy to move to another phone, then paste into this box there and tap Import.')}</div><textarea class="rc-ta" id="rcPi" style="min-height:180px"></textarea>`,
+        f: `<div class="rc-two e">${pBtn('p_copy', '📋 ' + tr('Mere process copy', 'Copy my processes'))}${pBtn('p_imp', '⬇️ Import', 'rc-go')}</div>${pBtn('p_home', tr('Wapas', 'Back'), 'rc-gh')}` };
+    }
+    if (!p) {
+      const list = pAll().sort((a, b) => (pDue(b) ? 1 : 0) - (pDue(a) ? 1 : 0)), due = list.filter(pDue).length;
+      const shown = list.filter(x => pc === 'all' || pCatOf(x) === pc);
+      const chips = '<div class="rc-chips">' + PC.map(c => pBtn('p_cat', tr(c[1], c[2]), 'rc-chip' + (pc === c[0] ? ' on' : ''), c[0])).join('') + '</div>';
+      return { b: `<div class="rc-note">${due ? '🔔 <b>' + due + '</b> ' + tr('process aaj dohrane hain', 'to revise today') : tr('Process chuno: padho, phir game khelo. Apne store ke hisaab se badal bhi sakte ho.', 'Pick a process: read it, then play. You can change it to match your store.')}</div>${chips}<div class="rc-op col">` +
+        (shown.length ? '' : `<div class="rc-note">${tr('Yahan abhi koi process nahi. Neeche se jodo.', 'No process here yet. Add one below.')}</div>`) + shown.map(x => { const g = PR.g[x.id]; return `<button data-a="p_open" data-x="${esc(x.id)}"><b>${esc(x.ic)}</b><span>${esc(pk(x.n))}<small>${x.s.length} steps · ${!g ? tr('Naya', 'New') : pDue(x) ? '🔔 ' + tr('Dohrao', 'Revise') : '⭐'.repeat(g.l + 1)}</small></span></button>`; }).join('') + `</div><div class="rc-sk">${pBtn('p_io', '🔁 Backup / Share', '')}</div>`,
+        f: pBtn('p_new', '➕ ' + tr('Apna process jodo', 'Add your process'), 'rc-go') };
+    }
+    let h = `<div class="rc-cn"><span>${esc(p.ic)} ${esc(pk(p.n))}</span>${pBtn('p_home', '‹ ' + tr('Sab', 'All'), 'rc-chip')}</div>`, f = '';
+    if (pv === 'read') {                     // poora flow + detail; chaho to pehle khud socho
+      const x = P0.some(z => z.id === p.id) ? PX[p.id] : null;
+      if (x) h += `<div class="rc-note"><b>${esc(pT(x.a))}</b><br>📄 ${esc(x.d)}</div>`;
+      h += `<div class="rc-sk" style="margin:0 0 10px">${pBtn('p_all', pOpen ? '▲ ' + tr('Detail band karo', 'Hide details') : '▼ ' + tr('Sab detail kholo', 'Show all details'), '')}${pBtn('p_hide', '🙈 ' + tr('Khud yaad karo', 'Recall myself'), '')}</div>`;
+      h += pFlow(p, pn);
+      if (pn < p.s.length) h += `<div class="rc-sk">${pBtn('p_more', '🤔 ' + tr('Agla step socho, phir dekho', 'Guess the next step, then tap'), '')}</div>`;
+      else if (x) h += `<div class="rc-note rc-warn">⚠️ <b>${tr('Aam galti', 'Common mistake')}:</b> ${esc(pT(x.w))}</div>`;
+      h += `<div class="rc-sk">${pBtn('p_edit', '✎ ' + tr('Badlo', 'Edit'), '')}${PR.own.some(o => o.id === p.id) ? pBtn('p_del', p.base || P0.some(b => b.id === p.id) ? '↺ Original' : '🗑 Delete', '') : ''}</div>`;
+      f = `<div class="rc-two e">${pBtn('p_ord', '🧩 ' + tr('Order lagao', 'Put in order'))}${pBtn('p_quiz', '🎯 ' + tr('Agla step?', 'Next step?'), 'rc-go')}</div>`;
+    } else {
+      h += `<div class="rc-pbar"><i style="width:${Math.round(PG.nx / p.s.length * 100)}%"></i></div><div class="rc-ls" style="margin-bottom:10px">${p.s.slice(0, PG.nx).map(pRow).join('')}</div>`;
+      if (PG.nx >= p.s.length) {
+        h += `<div class="rc-e"><div class="big">${PG.miss ? '💪' : '🏆'}</div><b>${PG.miss ? tr('Ho gaya, galti: ', 'Done, misses: ') + PG.miss : tr('Bina galti ke!', 'No mistakes!')}</b>${tr('Agli baar: ', 'Next revision: ') + gp(PR.g[p.id].l)}</div>`;
+        f = pBtn('p_home', '✅ ' + tr('Ho gaya', 'Done'), 'rc-go');
+      } else {
+        h += `<div class="rc-q">👆 ${tr('Step', 'Step')} ${PG.nx + 1}?</div><div class="rc-op col">` + (PG.m === 'quiz' ? PG.o.map(t => `<button data-a="p_tap" data-x="${esc(t)}"><b>?</b><span>${esc(t)}</span></button>`) : PG.ix.filter(i => i >= PG.nx).map(i => `<button data-a="p_tap" data-x="${esc(pk(p.s[i]))}"><b>?</b><span>${esc(pk(p.s[i]))}</span></button>`)).join('') + '</div>';
+      }
+    }
+    return { b: h, f };
+  }
+  const pForm = p => { PF = p ? { id: p.id, ic: p.ic, n: pk(p.n), s: p.s.map(pk).join('\n') } : { id: 'u' + Date.now(), ic: '📌', n: '', s: '' }; pv = 'form'; };
+  const pClean = o => {                     // save / import dono ke liye jaanch
+    const s = (Array.isArray(o && o.s) ? o.s : []).map(t => String(pk(t)).trim().slice(0, 160)).filter(Boolean).slice(0, 30), n = String(pk(o && o.n) || '').trim().slice(0, 60);
+    return n && s.length >= 2 ? { id: /^[ub]\d+$/.test(o.id) ? o.id : 'u' + Date.now() + Math.floor(Math.random() * 1e4), ic: String(o.ic || '📌').slice(0, 4), n, s } : null;
+  };
+  const pPut = o => { const k = PR.own.findIndex(x => x.id === o.id); if (k < 0) PR.own.push(o); else PR.own[k] = o; delete PR.g[o.id]; };
+  function procAct(a, x) {
+    const p = pGet();
+    if (a === 'p_home') { pid = ''; pv = 'list'; }
+    else if (a === 'p_open') { pid = x; pv = 'read'; pn = pGet().s.length; pOpen = false; }
+    else if (a === 'p_cat') { pc = x; return rend(true); }
+    else if (a === 'p_all') { pOpen = !pOpen; return rend(true); }
+    else if (a === 'p_hide') { pn = 1; pOpen = false; }
+    else if (a === 'p_more') { pn++; return rend(true); }
+    else if (a === 'p_new') pForm();
+    else if (a === 'p_edit') pForm(p);
+    else if (a === 'p_io') { pid = ''; pv = 'io'; }
+    else if (a === 'p_save') {
+      const o = pClean({ id: PF.id, ic: PF.ic, n: PF.n, s: PF.s.split('\n') });
+      if (!o) return toast(tr('Naam aur kam se kam 2 step likho', 'Enter a name and at least 2 steps'));
+      pPut(o); sv(PK, PR); pid = o.id; pv = 'read'; pn = o.s.length; toast('Save ✓');
+    } else if (a === 'p_del') {
+      if (!confirm(tr('Pakka? Ye badlav hat jayega.', 'Sure? This change will be removed.'))) return;
+      PR.own = PR.own.filter(o => o.id !== pid); delete PR.g[pid]; sv(PK, PR); pid = ''; pv = 'list';
+    } else if (a === 'p_copy') {
+      const t = JSON.stringify(PR.own), box = $('rcPi'); box.value = t; box.select();
+      if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast(tr('Copy ho gaya', 'Copied'))).catch(() => {});
+      return;
+    } else if (a === 'p_imp') {
+      let list = [];
+      try { list = [].concat(JSON.parse($('rcPi').value)).map(pClean).filter(Boolean); } catch (e) {}
+      if (!list.length) return toast(tr('Sahi backup text paste karo', 'Paste valid backup text'));
+      if (list.some(o => PR.own.some(m => m.id === o.id)) && !confirm(tr('Same process pehle se hai. Badal dein?', 'Some processes already exist. Replace them?'))) return;
+      list.forEach(pPut); sv(PK, PR); pv = 'list'; toast(list.length + ' import ✓');
+    } else if (a === 'p_ord' || a === 'p_quiz') {
+      let ix = shuf(p.s.map((_, i) => i)), g = 0;
+      while (ix.every((v, i) => v === i) && g++ < 10) ix = shuf(ix);
+      PG = { id: p.id, m: a === 'p_quiz' ? 'quiz' : 'ord', ix, nx: 0, miss: 0 }; pv = 'play';
+      if (PG.m === 'quiz') pOpts();
+    } else if (a === 'p_tap') {
+      const ok = x === pk(p.s[PG.nx]);
+      try { navigator.vibrate && navigator.vibrate(ok ? 20 : [30, 40, 30]); } catch (e) {}
+      if (!ok) { PG.miss++; return toast(tr('Nahi, dobara socho', 'No, think again')); }
+      if (++PG.nx >= p.s.length) pDone(); else if (PG.m === 'quiz') pOpts();
+      return rend(true);
+    }
+    rend();
+  }
+
   // ================= VIEWS: SETTINGS =================
   function setHTML() {
     const sel = (k, arr, f) => `<select data-k="${k}">${arr.map(v => `<option value="${v}"${S[k] == v ? ' selected' : ''}>${f(v)}</option>`).join('')}</select>`;
@@ -1335,11 +1506,11 @@ const QA_NEW_EN = [
   }
 
   // ================= RENDER =================
-  const SUB = { drill: 'Rare item memory drill', brain: 'Scenario brainstorm', iv: 'Interview prep', prac: 'Numbers and SAP practice', ln: 'Where materials are used', news: 'Live industry updates' };
+  const SUB = { drill: 'Rare item memory drill', brain: 'Scenario brainstorm', iv: 'Interview prep', prac: 'Numbers and SAP practice', ln: 'Where materials are used', news: 'Live industry updates', proc: 'Store process yaad karo' };
   bx.setAttribute('role', 'dialog'); bx.setAttribute('aria-modal', 'true'); bx.setAttribute('aria-label', 'Store Brain');
   function rend(keep) {
     const o = bx.querySelector('.rc-bd'), sc = o ? o.scrollTop : 0, en = S.lang === 'en';
-    const v = showSet ? { b: setHTML(), f: '<button class="rc-go" data-a="set">✅ Save &amp; back</button>' } : tab === 'drill' ? drillView() : tab === 'brain' ? brainView() : tab === 'iv' ? ivView() : tab === 'prac' ? pracView() : tab === 'ln' ? lnView() : newsView();
+    const v = showSet ? { b: setHTML(), f: '<button class="rc-go" data-a="set">✅ Save &amp; back</button>' } : tab === 'drill' ? drillView() : tab === 'brain' ? brainView() : tab === 'iv' ? ivView() : tab === 'prac' ? pracView() : tab === 'ln' ? lnView() : tab === 'proc' ? procView() : newsView();
     bx.className = 'rc-bx' + (S.big ? ' big' : '');
     bx.innerHTML = '<div class="rc-stripe"></div><div class="rc-h"><div class="rc-lg">🧠</div><div class="rc-tt"><b>STORE BRAIN</b><span>' + (showSet ? 'Settings' : SUB[tab]) + '</span></div>' +
       `<button class="rc-i rc-lang" data-a="lang" data-x="${en ? 'hi' : 'en'}" aria-label="Language">${en ? 'HI' : 'EN'}</button><button class="rc-i${showSet ? ' on' : ''}" data-a="set" aria-label="Settings">⚙️</button><button class="rc-i" data-a="snz" aria-label="Close">✕</button></div>` +
@@ -1472,14 +1643,16 @@ const QA_NEW_EN = [
       case 'ivr': B.known = {}; sv(BK, B); ivCur = -1; rend(); break;
       case 'nt': nt = x; nerr = ''; getNews(nt); rend(); break;
       case 'nref': getNews(nt, true); break;
-      default: if (a && a.indexOf('l_') === 0) lnAct(a, x, y);
+      default: if (a && a.indexOf('l_') === 0) lnAct(a, x, y); else if (a && a.indexOf('p_') === 0) procAct(a, x);
     }
   });
   bx.addEventListener('keydown', e => {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('rc-qh')) { e.preventDefault(); e.target.parentNode.classList.toggle('o'); }
   });
   bx.addEventListener('input', e => {
-    if (e.target.id === 'rcQs') { ivQ = e.target.value; const l = $('rcQl'); if (l) l.innerHTML = ivListHTML(); }
+    if (PF && e.target.id === 'rcPn') PF.n = e.target.value;
+    else if (PF && e.target.id === 'rcPs') PF.s = e.target.value;
+    else if (e.target.id === 'rcQs') { ivQ = e.target.value; const l = $('rcQl'); if (l) l.innerHTML = ivListHTML(); }
     else if (e.target.id === 'rcIa') setBox(e.target);
     else if (e.target.id === 'rcAns') setDraft(e.target.value);
     else if (e.target.id === 'rcLf') { lnQ = e.target.value; const l = $('rcLl'); if (l) l.innerHTML = findHTML(); }
