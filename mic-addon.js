@@ -1753,43 +1753,61 @@ const GATE = (() => {
     const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const d = document.createElement('div');
     d.id = 'micHelp';
-    d.innerHTML = '<style>#micHelp{position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,.55)}' +
-      '#micHelp .mh{box-sizing:border-box;position:absolute;top:10px;bottom:0;left:50%;transform:translateX(-50%);width:calc(100% - 20px);max-width:600px;display:flex;flex-direction:column;overflow:hidden;background:var(--surface,#fff);color:var(--text,#111);border:1px solid var(--border,#ddd);border-bottom:0;border-radius:14px 14px 0 0}' +
-      '#micHelp .hd{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--surface2,#ddd)}' +
-      '#micHelp .bd{flex:1;overflow-y:auto;padding:12px 16px 24px}' +
-      '#micHelp button{font:inherit;cursor:pointer;border:1px solid var(--surface2,#ddd);background:none;color:inherit;border-radius:10px;padding:9px 12px}' +
-      '#micHelp .pri{background:var(--accent,#2563eb);border-color:transparent;color:#fff;font-weight:700;width:100%}' +
-      '#micHelp input,#micHelp select{font:inherit;font-size:16px;box-sizing:border-box;width:100%;padding:10px;border-radius:10px;border:1px solid var(--surface2,#ddd);background:var(--surface,#fff);color:inherit}' +
-      '#micHelp .card{border:1px solid var(--surface2,#ddd);border-radius:14px;padding:12px;margin-top:10px}' +
-      '#micHelp .row{display:flex;gap:8px;align-items:center;margin-top:8px}#micHelp small{color:var(--muted,#777);display:block}' +
-      '#micHelp .chip{display:inline-block;margin:6px 6px 0 0;padding:5px 10px;border-radius:20px;background:var(--surface2,#eee);font-size:13px}</style>' +
-      '<div class="mh"><div class="hd"><b>🎙️ Voice commands</b><button type="button" data-x="close">✕</button></div><div class="bd"></div></div>';
+    const LINE = 'var(--border,var(--surface2,#e3e6ea))';
+    d.innerHTML = '<style>#micHelp{position:fixed;inset:0;z-index:100001;background:rgba(8,12,20,.55);-webkit-tap-highlight-color:transparent}' +
+      '#micHelp *{box-sizing:border-box}' +
+      // mobile: neeche se sheet; system: beech me dialog
+      '#micHelp .mh{position:absolute;left:0;right:0;bottom:0;height:92%;height:92dvh;display:flex;flex-direction:column;overflow:hidden;background:var(--surface,#fff);color:var(--text,#111);border-radius:22px 22px 0 0;box-shadow:0 -8px 40px rgba(0,0,0,.3);text-align:left;line-height:1.4}' +
+      '#micHelp .grab{width:40px;height:4px;border-radius:4px;background:' + LINE + ';margin:8px auto 0;flex:none}' +
+      '#micHelp .hd{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px 12px 18px;border-bottom:1px solid ' + LINE + '}' +
+      '#micHelp .ttl{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700}#micHelp .ttl svg{width:22px;height:22px;color:var(--accent,#2563eb)}' +
+      '#micHelp .bd{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:14px 16px calc(24px + env(safe-area-inset-bottom,0px))}' +
+      '#micHelp button{font:inherit;cursor:pointer;border:1px solid ' + LINE + ';background:none;color:inherit;border-radius:10px;padding:9px 14px;min-height:42px}' +
+      '#micHelp button:focus-visible,#micHelp summary:focus-visible{outline:2px solid var(--accent,#2563eb);outline-offset:2px}' +
+      '#micHelp .x{width:40px;height:40px;min-height:0;padding:0;border-radius:50%;background:var(--surface2,#eef0f3);border:0;flex:none}' +
+      '#micHelp .pri{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;background:var(--accent,#2563eb);border-color:transparent;color:#fff;font-weight:700;border-radius:14px}' +
+      '#micHelp .pri svg{width:20px;height:20px;flex:none}' +
+      '#micHelp input,#micHelp select{font:inherit;font-size:16px;width:100%;min-width:0;margin:0;padding:11px 12px;border-radius:12px;border:1px solid ' + LINE + ';background:var(--surface,#fff);color:inherit}' +
+      '#micHelp .card{border:1px solid ' + LINE + ';border-radius:14px;padding:12px 14px;margin-top:10px}' +
+      '#micHelp .row{display:flex;gap:8px;align-items:center;margin-top:10px}#micHelp small{color:var(--muted,#6b7280);display:block;font-size:13px}' +
+      '#micHelp .chip{display:inline-block;margin:6px 6px 0 0;padding:5px 11px;min-height:0;border:0;border-radius:20px;background:var(--surface2,#eef0f3);font-size:13px;overflow-wrap:anywhere}' +
+      // on/off toggle
+      '#micHelp .tg{display:flex;justify-content:space-between;align-items:center;gap:12px}' +
+      '#micHelp .sw{position:relative;flex:none;width:52px;height:30px;min-height:0;padding:0;border:0;border-radius:30px;background:#9aa1ac;transition:background .2s}' +
+      '#micHelp .sw i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35);transition:transform .2s}' +
+      '#micHelp .sw.on{background:var(--accent,#2563eb)}#micHelp .sw.on i{transform:translateX(22px)}' +
+      '#micHelp .h{margin:20px 0 0;font-weight:700}' +
+      '#micHelp .mine.off{opacity:.5}#micHelp .one{display:flex;align-items:center;gap:6px;padding:6px 8px 6px 14px;margin-top:8px}' +
+      '#micHelp .one b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#micHelp .one button{flex:none;width:40px;height:40px;min-height:0;padding:0}#micHelp .del{color:var(--red,#dc2626)}' +
+      '#micHelp details{border:1px solid ' + LINE + ';border-radius:14px;margin-top:10px;padding:0 14px}' +
+      '#micHelp summary{display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:700;padding:14px 0;list-style:none}#micHelp summary::-webkit-details-marker{display:none}' +
+      '#micHelp summary b{margin-left:auto;font-size:12px;padding:2px 9px;border-radius:20px;background:var(--surface2,#eef0f3)}' +
+      '#micHelp summary::after{content:"";width:7px;height:7px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg);opacity:.55}#micHelp details[open] summary::after{transform:rotate(225deg)}' +
+      '#micHelp .it{padding:10px 0 12px;border-top:1px solid ' + LINE + '}' +
+      '@media (min-width:700px){#micHelp .mh{left:50%;right:auto;top:50%;bottom:auto;transform:translate(-50%,-50%);width:680px;height:min(760px,88vh);border-radius:18px;border:1px solid ' + LINE + '}#micHelp .grab{display:none}}' +
+      '@media (prefers-reduced-motion:reduce){#micHelp *{transition:none!important}}</style>' +
+      '<div class="mh" role="dialog" aria-modal="true" aria-label="Voice commands"><div class="grab"></div><div class="hd"><span class="ttl">' + MIC + 'Voice commands</span><button type="button" class="x" data-x="close" aria-label="Close">✕</button></div><div class="bd"></div></div>';
     const body = d.querySelector('.bd');
     const row = (n, w) => '<div style="padding:9px 0;border-bottom:1px solid var(--surface2)"><b>' + n + '</b><small>' + w + '</small></div>';
     let phrases = [], editId = null, rec = null;
     const hush = () => { if (rec) { rec.onend = rec.onresult = rec.onerror = null; try { rec.abort(); } catch (e) {} rec = null; } };
 
-    const CSS = '<style>#micHelp .mh{border-radius:20px 20px 0 0;box-shadow:0 -8px 40px rgba(0,0,0,.3)}' +
-      '#micHelp .tg{display:flex;justify-content:space-between;align-items:center;gap:12px}#micHelp .sw{min-width:64px;border-radius:20px;font-weight:700}' +
-      '#micHelp .sw.on{background:var(--accent,#2563eb);border-color:transparent;color:#fff}' +
-      '#micHelp details{border:1px solid var(--surface2,#ddd);border-radius:14px;margin-top:10px;padding:0 12px}#micHelp summary{cursor:pointer;font-weight:700;padding:12px 0}' +
-      '#micHelp .it{padding:9px 0;border-top:1px solid var(--surface2,#ddd)}#micHelp .h{margin-top:16px;font-weight:700}</style>';
-    const item_ = (n, w) => '<div class="it"><b>' + n + '</b><small>' + w + '</small></div>';
-    const group = (title, rows) => '<details><summary>' + title + ' (' + rows.length + ')</summary>' + rows.join('') + '</details>';
+    const chipsOf = list => list.map(p => '<span class="chip">' + p + '</span>').join(' ');
+    const item_ = (n, w) => '<div class="it"><b>' + n + '</b><div>' + chipsOf(w.split(', ')) + '</div></div>';
+    const group = (title, rows) => '<details><summary>' + title + ' <b>' + rows.length + '</b></summary>' + rows.join('') + '</details>';
 
     function home() {
       hush();
       const on = learnOn();
-      const mine = cList().map(c => '<div class="card"><b>' + esc(c.name) + '</b><small>' + c.phrases.map(esc).join(', ') +
-        (c.ctx ? ' · ' + CTX[c.ctx] : '') + '</small><div class="row"><button type="button" data-x="test" data-id="' + c.id + '">▶ Test</button>' +
-        '<button type="button" data-x="edit" data-id="' + c.id + '">✎ Edit</button><button type="button" data-x="del" data-id="' + c.id + '">🗑 Delete</button></div></div>').join('');
-      body.innerHTML = CSS +
+      const act = (x, c, icon, label) => '<button type="button" data-x="' + x + '" data-id="' + c.id + '" aria-label="' + label + '" title="' + label + '"' + (x === 'del' ? ' class="del"' : '') + '>' + icon + '</button>';
+      const mine = cList().map(c => '<div class="card one"><b>' + esc(c.name) + '</b>' + act('test', c, '▶', 'Test') + act('edit', c, '✎', 'Edit') + act('del', c, '🗑', 'Delete') + '</div>').join('');
+      body.innerHTML =
+        '<button type="button" class="pri" data-x="new">' + MIC + 'Teach new command</button>' +
         '<div class="card tg"><div><b>Sikhe hue commands</b><small>' + (on ? 'Chalu hain' : 'Band hain (delete nahi hue)') + '</small></div>' +
-        '<button type="button" class="sw' + (on ? ' on' : '') + '" role="switch" aria-checked="' + on + '" data-x="toggle">' + (on ? 'ON' : 'OFF') + '</button></div>' +
-        '<div class="row"><button type="button" class="pri" data-x="new">＋ Naya command sikhao</button></div>' +
-        '<div class="row"><input id="hFind" placeholder="🔍 Command dhundo"></div>' +
-        (mine ? '<div class="h">Mere commands</div>' + mine : '') +
+        '<button type="button" class="sw' + (on ? ' on' : '') + '" role="switch" aria-checked="' + on + '" aria-label="Sikhe hue commands on/off" data-x="toggle"><i></i></button></div>' +
+        (mine ? '<div class="mine' + (on ? '' : ' off') + '">' + mine + '</div>' : '') +
         '<div class="h">Saare commands</div>' +
+        '<div class="row"><input id="hFind" type="search" placeholder="Command dhundo"></div>' +
         group('⭐ Zaroori', [item_('Sikhana', 'sikho, sikh le, learn, learning mode'), item_('Aakhri seekha hua hatana', 'bhool jao'),
           item_('Save / delete pakka karna', 'OK, okay, okey, yes'), item_('Stock form kholna', 'stock khol, stock form kholo'),
           item_('Stock form ke andar', '50, 5 jodo, 2 kam, zero, match, remark ..., save, close'), item_('Location save', 'location A12 save karo')]) +
@@ -1814,7 +1832,7 @@ const GATE = (() => {
     function learnForm(l) {
       hush();
       at = l.ctx;
-      body.innerHTML = CSS + '<button type="button" data-x="back">‹ Wapas</button>' +
+      body.innerHTML = '<button type="button" data-x="back">‹ Wapas</button>' +
         '<div class="card"><b>1. Aapne kya bola</b><small>Screen: ' + CTX[at] + '</small><div class="row"><input id="lSaid" placeholder="Bolne wali baat"></div></div>' +
         '<div class="card"><b>2. Isse kya karna hai</b><small>Neeche se chuno, likho ya bolo</small><div>' +
         TRY[at].map(t => '<button type="button" class="chip" data-x="pick">' + t + '</button>').join('') + '</div>' +
