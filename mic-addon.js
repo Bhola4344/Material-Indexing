@@ -534,7 +534,7 @@
     'fifth fift fith paanchwa paanchva panchwa panchva pachwa pachva panchvi paanchvi',
     'sixth sikth chhatha chatha chhata chhathi'].forEach((words, i) => words.split(' ').forEach(w => { ORD[w] = i; }));
   'last lost aakhri akhri aakhiri akhiri'.split(' ').forEach(w => { ORD[w] = -1; });
-  const TABS = { stock: 'stock', 'bina location': 'stock', 'no location': 'stock', alert: 'alert', 'stock alert': 'alert', 'kam stock': 'alert', 'low stock': 'alert',
+  const TABS = { stock: 'stock', location: 'stock', locations: 'stock', alerts: 'alert', bins: 'bin', 'bina location': 'stock', 'no location': 'stock', alert: 'alert', 'stock alert': 'alert', 'kam stock': 'alert', 'low stock': 'alert',
     bin: 'bin', moving: 'mov', 'moving item': 'mov', physical: 'phys', 'physical stock': 'phys', ginti: 'phys' };
   const SUBS = { sticker: 'sp', shifted: 'sh', shift: 'sh', 'bin print': 'bp' };
   const without = (words, list) => words.filter(w => !list.split(' ').includes(w));
@@ -570,7 +570,7 @@
     rest = without(rest, 'one number no ne');
     if (rest.length === 1 && rest[0] in ORD) { pickRow(ORD[rest[0]]); return true; }
 
-    const core = without(words, 'tab list dikhao kholo khol open jao par pe me wala switch chalo hai karo kar do').join(' ');
+    const core = without(words, 'tab tap list dikhao kholo khol open jao par pe me mein wala switch chalo chala chale gaya hai karo kar do').join(' ');
     if (isOpen('notifPanel') || words.includes('tab')) {
       const order = visTabs();
       let name = TABS[core], sub = SUBS[core];
@@ -713,13 +713,6 @@
   }
   const panelBox = () => Array.from(document.querySelectorAll('#notifPanel input'))
     .find(e => /^(text|search)?$/.test(e.getAttribute('type') || '') && shown(e));
-  function panelSearch(text) {
-    const el = panelBox();
-    if (!el) return say('Is tab me search nahi hai');
-    el.value = text;
-    el.dispatchEvent(new Event('input', { bubbles: true }));
-  }
-
   function extra(alts) {
     const list = alts.slice(0, 3).map(plain);
     const any = re => list.some(t => re.test(t));
@@ -745,9 +738,8 @@
 
     // tab ke andar: clear se kuch nahi, "search pawan" se search
     if (isOpen('notifPanel')) {
-      if (any(/^(?:clear|cleer|klear|cler|saaf|erase|mitao|khali)(?: search)?$/)) return true;
       const m = list[0].match(/^(?:search|serch|sarch|surch|find|dhundo|dhoondo|khojo) (.+)$|^(.+) (?:search|serch|sarch|dhundo|dhoondo|khojo)$/);
-      if (m) { panelSearch(m[1] || m[2]); return true; }
+      if (m) { tabSearch([m[1] || m[2]]); return true; }
       return false;
     }
 
@@ -776,10 +768,9 @@
     if (!isOpen('notifPanel') || gpShown() || $id('micHelp')) return false;
     if (!noAI && meaning(clean(roman(alts[0])), true).length) return false;   // search nahi, command hai
     if (STOP.test(clean(alts[0])) || UI.some(c => c === match(UI, alts)) || command(alts)) return false;
-    const t = plain(alts[0]);
-    if (!t) return false;
-    const digits = digitsOf(t);
-    panelSearch(digits || t);
+    const texts = alts.slice(0, 3).map(plain).filter(Boolean);
+    if (!texts.length) return false;
+    tabSearch(texts);
     return true;
   }
 
@@ -919,7 +910,11 @@
   const ON = '(?:start|chalu|on|lagao|chalao|shuru)';
   const either = (a, b) => new RegExp('^(?:' + a + ' ' + b + '|' + b + ' ' + a + ')$');
   const FXN = { snow: 0, baraf: 0, rain: 1, barish: 1, baarish: 1, petals: 2, petal: 2, phool: 2, bubbles: 3, bubble: 3, stars: 4, star: 4, taare: 4,
-    fireflies: 5, firefly: 5, jugnu: 5, leaves: 6, leaf: 6, patte: 6, hearts: 7, heart: 7, dil: 7, confetti: 8, balloons: 9, balloon: 9, gubbare: 9 };
+    fireflies: 5, firefly: 5, jugnu: 5, leaves: 6, leaf: 6, patte: 6, hearts: 7, heart: 7, dil: 7, confetti: 8, balloons: 9, balloon: 9, gubbare: 9,
+    blizzard: 10, blizard: 10, blizad: 10, blizzad: 10, diya: 11, diye: 11, deeya: 11, dia: 11, deepak: 11,
+    patakhe: 12, patake: 12, patakha: 12, pataka: 12, pathake: 12, fireworks: 12, firework: 12, aatishbazi: 12, atishbazi: 12, holi: 13, holy: 13, gulal: 13, gulaal: 13 };
+  // theme ke naam ke aur roop
+  const TALT = { crystal: '(?:crystal|cristal|kristal|crystel|christal)', candy: '(?:candy|kandy|candi|kendi)', neon: '(?:neon|niyon|nion|neyon|new on)', maharaja: '(?:maharaja|maharaj|maharaaja|mahraja|maha raja)' };
 
   function newCommand(alts) {
     if (gpShown() || $id('micHelp')) return false;
@@ -942,14 +937,17 @@
     if (any(either(CHG, EF))) { themeDo(p => 'Effect ' + nextOf(p, 'fx')); return true; }
     if (any(either('(?:auto|oto)', EF))) { themeDo(p => (press(p, '[data-fx="auto"]') ? 'Effect auto' : 'Nayi theme file lagao')); return true; }
     if (any(either(ON, EF))) { themeDo(p => (press(p, '[data-fx="auto"]') ? 'Effect chalu' : 'Nayi theme file lagao')); return true; }
-    const fx = Object.keys(FXN).find(n => any(either(n, EF)));
+    // "neon theme lagao", "holi wala effect laga do": naam ke aas-paas ke shabd hatao
+    const named = list.map(t => t.replace(/\b(?:lagao|laga|lagado|lagade|lagana|dikhao|dikha|chalao|chalu|set|apply|ye|yeh|3d|3 d|three d|thri di|3 di)\b/g, ' ').replace(/\s+/g, ' ').trim());
+    const anyName = re => any(re) || named.some(t => re.test(t));
+    const fx = Object.keys(FXN).find(n => anyName(either(n, EF)));
     if (fx) { themeDo(p => (press(p, '[data-fx="' + FXN[fx] + '"]') ? fx + ' effect' : 'Nayi theme file lagao')); return true; }
 
     // theme
     if (any(either(CHG, TH))) { themeDo(p => 'Theme ' + nextOf(p, 'i')); return true; }
     if (any(either('(?:auto|oto)', TH))) { themeDo(p => (press(p, '[data-m="1"]') ? 'Theme auto' : '')); return true; }
-    const NAMES_T = 'ocean emerald sunset royal rose teal midnight gold coffee slate forest amoled lavender coral indigo wine'.split(' ');
-    const k = NAMES_T.findIndex(n => any(either(n, TH)));
+    const NAMES_T = 'ocean emerald sunset royal rose teal midnight gold coffee slate forest amoled lavender coral indigo wine crystal candy neon maharaja'.split(' ');
+    const k = NAMES_T.findIndex(n => anyName(either(TALT[n] || n, TH)));
     if (k >= 0) { themeDo(p => (press(p, '[data-i="' + k + '"]') ? 'Theme ' + NAMES_T[k] : '')); return true; }
     if (any(new RegExp('^(?:(?:open|show|dikhao) )?(?:theme|themes|theam|theem|effect|effects)(?: (?:kholo|open|dikhao|setting))?$'))) {
       if (!$id('meChip')) say('Theme file nahi mili'); else if (!isOpen('thPop', 'on')) $id('meChip').click();
@@ -1699,6 +1697,312 @@
     home();
   }
 
+  /* ══ notification tabs: search, "ye item", scroll, tick, clear — sirf panel khula ho tab ══ */
+  let tickAuto = false, tickTimer = 0;
+  const P_TICKSEL = { alert: '.notif-row[data-sk]', mov: '.notif-row[data-sk]', phys: '.notif-row.ph-row' };
+  const pWords = x => new Set(x.split(' '));
+  const P_FILL = pWords('kar karo kardo karde do de dena dedo lo le please plz zara jara bhai yaar ab to ok ko ka ki ke me mein par pe se hai ho ji na');
+  const P_CLEAR = pWords('clear klear cler cliar kliyar clar cleer claer clare kleer clia saaf saf saff safe remove rimove remov rimuv hatao hata mitao erase khali');
+  const P_CLEARX = pWords('search box sab sara pura it this isko ise the bar text likha hua wala');
+  const P_THIS = pWords('this is es iss ye yeh isko iska ise same wahi vahi current selected');
+  const P_AGAIN = pWords('new naya nayaa nya nayi next nex another dusra dusri dusre doosra doosri doosre dusara agla agli again agen agein phir fir se dobara');
+  const P_SCROLL = pWords('scroll upar neeche up down thoda thora sa aur more sabse bilkul top bottom end pura poora jao chalo chalte chalao chalu raho karte lagatar continue dheere page hue huye start shuru');
+  const P_TICKF = pWords('tick lagao laga lagado lagate lagata lagake lagaate chalo chalte jao raho hue huye bhi aur and saath sath first pehla pehle wala wali item this is es ye yeh isko ise iske us usko usi scroll neeche niche down upar up start shuru chalu');
+
+  const pNorm = t => clean(roman(t)).split(' ').map(w => FIX[w] || w).join(' ')
+    .replace(/\b(?:serch|sarch|surch|sirch|saarch|searh|find|dhundo|dhoondo|dhundho|khojo)\b/g, 'search')
+    .replace(/\b(?:scrol|skrol|iskrol|scrool|school|screw|sroll|scrall)\b/g, 'scroll')
+    .replace(/\b(?:un tik|antick|untik)\b/g, 'untick')
+    .replace(/\b(?:tik|tic|tikk|ticks|tig|teek|tiq)\b/g, 'tick')
+    .replace(/\b(?:niche|nich|nichy|nechay|nichi)\b/g, 'neeche');
+
+  const pList = () => $id('notifList');
+  const pRows = () => { const sel = P_TICKSEL[activeNotifTab]; return sel ? Array.from(pList().querySelectorAll(sel)).filter(seen) : []; };
+  const pTicked = r => r.classList.contains(activeNotifTab === 'phys' ? 'sel' : 'mv-sel');
+  function pToggle(r) {
+    if (activeNotifTab === 'alert') alTog(r.dataset.sk, r);
+    else if (activeNotifTab === 'mov') movTog(r.dataset.sk, r);
+    else physToggle(r.dataset.sn);
+  }
+  const pInView = r => { const a = r.getBoundingClientRect(), b = pList().getBoundingClientRect(); return a.bottom > b.top + 20 && a.top < b.bottom - 20; };
+  const pFull = () => activeNotifTab === 'phys' && typeof physSel !== 'undefined' && physSel.size >= PH_SEND_MAX;
+
+  // pehla bina-tick wala item (screen par jo dikh raha hai)
+  function tickOne() {
+    if (!P_TICKSEL[activeNotifTab]) return say('Is tab me tick nahi hota');
+    const rows = pRows();
+    if (!rows.length) return say('Tick karne ke liye koi item nahi');
+    const r = rows.find(x => !pTicked(x) && pInView(x)) || rows.find(x => !pTicked(x));
+    if (!r) return say('Sab par tick laga hua hai');
+    if (pFull()) return say('Max ' + PH_SEND_MAX + ' item');
+    pToggle(r);
+    say('Tick ✓');
+  }
+
+  function stopTick() { clearInterval(tickTimer); tickTimer = 0; tickAuto = false; }
+  function tickWhileScroll() {
+    if (!P_TICKSEL[activeNotifTab]) return say('Is tab me tick nahi hota');
+    stopTick();
+    tickAuto = true;
+    const tab = activeNotifTab;
+    const step = () => {
+      // scroll ruka, tab badla ya panel band → tick bhi band
+      if (!auto || !isOpen('notifPanel') || activeNotifTab !== tab) return stopTick();
+      for (const r of pRows()) {
+        if (pTicked(r) || !pInView(r)) continue;
+        if (pFull()) { stopAuto(); stopTick(); return say('Max ' + PH_SEND_MAX + ' item, ruk gaya'); }
+        pToggle(r);
+      }
+    };
+    step();
+    if (tickAuto) tickTimer = setInterval(step, 300);
+  }
+
+  // lagatar scroll; "show more" aaye to khud dabata hai
+  function pScroll(dir) {
+    stopAuto();
+    lastDir = dir;
+    let stuck = 0;
+    auto = setInterval(() => {
+      const el = pList();
+      if (!isOpen('notifPanel')) return stopAuto();
+      const before = el.scrollTop;
+      el.scrollTop = before + dir * 2;
+      if (el.scrollTop !== before) { stuck = 0; return; }
+      const more = dir > 0 && el.querySelector('button[onclick*="movLimit"]');
+      if (more) more.click();
+      else if (++stuck > 40) stopAuto();
+    }, 30);
+  }
+
+  // har tab ka data: kis shabd se kitne item milenge
+  function pCount(q) {
+    const low = q.toLowerCase();
+    const inc = a => a.filter(x => String(x).toLowerCase().includes(low)).length;
+    if (activeNotifTab === 'stock') {
+      const all = getStockNoLocationItems();
+      return typeof matchesNotifSearch === 'function' ? all.filter(i => matchesNotifSearch(i, q)).length : inc(all.map(i => i.name + ' ' + i.sap));
+    }
+    if (activeNotifTab === 'alert') return inc(getStockAlertItems().map(i => i.name + ' ' + i.sap + ' ' + (i.location || '')));
+    if (activeNotifTab === 'mov') return inc(movList.map(m => { const it = movItem(m.sap); return (it ? it.name : m.name) + ' ' + m.sap + ' ' + ((it && it.location) || ''); }));
+    if (activeNotifTab === 'phys') return inc(physList.map(p => p.name + ' ' + p.sap + ' ' + p.loc + ' ' + (p.remark || '')));
+    if (activeNotifTab === 'bin') return inc(binPending.map(p => p.loc + ' ' + p.reason));
+    return 0;
+  }
+
+  function pPut(v) {
+    const el = panelBox();
+    if (!el) return false;
+    el.value = v;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  }
+
+  // bole hue shabdon se sabse sahi search: series SAP → number → poora naam → sahi spelling → ek shabd
+  function tabSearch(texts) {
+    stopAuto(); stopTick();
+    if (!panelBox()) return say('Is tab me search box nahi hai');
+    const hit = voiceSeries(texts, null, true);
+    const cands = [];
+    if (hit && hit.sap) cands.push(hit.sap);
+    else {
+      texts.forEach(t => { const d = digitsOf(t); if (d) cands.push(d); cands.push(t); });
+      const fixed = pick(texts);
+      if (fixed) cands.push(fixed);
+    }
+    // bin tab location se chalta hai: SAP ho to us item ki location
+    if (activeNotifTab === 'bin') cands.slice().forEach(c => {
+      const it = (typeof itemMaster !== 'undefined' ? itemMaster : []).find(i => String(i.sap).trim() === c);
+      if (it && it.location) cands.unshift(String(it.location));
+    });
+    let q = cands.find(c => pCount(c) > 0);
+    if (!q && !(hit && hit.sap)) {
+      // poora vaakya na mile to sabse kam (sabse khaas) result wala shabd
+      const words = cands.join(' ').split(/\s+/).filter(w => w.length > 1 && pCount(w) > 0);
+      words.sort((a, b) => pCount(a) - pCount(b) || b.length - a.length);
+      q = words[0];
+    }
+    const text = q || cands[0];
+    if (!text) return;
+    pPut(text);
+    const n = q ? pCount(q) : 0;
+    // filter (Critical / Fast / Short) ki wajah se chhup raha ho to All
+    if (n) {
+      if (activeNotifTab === 'alert' && alertFilter !== 'all' && !pRows().length) setAlertFilter('all');
+      if (activeNotifTab === 'mov' && movFilter !== 'all' && !pRows().length) setMovFilter('all');
+      if (activeNotifTab === 'phys' && physFilter !== 'all' && !pRows().length) setPhysFilter('all');
+    }
+    pList().scrollTop = 0;
+    say(n ? text + ': ' + n + ' item' : text + ' is tab me nahi mila');
+  }
+
+  // true = panel wala bol tha aur sambhal liya
+  function panelSmart(alts) {
+    if (!isOpen('notifPanel') || gpShown() || $id('micHelp') || isOpen('phSheet') || seen($id('prmList')) || cFind(alts)) return false;
+    const list = alts.slice(0, 3).map(pNorm);
+    const t = list[0];
+    const w = t.split(' ').filter(Boolean);
+    const core = w.filter(x => !P_FILL.has(x));
+
+    if ((auto || tickAuto) && /^(?:(?:scroll|tick) )?(?:ruko|ruk|ruk jao|rukja|ruk ja|roko|rok do|stop|bas|band)(?: (?:karo|scroll|tick))?$/.test(t)) {
+      stopAuto(); stopTick(); say('Ruk gaya'); return true;
+    }
+
+    if (/^(?:ruko|ruk jao|rukja|ruk ja|roko|rok do)(?: karo)?$/.test(t)) return true;   // ruka hua ho to bhi search na bane
+
+    // "clear kar / saaf karo / remove kar": sirf search box khali, list ka kuch nahi hatega
+    if (core.some(x => P_CLEAR.has(x)) && core.every(x => P_CLEAR.has(x) || P_CLEARX.has(x))) {
+      stopAuto(); stopTick();
+      if (pPut('')) say('Search saaf ✓');
+      return true;
+    }
+
+    if (codeTick(alts)) return true;
+
+    if (w.includes('tick') || w.includes('untick')) {
+      const off = w.includes('untick') || w.some(x => P_CLEAR.has(x) || x === 'nikalo');
+      const plainTick = core.every(x => P_TICKF.has(x));
+      if (off && tickAuto) { stopTick(); say('Auto tick band'); return true; }
+      if (!off && plainTick) {
+        const move = core.some(x => /^(?:scroll|lagate|lagata|lagaate|chalte|chalo|raho|hue|huye)$/.test(x));
+        if (move && !auto) pScroll(core.includes('upar') || core.includes('up') ? -1 : 1);
+        if (auto) { tickWhileScroll(); if (tickAuto) say('Tick lagate hue scroll'); }
+        else tickOne();
+        return true;
+      }
+      // "sab tick", "number 3 tick", "bearing tick"
+      return tickRows(t.replace(/\b(?:lagao|laga|lagado|lagade)\b/g, ' ').replace(/\s+/g, ' ').trim());
+    }
+
+    if (w.includes('scroll') && core.every(x => P_SCROLL.has(x))) {
+      const dir = /\b(?:upar|up|top)\b/.test(t) ? -1 : /\b(?:neeche|down|bottom|end)\b/.test(t) ? 1 : lastDir || 1;
+      if (/\b(?:sabse|bilkul|top|bottom|end|pura|poora)\b/.test(t)) { stopAuto(); stopTick(); pList().scrollTop = dir < 0 ? 0 : pList().scrollHeight; }
+      else if (/\b(?:thoda|thora)\b/.test(t)) { stopAuto(); stopTick(); pList().scrollBy({ top: dir * pList().clientHeight * 0.35, behavior: 'smooth' }); }
+      else { const keep = tickAuto; pScroll(dir); if (keep) tickWhileScroll(); }
+      return true;
+    }
+
+    const hasSearch = list.some(x => /\bsearch\b/.test(x));
+    // "search this item", "es item ko search kar"
+    const isThis = x => { const k = x.split(' ').filter(y => !P_FILL.has(y)); return k.includes('search') && k.some(y => P_THIS.has(y)) && k.every(y => y === 'search' || y === 'item' || y === 'wala' || P_THIS.has(y)); };
+    if (list.some(isThis)) {
+      const it = typeof currentItem !== 'undefined' && currentItem;
+      if (!it) { say('Pehle item select karo'); return true; }
+      if (activeNotifTab === 'bin') {
+        if (!it.location) say('Is item ki location nahi hai');
+        else tabSearch([String(it.location)]);
+      } else tabSearch([String(it.sap).trim()]);
+      return true;
+    }
+
+    // "new search", "next search", "dusra search karo 6205", "search bearing", "bearing search"
+    if (hasSearch) {
+      const texts = list.filter(x => /\bsearch\b/.test(x)).map(x => {
+        const k = x.split(' ');
+        const at = k.indexOf('search');
+        // naya/next jaise shabd sirf "search" ke aas-paas se hatao
+        let a = at - 1, b = at + 1;
+        while (a >= 0 && (P_AGAIN.has(k[a]) || P_FILL.has(k[a]))) k[a--] = '';
+        while (b < k.length && (P_AGAIN.has(k[b]) || P_FILL.has(k[b]))) k[b++] = '';
+        k[at] = '';
+        return k.filter(Boolean).join(' ').replace(/(?:\s+(?:karo|kar|do|kardo))+$/, '').replace(/^(?:item|aitem|itam)$|\s+(?:item|aitem)$/g, '').trim();
+      }).filter(Boolean);
+      if (!texts.length) {
+        stopAuto(); stopTick();
+        if (pPut('')) say('Kya search karna hai? Naam ya number bolo');
+        else say('Is tab me search box nahi hai');
+      } else tabSearch(texts);
+      return true;
+    }
+    return false;
+  }
+
+  /* ══ list me SAP code ke aakhri ank bolkar select / tick: "43 wala", "tiyalis code tick" ══ */
+  // number ke aur roop: 'value:shabd,shabd'
+  const HARD = w => w.replace(/aa/g, 'a').replace(/ee/g, 'i').replace(/w/g, 'v').replace(/sh/g, 's').replace(/chh/g, 'ch').replace(/(.)\1+/g, '$1');
+  const HKEY = {};
+  ('21:ikis,ikees,ekkis|22:baees,bayees|23:teyis,teish|24:chobis,chobees|25:pachhis|26:chabis|27:satais,sataees|28:athais,athaees|29:unatis|31:ikatis,ektis,iktis|32:batis|' +
+   '33:tetis,tentis,tetees|34:chautees,chontis,chauntis|35:pentees,pantis|36:chatis|37:sentis,setis|38:artis,adtees|39:unchalis,unatalis|40:chalish|41:ektalis|42:byalis,bealis|' +
+   '43:tetalis,tentalis,taitalis,tirtalis,titalis,tiyalis,tiyalish,tirtalish|44:chavalis,chauvalis,chovalis,chaualis,chavalish|45:pantalis,patalis,pentalish|46:chialis,chiyalis|' +
+   '47:sentalis,setalis|48:artalis|49:unanchas,unchas|51:ikyaavan,ikkyavan|52:bavan|53:trepan,tirepan|54:chovan,chauvan|56:chapan|57:satavan|58:athavan|59:unsath|61:eksath|' +
+   '62:bansath|63:tresath|64:chonsath|65:pensath|67:sarsath,satsath|68:arsath|69:unhatar|71:ikahattar|74:chohattar|75:pichattar|76:chiyattar|77:satahattar|79:unnasi|80:asi|' +
+   '82:beyasi|83:terasi|84:chorasi|85:pichasi|91:ikyanbe|92:banbe|93:tiranbe|94:choranve|95:pichanve|97:satanve|99:ninanve,ninyanbe')
+    .split('|').forEach(g => { const [n, l] = g.split(':'); l.split(',').forEach(w => (HKEY[HARD(w)] = +n)); });
+  Object.keys(BNUM).forEach(w => { if (!(HARD(w) in HKEY)) HKEY[HARD(w)] = BNUM[w]; });
+
+  const CUE = new Set('wala wali wale vala vali vale code kod cod coad koad sap last lost aakhri akhri ending end select selact silect selet tick untick chuno choose chun'.split(' '));
+  const CSTRONG = /\b(?:code|kod|cod|coad|koad|sap|select|selact|silect|selet|tick|untick|chuno|choose|chun)\b/;
+  const CFILL = new Set('karo kar kardo karde de dena dedo ko ka ki ke is isko iska ise ye yeh item items number no me mein par pe hai ho please plz bhai lagao laga lagado lo le this that the ank digit digits ok okay yes wapas hatao nikalo'.split(' '));
+
+  // "43 wala aur 27 select karo" → { codes: ['43','27'], cue }, warna null
+  function codeAsk(text) {
+    const s = pNorm(text).replace(/(\d)(?=[a-z])/g, '$1 ').replace(/\b(?:kar|de|kr) (?:do|de)\b/g, ' ')
+      .replace(/\b(tick|untick|select|wala|karo|lagao|laga) do\b/g, '$1').replace(/\b(wala|wali) one\b/g, '$1');
+    const groups = [[]];
+    let cue = false;
+    for (const w of s.split(' ').filter(Boolean)) {
+      if (/^(?:aur|and|phir|fir)$/.test(w)) { groups.push([]); continue; }
+      if (CUE.has(w)) { cue = true; continue; }
+      if (CFILL.has(w)) continue;
+      if (/^\d+$/.test(w) || w in BNUM || w === 'double' || w === 'triple' || /^(?:hundred|sau|thousand|hazar|hazaar|hajar)$/.test(w)) groups[groups.length - 1].push(w);
+      else if (w === 'ti') groups[groups.length - 1].push('3');
+      else if (HARD(w) in HKEY) groups[groups.length - 1].push(String(HKEY[HARD(w)]));
+      else return null;   // koi aur shabd: ye code wala bol nahi
+    }
+    const codes = groups.filter(g => g.length).map(g => bolDigits(g));
+    return codes.length && codes.every(c => c.length >= 2 && c.length <= 10) ? { codes, cue, strong: CSTRONG.test(s) } : null;
+  }
+  const sapOf = el => { const e = el.querySelector('.dd-sap, .sa-nsap'); return ((e && e.textContent.match(/\d{4,}/)) || [''])[0]; };
+
+  // main / Gate Pass ki khuli list; true = sambhal liya
+  function codePick(alts, inGate) {
+    if ((!inGate && isOpen('notifPanel')) || $id('micHelp') || cFind(alts)) return false;
+    const rows = Array.from(document.querySelectorAll(inGate ? '.gp-dd .dd-item' : '.dd-item[data-i]'))
+      .filter(e => sapOf(e) && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
+    if (!rows.length) return false;
+    // Gate Pass me akela number qty hota hai, isliye wahan "wala / code / select" zaroori
+    const asks = alts.slice(0, 3).map(codeAsk).filter(a => a && a.codes.length === 1 && (a.cue || !inGate || a.codes[0].length >= 5));
+    for (const a of asks) {
+      const hit = rows.filter(r => sapOf(r).endsWith(a.codes[0]));
+      if (hit.length !== 1) continue;
+      if (inGate) hit[0].click(); else { remember(); pickItem(+hit[0].dataset.i); }
+      return true;
+    }
+    for (const a of asks) {
+      const n = rows.filter(r => sapOf(r).endsWith(a.codes[0])).length;
+      if (n > 1) { say(a.codes[0] + ' wale ' + n + ' item hain, ek-do ank aur bolo'); return true; }
+    }
+    if (asks.length && asks[0].strong) { say(asks[0].codes[0] + ' wala code list me nahi hai'); return true; }
+    return false;
+  }
+
+  // notification: code wale item par tick / untick
+  function codeTick(alts) {
+    if (!P_TICKSEL[activeNotifTab]) return false;
+    const list = alts.slice(0, 3);
+    const asks = list.map(codeAsk).filter(a => a && /\b(?:tick|untick|select|selact|silect|selet|chuno|choose|chun)\b/.test(pNorm(list[0])));
+    if (!asks.length) return false;
+    const rows = pRows();
+    const off = /\b(?:untick|hatao|nikalo)\b/.test(pNorm(list[0]));
+    const find = c => rows.filter(r => sapOf(r).endsWith(c));
+    const a = asks.find(x => x.codes.every(c => find(c).length === 1)) || asks[0];
+    const found = a.codes.map(c => ({ c, m: find(c) }));
+    // code na mile to purana tareeka (row number) chale
+    if (found.every(x => !x.m.length) && !/\b(?:code|kod|cod|sap)\b/.test(pNorm(list[0]))) return false;
+    const msg = [];
+    for (const { c, m } of found) {
+      if (m.length !== 1) { msg.push(m.length ? c + ' wale ' + m.length + ' item, aur ank bolo' : c + ' nahi mila'); continue; }
+      if (pTicked(m[0]) === off) {
+        if (!off && pFull()) { msg.push('Max ' + PH_SEND_MAX + ' item'); break; }
+        pToggle(m[0]);
+      }
+      m[0].scrollIntoView({ block: 'nearest' });
+      msg.push(c + (off ? ' untick' : ' tick ✓'));
+    }
+    say(msg.join(', '));
+    return true;
+  }
+
   // ek search box par mic lagao; showList batata hai ki number wali list kahan dikhani hai
   function addMic(box, scan, showList, setup) {
     const btn = document.createElement('button');
@@ -1740,6 +2044,8 @@
 
     function heard(alts) {
       activeRun = heard;
+      if (panelSmart(alts)) return;
+      if (codePick(alts)) return;
       if (bareek(alts)) return;
       if (!cFind(alts)) alts = alts.map(soft);   // sikhaye hue command jaise bole waise hi
       if (samjho(alts, heard, true)) return;
@@ -1825,7 +2131,10 @@
 
     btn.addEventListener('click', () => (live ? stop() : start()));
     scan.addEventListener('click', stop);
-    box.addEventListener('pointerdown', stop);
+    let tapOff = 0;
+    box.addEventListener('pointerdown', () => { if (live) tapOff = Date.now(); stop(); });
+    // abhi chalu tha (ya box par double tap se abhi band hua)
+    stop.wasOn = () => live || Date.now() - tapOff < 1500;
     let resume = false;
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) { resume = live; stop(); }
@@ -2226,10 +2535,10 @@
     // qty ke saath bole jane wale unit (mic jo jo sun sakta hai)
     const QUNIT = UNIT + '|kg|kgs|k g|kay ji|kilo|kilos|kilogram|kilograms|kilo gram|gram|grams|gm|gms|ton|tonne|' +
       'ltr|ltrs|liter|liters|litre|litres|ml|mtr|mtrs|meter|meters|metre|metres|feet|foot|ft|inch|' +
-      'p c s|pc s|pis|pics|knows|nose|noz|no s|unit|units|roll|rolls|bag|bags|box|boxes|drum|drums|packet|packets|pkt|pkts|pair|pairs|jodi|coil|coils|bundle|bundles|dabba|dibba|bori|adad';
+      'p c s|pc s|pis|pics|pcses|peas|nas|noss|nus|nons|nosse|pear|pears|peyar|jode|joda|sets|each|ea|sheet|sheets|patta|patte|kejee|kaji|kejis|kgm|kg s|mtrs s|ltr s|nose|noz|no s|unit|units|roll|rolls|bag|bags|box|boxes|drum|drums|packet|packets|pkt|pkts|pair|pairs|jodi|coil|coils|bundle|bundles|dabba|dibba|bori|adad';
     function qtyOf(text) {
       // decimal (2.5) bachana hai, isliye clean() nahi
-      const t = text.toLowerCase().replace(/₹/g, ' ').replace(/(\d),(?=\d)/g, '$1').replace(/[?!,\-]+|\.(?!\d)/g, ' ')
+      const t = text.toLowerCase().replace(/[’']/g, '').replace(/\bk\.\s*g\.?/g, 'kg').replace(/₹/g, ' ').replace(/(\d),(?=\d)/g, '$1').replace(/[?!,\-]+|\.(?!\d)/g, ' ')
         .replace(/(\d)(?=[a-z])/g, '$1 ').replace(/\s+/g, ' ').trim();
       const w = t.replace(/^(?:(?:only|onli|sirf|bas|total|qty|qt|qnty|quantity|quantiti|qwantity|q t y|cutie)\s+(?:(?:is|hai|me|mein|main)\s+)?)+/, '')
         .replace(new RegExp('(?:\\s+(?:' + QUNIT + '|only|onli|sirf|qty|quantity|ka|ki|ke|kar|karo|kardo|do kar|kar do|likho|likh do|dalo|daal do|bhar do|bharo|rakho|hai))+$'), '')
@@ -2329,6 +2638,7 @@
     };
 
     function handle(alts) {
+      if (codePick(alts, true)) return;
       if (bareek(alts)) return;
       // select / ok: soft() se PEHLE, warna "ok karo" ka "ok" hat jata hai
       if (alts.some(isPick)) {
@@ -2345,7 +2655,7 @@
       if (said.some(t => CANCEL.test(t))) return cancelLast();
       const person = alts.map(a => a.trim().match(PERSON)).find(Boolean);
       if (person) return setPerson(person[1]);
-      if (STOP.test(clean(alts[0]))) return stop();
+      if (STOP.test(clean(alts[0]))) { backToMain = false; return stop(); }
       if (waitName) return setPerson(alts[0]);
       if (samjho(alts, handle)) return;
 
@@ -2465,7 +2775,7 @@
       listen();
     }
     btn.addEventListener('click', () => {
-      if (on) return stop();
+      if (on) { backToMain = false; return stop(); }
       if (!SR) return toast('Is browser me voice search nahi chalta, Chrome me kholo');
       start();
     });
@@ -2484,7 +2794,7 @@
       if (!e.target.closest('.gp-dd,.gp-sr')) DD.style.display = 'none';
     });
     // gate pass khulte hi mic chalu, band hote hi mic band
-    let open = false;
+    let open = false, backToMain = false;
     // auto mic sirf mobile me aur setting on ho tab; warna mic button dabane se
     function sync() {
       const now = gp.classList.contains('show');
@@ -2492,8 +2802,12 @@
       if (now === open) return;
       open = now;
       if (!now) { hist.length = 0; added = []; }
-      if (open) { stopMain(); if (MOBILE && autoOn('gp')) timer = setTimeout(start, 400); }
-      else { off(); pending = last = held = null; waitName = waiting = false; DD.style.display = 'none'; }
+      if (open) { backToMain = !!(stopMain.wasOn && stopMain.wasOn()); stopMain(); if (MOBILE && autoOn('gp')) timer = setTimeout(start, 400); }
+      else { off(); pending = last = held = null; waitName = waiting = false; DD.style.display = 'none';
+        // main search ka mic pehle chalu tha to wapas chalu
+        if (backToMain) setTimeout(() => { if (!gp.classList.contains('show') && !document.hidden) stopMain.start(); }, 400);
+        backToMain = false;
+      }
     }
     new MutationObserver(sync).observe(gp, { attributes: true, attributeFilter: ['class'] });
     sync();
