@@ -755,6 +755,9 @@ const GATE = (() => {
     ['Refresh', 'refresh|reload|taaza|taja|dobara load karo|taaza karo', () => silentRefresh()]
   ];
   const OLD = [
+    ['Store Brain', 'store brain kholo, store brain band, band karo'],
+    ['Admin page', 'open admin, admin page khol, admin band, band karo'],
+    ['Naam se search', 'item ..., material ..., description ... (jaise: material ball valve)'],
     ['Naya search', 'new item, next, another, naya, agla item'], ['Photo', 'photo, view photo, photo dikhao'],
     ['Map', 'map, open map, show location'], ['Sticker jodna', 'make 10 sticker, 5 sticker banao'],
     ['Gate Pass', 'open gate pass, gate pass banao'], ['Mic band', 'stop, mic band, bas'],
@@ -1470,10 +1473,106 @@ const GATE = (() => {
     return false;
   }
 
+  /* ══ STORE BRAIN: kholna, band karna (din me apne aap aane wala bhi) ══ */
+  const SBW = '(?:(?:store|stor|stoor|stores|story|star|istore|istor|estore)\\s*(?:brain|bren|brein|brayn|brand|bran|brian|bryan|brayan|brine|drain|train)|स्टोर\\s*ब्रेन|brains?|brane|bren|brenn|brein|breen|brayn|braen|bran|brian|bryan|barain|birain|vrain|prain|ब्रेन)';
+  const SB_OPEN = '(?:open|opan|opun|oppen|opn|opon|oepn|oben|oppan|upen|upan|oven|ओपन|खोलो|दिखाओ|show|view|kholo|khol|khol do|khol de|dikhao|dikha|chalu|chalao|start|par chalo|pe chalo|me jao|karo|kar do|do|wala|page|screen|app)';
+  const SB_SHUT = '(?:close|klose|cloj|clos|klos|band|bandh|bund|exit|back|bahar|hatao|hata do|cancel)';
+  const SB_TAIL = '(?:\\s+(?:karo|kar|kardo|karde|kar do|do|de|jao|ho|page|screen|popup|wala|ko))*';
+  const SB_O = new RegExp('^(?:' + SB_OPEN + '\\s+)*' + SBW + '(?:\\s+' + SB_OPEN + ')*$');
+  const SB_C = new RegExp('^(?:' + SB_SHUT + SB_TAIL + '\\s+' + SBW + SB_TAIL + '|' + SBW + SB_TAIL + '\\s+' + SB_SHUT + SB_TAIL + ')$');
+  const SB_ANYC = new RegExp('^(?:(?:isko|ise|ye|yeh|this|popup|screen|page) )?' + SB_SHUT + '(?:\\s+(?:karo|kar|kardo|do|de|it|this|popup|screen|page|jao))*$');
+  const SB_NAME = /store[\s_-]*brain|स्टोर\s*ब्रेन/i;
+  const sbTag = e => [e.id, e.getAttribute('class'), e.title, e.getAttribute('aria-label')].join(' ');
+  // khula hua STORE BRAIN popup / page
+  function brainBox() {
+    const big = Array.from(document.body.querySelectorAll('*')).filter(e => {
+      if (/^mic/.test(e.id) || !SB_NAME.test(sbTag(e) + ' ' + e.textContent)) return false;
+      const c = getComputedStyle(e);
+      if (c.position !== 'fixed' || c.display === 'none' || c.visibility === 'hidden' || c.opacity === '0') return false;
+      const r = e.getBoundingClientRect();
+      return r.width >= innerWidth * 0.5 && r.height >= innerHeight * 0.25 && r.top < innerHeight && r.bottom > 0 && r.left < innerWidth && r.right > 0;
+    });
+    return big[big.length - 1] || null;
+  }
+  const brainOnTop = b => {
+    const e = document.elementFromPoint && document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+    return !e || b.contains(e);
+  };
+  function brainClose(b, name = 'Store Brain') {
+    const list = Array.from(b.querySelectorAll('button,a,[onclick],[role=button],input[type=button],[class*=close]')).filter(shown);
+    const text = e => String(e.textContent || e.value || '').trim();
+    const el = list.find(e => /^[✕✖✗❌×xX]$/.test(text(e))) ||
+      list.find(e => /close|dismiss|(?:^|[\s_-])(?:cls|x)(?:$|[\s_-])/i.test(sbTag(e) + ' ' + (e.getAttribute('onclick') || ''))) ||
+      list.find(e => /^(?:[✕✖×]\s*)?(?:close|band karo|band|back|‹ ?back|← ?back|wapas|ok|okay|got it|theek hai|thik hai|skip|later|baad me|dismiss)$/i.test(text(e)));
+    if (!el) return say(name + ' ka close button nahi mila');
+    el.click();
+    say(name + ' band');
+  }
+  function brainOpen() {
+    const all = Array.from(document.querySelectorAll('button,a,[onclick],[role=button]'))
+      .filter(e => !e.closest('#micHelp,#micRec') && SB_NAME.test(sbTag(e) + ' ' + e.textContent + ' ' + (e.getAttribute('onclick') || '')));
+    const el = all.find(shown) || all[0];
+    if (!el) return say('Store Brain ka button nahi mila');
+    el.click();
+    say('Store Brain');
+  }
+  // true = Store Brain wala bol tha (ya popup band kiya)
+  function brainCmd(alts) {
+    const list = alts.slice(0, 3).map(clean);
+    const box = brainBox();
+    if (list.some(t => SB_C.test(t))) { if (box) brainClose(box); else say('Store Brain khula nahi hai'); return true; }
+    if (box && brainOnTop(box) && list.some(t => SB_ANYC.test(t))) { brainClose(box); return true; }
+    if (list.some(t => SB_O.test(t))) { if (box) say('Store Brain khula hai'); else brainOpen(); return true; }
+    return false;
+  }
+
+  /* ══ Admin page: kholna aur band karna ══ */
+  const ADW = '(?:(?:admin|admins|admine|addmin|aadmin|edmin|admn|atmin|admen|ad min|add min|ad men|edman|एडमिन|ऐडमिन)(?:\\s+(?:page|pej|peg|pez|panel|pannel|penal|पेज|पैनल))?)';
+  const AD_O = new RegExp('^(?:' + SB_OPEN + '\\s+)*' + ADW + '(?:\\s+' + SB_OPEN + ')*$');
+  const AD_C = new RegExp('^(?:' + SB_SHUT + SB_TAIL + '\\s+' + ADW + SB_TAIL + '|' + ADW + SB_TAIL + '\\s+' + SB_SHUT + SB_TAIL + ')$');
+  const onAdminUrl = () => /admin/i.test(location.pathname + location.hash);
+  function adminBox() {
+    const big = Array.from(document.body.querySelectorAll('*')).filter(e => {
+      if (/^mic/.test(e.id)) return false;
+      const c = getComputedStyle(e);
+      if (c.position !== 'fixed' || c.display === 'none' || c.visibility === 'hidden' || c.opacity === '0') return false;
+      // naam id / class me ho ya heading me
+      const head = e.querySelector('h1,h2,h3,h4,[class*=title],[class*=head]');
+      if (!/admin/i.test(sbTag(e) + ' ' + (head ? head.textContent : ''))) return false;
+      const r = e.getBoundingClientRect();
+      return r.width >= innerWidth * 0.5 && r.height >= innerHeight * 0.25 && r.top < innerHeight && r.bottom > 0 && r.left < innerWidth && r.right > 0;
+    });
+    return big[big.length - 1] || null;
+  }
+  function adminOpen() {
+    const all = Array.from(document.querySelectorAll('button,a,[onclick],[role=button]'))
+      .filter(e => !e.closest('#micHelp,#micRec') && /admin/i.test(sbTag(e) + ' ' + e.textContent + ' ' + (e.getAttribute('onclick') || '') + ' ' + (e.getAttribute('href') || '')) &&
+        !/logout|log out|close|delete|remove|save/i.test(sbTag(e) + ' ' + e.textContent));
+    const el = all.find(shown) || all[0];
+    if (!el) return say('Admin page ka button nahi mila');
+    el.click();
+    say('Admin page');
+  }
+  // true = admin wala bol tha
+  function adminCmd(alts) {
+    const list = alts.slice(0, 3).map(clean);
+    const box = adminBox();
+    const named = list.some(t => AD_C.test(t));
+    if (named || ((box ? brainOnTop(box) : onAdminUrl()) && list.some(t => SB_ANYC.test(t)))) {
+      if (box) brainClose(box, 'Admin page');
+      else if (onAdminUrl()) history.back();
+      else say('Admin page khula nahi hai');
+      return true;
+    }
+    if (list.some(t => AD_O.test(t))) { if (box || onAdminUrl()) say('Admin page khula hai'); else adminOpen(); return true; }
+    return false;
+  }
+
   function uiCommand(alts) {
     try {
       const mine = !taught && !gpShown() && !$id('micHelp') && cFind(alts);
       if (mine) { cRun(mine); return true; }
+      if (!$id('micHelp') && (brainCmd(alts) || adminCmd(alts))) return true;
       if (downloadCmd(alts)) return true;
       alts = alts.map(a => a.replace(DLRE, 'download'));   // "open dowlod" bhi chale
       if (newCommand(alts)) return true;
@@ -2469,6 +2568,35 @@ const GATE = (() => {
     return true;
   }
 
+  /* ══ code word: "description / material / item ..." → uske baad wala naam search ══ */
+  // false karoge to bina code word ke bhi naam search box me bharega (purana tareeka)
+  const NEED_KEY = true;
+  const DKEY = new RegExp('^(?:(?:ok|okay|bhai|please|plz|zara|ab|accha|search|serch|sarch|find|new|naya|next|add)\\s+)*(?:' +
+    // description
+    'd[aei]s+[ck]?r[iey]*p[a-z]*|descrip[a-z]*|discrip[a-z]*|discretion|decryption|prescription|desc|the script(?:ion)?|डिस्क्रिप्शन|' +
+    // material ("metal" nahi)
+    'm[aei]{0,2}t[aei]{0,2}r[aeiy]{0,3}ls?|मटेरियल|मैटेरियल|मटीरियल|' +
+    // item
+    'items?|itam|itum|item s|iten|aitem|aitam|aytem|eitem|i tem|atom|आइटम|आईटम' +
+    ')(?![a-z])\\s*(.*)$');
+  const DONLY = /^(?:name|naam|nam|batao|bata|dikhao|save|tick|untick|select|chuno|focus|code|number|no|update|location|stock|search|kya|hai|add|jodo|banao|form|kholo|delete|remove|hatao|clear|wala|wali|karo|kar|do|map|photo|list|cancel|\d{1,2})$/;
+  const isCmd = a => !!(match(MAIN, [a]) || match(UI, [a]) || oldCommand([a]));
+  // null = code word nahi; [] = sirf code word bola; [naam...] = ye search karo
+  function descAsk(alts) {
+    if (cFind(alts) || isCmd(alts[0])) return null;   // app ke apne command pehle
+    if (!alts.slice(0, 3).some(a => DKEY.test(clean(a)))) return null;
+    const rest = alts.map(a => clean(a).match(DKEY)).filter(Boolean).map(m => m[1]
+      .replace(/^(?:(?:ka|ke|ki)\s+)?(?:(?:name|naam|nam)(?:\s+|$))?(?:(?:hai|is)\s+)?/, '')
+      .replace(/(?:\s+(?:search|serch|sarch))?(?:\s+(?:karo|kar do|kardo|dikhao|dikha do))*$/, '').trim());
+    if (rest[0] && rest[0].split(' ').every(w => DONLY.test(w))) return null;   // "item save", "item 3 tick"
+    return rest.filter(Boolean);
+  }
+  // master me kuch mile tabhi box me bharo
+  function descText(texts) {
+    const t = pick(texts), d = data();
+    return t && t.split(' ').some(w => d.rows.some(r => has(r, w))) ? t : '';
+  }
+
   // ek search box par mic lagao; showList batata hai ki number wali list kahan dikhani hai
   function addMic(box, scan, showList, setup) {
     const btn = document.createElement('button');
@@ -2479,7 +2607,7 @@ const GATE = (() => {
     scan.parentNode.insertBefore(btn, scan);
 
     const hint = box.placeholder;
-    let rec = null, held = null;
+    let rec = null, held = null, descTill = 0;
     // scanner jaisa: mic chalu rehta hai, itni der kuch kaam ka na bolo to khud band
     const IDLE_MS = 15000;
     let live = false, locked = false, idle = 0, again = 0, lastSound = 0;
@@ -2516,6 +2644,9 @@ const GATE = (() => {
       if (panelSmart(alts)) return;
       if (codePick(alts)) return;
       if (bareek(alts)) return;
+      let desc = descAsk(alts);
+      if (!desc && Date.now() < descTill && !cFind(alts) && !isCmd(alts[0]) && !STOP.test(clean(alts[0]))) desc = alts;
+      if (desc) return descSearch(desc);
       if (!cFind(alts)) alts = alts.map(soft);   // sikhaye hue command jaise bole waise hi
       if (samjho(alts, heard, true)) return;
       if (uiCommand(alts)) return;
@@ -2540,7 +2671,7 @@ const GATE = (() => {
         locked = false;
         held = null;
         if (mapOpen) closeMap();
-        if (!alts.length) { type(''); return say('Item ka naam ya number bolo'); }
+        if (!alts.length) { type(''); descTill = Date.now() + 12000; return say('Item ka naam ya number bolo'); }
       }
 
       const hit = voiceSeries(alts, held);
@@ -2548,12 +2679,31 @@ const GATE = (() => {
       if (hit && hit.wait) { arm(); held = { code: hit.wait, at: Date.now() }; return say('Series ' + hit.wait + ', number bolo'); }
       if (hit) { arm(); locked = true; return openSap(hit, ui); }
       if (numberSearch(alts, ui)) { arm(); locked = true; return; }
+      // bina code word ke sirf number / part code (jisme ank ho) ya "naya ..." hi search hoga
+      if (NEED_KEY && !fresh && !/\d/.test(alts[0] || '')) return say('Naam se dhundne ke liye "item", "material" ya "description" bolo');
       const text = pick(alts);
       if (!text) return;
       type(text);
       locked = text.split(' ').some(t => data().rows.some(r => has(r, t)));
       if (locked) arm();
       say(locked ? 'Suna: ' + alts[0] + (text !== alts[0].toLowerCase() ? ' → ' + text : '') : alts[0] + ' samajh nahi aaya');
+    }
+
+    function descSearch(texts) {
+      held = null;
+      if (!texts.length) { descTill = Date.now() + 12000; return say('Naam bolo'); }
+      descTill = 0;
+      remember();
+      const map = document.getElementById('mpBack');
+      if (map && map.classList.contains('open')) closeMap();
+      const hit = voiceSeries(texts, null, true);
+      if (hit && hit.sap) { locked = true; return openSap(hit, ui); }
+      if (numberSearch(texts, ui)) { locked = true; return; }
+      const text = descText(texts);
+      if (!text) return say(texts[0] + ' master me nahi mila');
+      type(text);
+      locked = true;
+      say('Search: ' + text);
     }
 
     let netFail = 0;
@@ -3111,6 +3261,33 @@ const GATE = (() => {
       return w.some(x => PICKW.test(x)) && w.every(x => PICKW.test(x) || PICKF.test(x));
     };
 
+    let descTill = 0;
+    function descSearch(texts) {
+      held = null;
+      if (!texts.length) { descTill = Date.now() + 12000; waiting = true; set(Q, '', 'input'); return say('Naam bolo'); }
+      descTill = 0;
+      // saath me boli qty / From / To bhi lagegi
+      const all = texts.map(asLocation).map(parse);
+      const weight = v => (v.qty != null) + !!v.from + !!v.to;
+      const v = all.reduce((a, b) => (weight(b) > weight(a) ? b : a));
+      const extra = {};
+      if (v.qty != null) extra.qty = v.qty;
+      if (v.from) extra.from = v.from;
+      if (v.to) extra.to = v.to;
+      const names = all.map(x => x.item).filter(Boolean);
+      if (!names.length) { if (weight(v)) setExtra(extra); return; }
+      waiting = true;
+      search(() => {
+        const hit = voiceSeries(names, null, true);
+        if (hit && hit.sap) return openSap(hit, ui);
+        if (numberSearch(names, ui)) return;
+        const t = descText(names);
+        if (t) { set(Q, t, 'input'); say('Search: ' + t); }
+        else say(names[0] + ' master me nahi mila');
+      }, extra);
+      waiting = false;   // agli unchahi baat search me na bhare
+    }
+
     function handle(alts) {
       if (GATE.hear(alts)) return;
       if (MICOFF.test(clean(alts[0]))) backToMain = false;
@@ -3120,6 +3297,9 @@ const GATE = (() => {
       if (formMode(alts)) return;
       if (codePick(alts, true)) return;
       if (bareek(alts)) return;
+      let desc = descAsk(alts);
+      if (!desc && Date.now() < descTill && !cFind(alts) && !isCmd(alts[0]) && !STOP.test(clean(alts[0]))) desc = alts;
+      if (desc) return descSearch(desc);
       // select / ok: soft() se PEHLE, warna "ok karo" ka "ok" hat jata hai
       if (alts.some(isPick)) {
         const list = listOpen() ? results() : [];
@@ -3147,6 +3327,8 @@ const GATE = (() => {
         set(Q, '', 'input');
         if (!alts.length) return say('Item ka naam ya number bolo');
       }
+      // "naya" bol chuke ho to agla bol naam hi hai
+      const named = fresh || waiting;
       // form khali ho, "naya" bola ho ya list khuli ho tabhi item search
       const allowed = waiting || !rows().length || listOpen() || !!held;
       const blocked = () => say('Naya item ke liye "naya" ya "add new" bolo');
@@ -3185,6 +3367,7 @@ const GATE = (() => {
       const texts = all.map(x => x.item).filter(Boolean);
       search(() => {
         if (numberSearch(texts, ui)) return;
+        if (NEED_KEY && !named && !/\d/.test(alts[0] || '')) return say('Naam se dhundne ke liye "item", "material" ya "description" bolo');
         const t = pick(texts);
         if (t) { set(Q, t, 'input'); say('Suna: ' + alts[0]); }
       }, extra);
