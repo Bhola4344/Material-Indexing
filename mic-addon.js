@@ -26,9 +26,9 @@
 
 /* ══ SAFETY GATE: awaaz se hone wala har save / delete pehle "OK / Yes" maangega ══ */
 const GATE = (() => {
-  const YES = /^(?:ok|okay|okey|okk|o k|yes|ओके|ओक|यस)$/;
+  const YES = /^(?:(?:ok|okay|okey|okk|o k|yes|yas|haan|han|ji|ओके|ओक|यस|हाँ|हां)(?: |$))+$/;
   const NO = /^(?:no|nahi|nahin|cancel|mat karo|rehne do|नहीं|कैंसल)$/;
-  let wait = null, pass = false, lastVoice = 0, lastTouch = 0;
+  let wait = null, pass = false, lastVoice = 0, lastTouch = 0, cancelled = 0;
   ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, e => { if (e.isTrusted) { lastTouch = Date.now(); wait = null; } }, true));
   const byVoice = () => !pass && lastVoice > lastTouch;
   // jis item par poocha tha, haan bolte waqt wahi item hona chahiye
@@ -39,22 +39,29 @@ const GATE = (() => {
     if (wait && wait.open) { wait.fns.push(fn); return true; }   // ek hi command ke kai kaam = ek hi sawaal
     const w = wait = { fns: [fn], till: Date.now() + 15000, at: where(), open: true };
     setTimeout(() => { w.open = false; }, 0);
-    voice(label + '? OK ya Yes bolo');
+    voice(label + '?');                 // "Yes" bolkar nahi, warna mic apni awaaz ko haan samajh lega
+    say(label + '? OK ya Yes bolo');
     return true;
   }
+  const norm = a => String(a).toLowerCase().replace(/[.?!,।]+/g, ' ').replace(/\s+/g, ' ').trim();
+  // pehle 3 andaazon me haan ho (aur pehla "nahi" na ho)
+  const isYes = alts => !NO.test(norm(alts[0])) && alts.slice(0, 3).some(a => YES.test(norm(a)));
+  const answering = alts => !!wait && (isYes(alts) || NO.test(norm(alts[0])));
+
   // true = baat jawab thi, aage mat bhejo
   function hear(alts) {
     lastVoice = Date.now();
     if (!wait) return false;
-    const w = wait, t = String(alts[0]).toLowerCase().replace(/[.?!,।]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const w = wait, t = norm(alts[0]);
     wait = null;
     if (Date.now() > w.till) return false;
-    if (YES.test(t)) {
+    if (isYes(alts)) {
       if (where() !== w.at) { voice('Item badal gaya, isliye kuch nahi kiya'); return true; }
       pass = true;
       try { w.fns.forEach(f => f()); } finally { pass = false; }
       return true;
     }
+    cancelled++;
     voice('Cancel kiya, kuch save ya delete nahi hua');
     return NO.test(t);   // koi aur command ho to wo chalne do
   }
@@ -90,7 +97,7 @@ const GATE = (() => {
     ask(what, () => { if (b.isConnected) b.click(); else voice('List badal gayi, dobara bolo'); });
   }, true);
 
-  return { ask, hear, byVoice };
+  return { ask, hear, byVoice, answering, waiting: () => !!wait && Date.now() < wait.till, cancels: () => cancelled };
 })();
 
   const style = document.createElement('style');
@@ -708,7 +715,7 @@ const GATE = (() => {
 
   const UI = [   // ye Gate Pass me bhi chalte hain
     ['Command list', 'command dikhao|command|command list|command open|open command|dikhao command|help|help dikhao|kya bol sakta hu|kya bol sakte hai|kya kya bol sakte hai|kaise bolu|madad|command batao', () => showHelp()],
-    ['Screen band', 'band|close|back|go back|piche|peeche|piche jao|popup band|command band|list band|close command|band command|band karo|bahar aao|wapas jao|ise band karo|isko band karo', () => closeTop()]
+    ['Screen band', 'band|close|back|go back|piche|peeche|piche jao|popup band|list band|close command|band command|band karo|bahar aao|wapas jao|ise band karo|isko band karo', () => closeTop()]
   ];
   const MAIN = [
     ['Box khali', 'clear|clear search|erase|saaf|mitao|khali|search hatao|box khali karo|sab saaf karo|search saaf karo', () => { remember(); clearSearch(); return 'unlock'; }],
@@ -853,11 +860,20 @@ const GATE = (() => {
     return false;
   }
 
+  // sirf kaam wale shabd (scroll kar, tick kar, select kar...) kabhi search me nahi jate
+  const ACT = /^(?:scroll|scrol|skrol|iskrol|sroll|tick|tik|tic|untick|select|selact|silect|selet|slect|selekt|chuno|send|seand|bhej|bhejo|save|transfer|print|download|delete|remove|clear|saaf|upar|uper|neeche|niche|nichi|up|down|ruko|ruk|roko|rok|stop|bas|band|close|back|kholo|khol|open|yes|ok|okay|cancel|submit|whatsapp|pr|undo)$/;
+  const ACTF = /^(?:kar|karo|kardo|karde|kr|do|de|dena|lo|le|ko|ka|ki|ke|se|me|mein|par|pe|hai|ho|ja|jao|rakho|thoda|thora|aur|more|sab|sabse|sara|saare|bilkul|pura|poora|top|bottom|end|isko|iska|ise|is|esko|ye|yeh|this|it|all|item|items|wala|wali|number|raho|karte|lagatar|lagao|laga|bana|banao|bhai|please|plz|ab|to|na|mat|form|list|\d{1,3}|ek|teen|char|chaar|paanch|one|two|three|four|five)$/;
+  function onlyAction(alts) {
+    const w = clean(roman(alts[0] || '')).split(' ').filter(Boolean);
+    return w.some(x => ACT.test(x)) && w.every(x => ACT.test(x) || ACTF.test(x));
+  }
+
   // notification tab khula ho aur koi command na ho → usi tab me search
   function panelFallback(alts) {
     if (!isOpen('notifPanel') || gpShown() || $id('micHelp')) return false;
     if (!noAI && meaning(clean(roman(alts[0])), true).length) return false;   // search nahi, command hai
     if (STOP.test(clean(alts[0])) || UI.some(c => c === match(UI, alts)) || command(alts)) return false;
+    if (onlyAction(alts)) { say('"' + alts[0] + '" yahan nahi chala'); return true; }
     const texts = alts.slice(0, 3).map(plain).filter(Boolean);
     if (!texts.length) return false;
     tabSearch(texts);
@@ -1434,8 +1450,8 @@ const GATE = (() => {
     if (isOpen('notifPanel') && !isOpen('gpOv', 'show')) {
       if (tickRows(t)) return true;
       const tabNow = typeof activeNotifTab !== 'undefined' ? activeNotifTab : '';
-      if (/^(?:pr|p r)\s*(?:banao|bana do|banana|banado|make)$|^make pr$/.test(t) && (tabNow === 'alert' || tabNow === 'mov')) { tabNow === 'alert' ? alMakePR() : movMakePR(); return true; }
-      if (/^(?:transfer|gate pass me (?:dalo|daalo|add karo))(?:\s+(?:karo|kar do|me dalo|me daalo))?$/.test(t) && (tabNow === 'alert' || tabNow === 'mov')) { tabNow === 'alert' ? alTransfer() : movTransfer(); return true; }
+      if (/^(?:(?:isko|inko|iska|inka|ab) )?(?:(?:pr|p r|pi aar) (?:bana|banao|banaa|banado|banade|banana|make)(?: (?:do|de|hai))?|make (?:a )?pr)$/.test(t) && (tabNow === 'alert' || tabNow === 'mov')) { tabNow === 'alert' ? alMakePR() : movMakePR(); return true; }
+      if (/^(?:(?:isko|inko|iska|inka|ab) )?(?:(?:transfer|transfar|tranfer)(?: (?:karo|kar|kardo|karde|karna|hai|bana|banao|banado|banade|do|de|me|dalo|daalo))*|gate pass me (?:dalo|daalo|daal do|add karo))$/.test(t) && (tabNow === 'alert' || tabNow === 'mov')) { tabNow === 'alert' ? alTransfer() : movTransfer(); return true; }
     }
     if (seen($id('prmList'))) {
       const m = t.match(/^(?:number\s+)?(\d{1,2})\s+(?:me|ki|ka|number)\s+(?:quantity\s+|qty\s+)?(\d+(?:\.\d+)?)(?:\s+(?:karo|kar do))?$/);
@@ -1676,14 +1692,142 @@ const GATE = (() => {
   const CTX = { form: 'Stock form', gate: 'Gate Pass', map: 'Map', notif: 'Notification', main: 'Main screen' };
   let lastSaid = null;
 
+  /* ══ record: "sikho" → haath se kaam karo → "itna hi / yaad rakhna" → command form ══ */
+  let recSteps = null, recCtx = '';
+  const DONEW = /^(?:bas|itna|etna|utna|hi|ho|gaya|gya|hogaya|hogya|ise|ese|isko|esko|ye|yeh|ab|learning|save|seve|yaad|yad|yadd|kar|karo|karlo|kardo|rakh|rakho|rakhna|rakhlo|lo|le|do|de)$/;
+  const isDone = t => t.split(' ').every(w => DONEW.test(w)) && /(?:itna|etna|utna) hi|ho ?g(?:a)?ya|ya+d+ (?:rakh|kar)|learning save|(?:ise|ese|isko|esko) (?:save|yaad|yad)/.test(t);
+  const MICOFF = /^(?:(?:mic|mike|maik|mick|mik|command|commands|voice|awaaz|sunna) (?:ko )?(?:stop|band|bandh|bund|off|of|close|klose)|(?:stop|close|klose|off|band) (?:the )?(?:mic|mike|maik|voice|listening))(?: (?:kar|karo|kardo|karde|kr|do|de|ho|ja|jao|hojao))*$/;
+  let gpStart = null, gpOff = null;
+  const gpUp = () => !!document.querySelector('#gpOv.show');
+  const micBack = () => setTimeout(() => { if (gpUp() && gpStart) gpStart(); else stopMain.start(); }, 300);
+  const micAllOff = () => { stopMain(); if (gpOff) gpOff(); };
+
+  // recording ke dauran neeche wala card
+  const recCss = document.createElement('style');
+  recCss.textContent = '#micRec{position:fixed;right:10px;top:calc(10px + env(safe-area-inset-top,0px));z-index:2147483646;display:flex;align-items:center;gap:5px;padding:5px;background:linear-gradient(135deg,#4f46e5,#9333ea);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:30px;box-shadow:0 8px 22px rgba(79,70,229,.45);font-family:Inter,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;cursor:move}' +
+    '#micRec .h{display:flex;align-items:center;gap:6px;padding:0 6px 0 8px;height:36px;font-size:13px;font-weight:700}#micRec .h i{width:9px;height:9px;border-radius:50%;background:#fde047;animation:micRecP 1.2s infinite}' +
+    '#micRec button{border:0;height:36px;min-width:36px;border-radius:20px;background:rgba(255,255,255,.18);color:#fff;font:600 13px Inter,sans-serif;touch-action:none;cursor:pointer}#micRec .go{padding:0 14px;background:#22c55e;color:#052e16}@keyframes micRecP{50%{opacity:.25}}';
+  document.head.appendChild(recCss);
+  const recBarOff = () => { const b = document.getElementById('micRec'); if (b) b.remove(); };
+  const recCount = () => { const n = document.querySelector('#micRec .h span'); if (n && recSteps) n.textContent = recSteps.length; };
+  function recFinish() {
+    const steps = recSteps;
+    if (!steps) return;
+    if (!steps.length) return say('Abhi koi kaam record nahi hua');
+    recSteps = null;
+    recBarOff();
+    micAllOff();
+    showHelp({ macro: { name: '', phrases: [], acts: [{ t: 'macro', v: JSON.stringify(steps) }] } });
+  }
+  function recCancel() { recSteps = null; recBarOff(); say('Learning cancel'); }
+  function recStart() {
+    recSteps = [];
+    recCtx = ctxNow();
+    recBarOff();
+    const bar = document.createElement('div');
+    bar.id = 'micRec';
+    bar.innerHTML = '<div class="h" title="Pakad kar khiskao"><i></i><span>0</span></div><button type="button" class="go">✓ Save</button>' +
+      '<button type="button" data-r="word" aria-label="Sirf shabd sikhao">Aa</button><button type="button" data-r="no" aria-label="Cancel">✕</button>';
+    // pill ko kahin se bhi pakad kar khiskao; jagah yaad rehti hai
+    let from = null, dragged = false;
+    const place = (x, y) => {
+      const keep = (v, max) => Math.max(4, Math.min(v, max - 4)) + 'px';
+      bar.style.left = keep(x, innerWidth - bar.offsetWidth);
+      bar.style.top = keep(y, innerHeight - bar.offsetHeight);
+      bar.style.right = 'auto';
+    };
+    bar.addEventListener('pointerdown', e => {
+      const r = bar.getBoundingClientRect();
+      from = { x: e.clientX, y: e.clientY, left: r.left, top: r.top };
+      dragged = false;
+    });
+    bar.addEventListener('pointermove', e => {
+      if (!from) return;
+      const dx = e.clientX - from.x, dy = e.clientY - from.y;
+      if (!dragged && Math.hypot(dx, dy) < 8) return;   // chhota hilna = tap
+      if (!dragged) { dragged = true; bar.setPointerCapture(e.pointerId); }
+      place(from.left + dx, from.top + dy);
+    });
+    const drop = () => {
+      from = null;
+      if (dragged) try { localStorage.setItem('micRecPos', JSON.stringify([parseFloat(bar.style.left), parseFloat(bar.style.top)])); } catch (e) {}
+    };
+    bar.addEventListener('pointerup', drop);
+    bar.addEventListener('pointercancel', drop);
+    // khiskane ke baad button apne aap na dabe
+    bar.addEventListener('click', e => { if (dragged && e.isTrusted) { e.stopImmediatePropagation(); dragged = false; } }, true);
+    bar.addEventListener('pointerdown', e => e.stopPropagation());
+    bar.addEventListener('click', e => {
+      e.stopPropagation();
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.classList.contains('go')) recFinish();
+      else if (b.dataset.r === 'no') recCancel();
+      else { recSteps = null; recBarOff(); micAllOff(); showHelp(lastSaid || { text: '', ctx: ctxNow() }); }
+    });
+    document.body.appendChild(bar);
+    try { const p = JSON.parse(localStorage.getItem('micRecPos')); if (p) place(p[0], p[1]); } catch (e) {}
+    voice('Ab haath se kaam karo');
+  }
+  const txt = el => String(el.textContent || '').replace(/\d+/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  function pathOf(el) {
+    const parts = [];
+    for (; el && el !== document.body; el = el.parentElement) {
+      if (el.id) { parts.unshift('#' + CSS.escape(el.id)); return parts.join('>'); }
+      const same = Array.from(el.parentElement.children).filter(x => x.tagName === el.tagName);
+      parts.unshift(el.tagName.toLowerCase() + ':nth-of-type(' + (same.indexOf(el) + 1) + ')');
+    }
+    return 'body>' + parts.join('>');
+  }
+  function record(e) {
+    if (!recSteps || !e.isTrusted || !e.target.closest || e.target.closest('#micBtn,.gp-mic,#micHelp,#micRec')) return;
+    let el = e.target;
+    const field = el.matches('textarea,select,input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit])');
+    if (e.type === 'click') {
+      if (field || (el.closest('label') && el.closest('label').control && el !== el.closest('label').control)) return;
+      el = el.closest('button,a,input,[onclick],[role=button],[role=switch]') || el;
+      recSteps.push({ s: pathOf(el), t: el.id ? '' : txt(el) });
+    } else if (field) {
+      const step = { s: pathOf(el), v: el.value }, last = recSteps[recSteps.length - 1];
+      if (last && last.s === step.s && 'v' in last) last.v = step.v; else recSteps.push(step);
+    }
+  }
+  ['click', 'input', 'change'].forEach(ev => document.addEventListener(ev, e => { record(e); recCount(); }, true));
+  function findStep(x) {
+    let el = document.querySelector(x.s);
+    if (x.t && (!el || txt(el) !== x.t)) {
+      const tag = x.s.split('>').pop().replace(/[:#].*$/, '') || '*';
+      el = Array.from(document.querySelectorAll(tag)).find(y => shown(y) && txt(y) === x.t) || null;
+    }
+    return el && shown(el) ? el : null;
+  }
+  function replay(steps) {
+    let i = 0, tries = 0;
+    const no = GATE.cancels();
+    const next = () => {
+      if (i >= steps.length) return;
+      if (GATE.cancels() !== no) return say('Baaki kaam rok diya');
+      if (GATE.waiting()) return setTimeout(next, 500);   // "yes" ka intezaar
+      const x = steps[i], el = findStep(x);
+      if (!el) return ++tries > 10 ? say('Step ' + (i + 1) + ' nahi mila, ruk gaya') : setTimeout(next, 400);
+      if ('v' in x) { el.value = x.v; ['input', 'change'].forEach(n => el.dispatchEvent(new Event(n, { bubbles: true }))); }
+      else el.click();
+      i++; tries = 0;
+      setTimeout(next, 900);
+    };
+    next();
+  }
+
   // true = learning se judi baat thi
   function learnHear(alts, stopMic) {
     if (taught || $id('micHelp')) return false;
     const said = alts.slice(0, 3).map(clean);
+    if (MICOFF.test(said[0])) { stopMic(); say('Mic band'); return true; }
+    if (recSteps && said.some(isDone)) { recFinish(); return true; }
+    if (recSteps && /^(?:learning|recording|sikhna) (?:cancel|band|band karo|rehne do)$/.test(said[0])) { recCancel(); return true; }
     if (LEARN_RE.test(said[0])) {
       if (!learnOn()) { voice('Learning band hai. Help me chalu karo'); return true; }
-      stopMic();
-      showHelp(lastSaid || { text: '', ctx: ctxNow() });
+      recStart();
       return true;
     }
     if (FORGET_RE.test(said[0])) {
@@ -1722,8 +1866,9 @@ const GATE = (() => {
     ['gatepass', 'Gate Pass kholo'], ['gpqty', 'Selected item ka Gate Pass', 'Qty'], ['photo', 'Selected item ki photo'],
     ['map', 'Selected item ka map'], ['sticker', 'Selected item ka sticker', 'Qty'],
     ['say', 'Koi bhi voice command', 'Jaise: moving list, sab tick, pr banao'], ['press', 'Button dabao', 'Button par likha naam']]
-    .concat(MAIN.concat(UI).map(c => ['cmd:' + c[0], c[0]]));
+    .concat([['macro', 'Record kiya hua kaam']], MAIN.concat(UI).map(c => ['cmd:' + c[0], c[0]]));
   function cDo(x) {
+    if (x.t === 'macro') return replay(JSON.parse(x.v));
     if (x.t === 'press') { if (!tapByName(x.v)) say('"' + x.v + '" button nahi mila'); return; }
     if (x.t === 'say') {
       const run = activeRun;
@@ -1753,61 +1898,43 @@ const GATE = (() => {
     const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const d = document.createElement('div');
     d.id = 'micHelp';
-    const LINE = 'var(--border,var(--surface2,#e3e6ea))';
-    d.innerHTML = '<style>#micHelp{position:fixed;inset:0;z-index:100001;background:rgba(8,12,20,.55);-webkit-tap-highlight-color:transparent}' +
-      '#micHelp *{box-sizing:border-box}' +
-      // mobile: neeche se sheet; system: beech me dialog
-      '#micHelp .mh{position:absolute;left:0;right:0;bottom:0;height:calc(100% - 10px);display:flex;flex-direction:column;overflow:hidden;background:var(--surface,#fff);color:var(--text,#111);border-radius:22px 22px 0 0;box-shadow:0 -8px 40px rgba(0,0,0,.3);text-align:left;line-height:1.4}' +
-      '#micHelp .grab{width:40px;height:4px;border-radius:4px;background:' + LINE + ';margin:8px auto 0;flex:none}' +
-      '#micHelp .hd{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px 12px 18px;border-bottom:1px solid ' + LINE + '}' +
-      '#micHelp .ttl{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700}#micHelp .ttl svg{width:22px;height:22px;color:var(--accent,#2563eb)}' +
-      '#micHelp .bd{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:14px 16px calc(24px + env(safe-area-inset-bottom,0px))}' +
-      '#micHelp button{font:inherit;cursor:pointer;border:1px solid ' + LINE + ';background:none;color:inherit;border-radius:10px;padding:9px 14px;min-height:42px}' +
-      '#micHelp button:focus-visible,#micHelp summary:focus-visible{outline:2px solid var(--accent,#2563eb);outline-offset:2px}' +
-      '#micHelp .x{width:40px;height:40px;min-height:0;padding:0;border-radius:50%;background:var(--surface2,#eef0f3);border:0;flex:none}' +
-      '#micHelp .pri{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;background:var(--accent,#2563eb);border-color:transparent;color:#fff;font-weight:700;border-radius:14px}' +
-      '#micHelp .pri svg{width:20px;height:20px;flex:none}' +
-      '#micHelp input,#micHelp select{font:inherit;font-size:16px;width:100%;min-width:0;margin:0;padding:11px 12px;border-radius:12px;border:1px solid ' + LINE + ';background:var(--surface,#fff);color:inherit}' +
-      '#micHelp .card{border:1px solid ' + LINE + ';border-radius:14px;padding:12px 14px;margin-top:10px}' +
-      '#micHelp .row{display:flex;gap:8px;align-items:center;margin-top:10px}#micHelp small{color:var(--muted,#6b7280);display:block;font-size:13px}' +
-      '#micHelp .chip{display:inline-block;margin:6px 6px 0 0;padding:5px 11px;min-height:0;border:0;border-radius:20px;background:var(--surface2,#eef0f3);font-size:13px;overflow-wrap:anywhere}' +
-      // on/off toggle
-      '#micHelp .tg{display:flex;justify-content:space-between;align-items:center;gap:12px}' +
-      '#micHelp .sw{position:relative;flex:none;width:52px;height:30px;min-height:0;padding:0;border:0;border-radius:30px;background:#9aa1ac;transition:background .2s}' +
-      '#micHelp .sw i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35);transition:transform .2s}' +
-      '#micHelp .sw.on{background:var(--accent,#2563eb)}#micHelp .sw.on i{transform:translateX(22px)}' +
-      '#micHelp .h{margin:20px 0 0;font-weight:700}' +
-      '#micHelp .mine.off{opacity:.5}#micHelp .one{display:flex;align-items:center;gap:6px;padding:6px 8px 6px 14px;margin-top:8px}' +
-      '#micHelp .one b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#micHelp .one button{flex:none;width:40px;height:40px;min-height:0;padding:0}#micHelp .del{color:var(--red,#dc2626)}' +
-      '#micHelp details{border:1px solid ' + LINE + ';border-radius:14px;margin-top:10px;padding:0 14px}' +
-      '#micHelp summary{display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:700;padding:14px 0;list-style:none}#micHelp summary::-webkit-details-marker{display:none}' +
-      '#micHelp summary b{margin-left:auto;font-size:12px;padding:2px 9px;border-radius:20px;background:var(--surface2,#eef0f3)}' +
-      '#micHelp summary::after{content:"";width:7px;height:7px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg);opacity:.55}#micHelp details[open] summary::after{transform:rotate(225deg)}' +
-      '#micHelp .it{padding:10px 0 12px;border-top:1px solid ' + LINE + '}' +
-      '@media (min-width:700px){#micHelp .mh{left:50%;right:auto;top:50%;bottom:auto;transform:translate(-50%,-50%);width:680px;height:calc(100% - 32px);border-radius:18px;border:1px solid ' + LINE + '}#micHelp .grab{display:none}}' +
-      '@media (prefers-reduced-motion:reduce){#micHelp *{transition:none!important}}</style>' +
-      '<div class="mh" role="dialog" aria-modal="true" aria-label="Voice commands"><div class="grab"></div><div class="hd"><span class="ttl">' + MIC + 'Voice commands</span><button type="button" class="x" data-x="close" aria-label="Close">✕</button></div><div class="bd"></div></div>';
+    d.innerHTML = '<style>#micHelp{position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,.55)}' +
+      '#micHelp .mh{box-sizing:border-box;position:absolute;top:10px;bottom:0;left:50%;transform:translateX(-50%);width:calc(100% - 20px);max-width:600px;display:flex;flex-direction:column;overflow:hidden;background:var(--surface,#fff);color:var(--text,#111);border:1px solid var(--border,#ddd);border-bottom:0;border-radius:14px 14px 0 0}' +
+      '#micHelp .hd{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--surface2,#ddd)}' +
+      '#micHelp .bd{flex:1;overflow-y:auto;padding:12px 16px 24px}' +
+      '#micHelp button{font:inherit;cursor:pointer;border:1px solid var(--surface2,#ddd);background:none;color:inherit;border-radius:10px;padding:9px 12px}' +
+      '#micHelp .pri{background:var(--accent,#2563eb);border-color:transparent;color:#fff;font-weight:700;width:100%}' +
+      '#micHelp input,#micHelp select{font:inherit;font-size:16px;box-sizing:border-box;width:100%;padding:10px;border-radius:10px;border:1px solid var(--surface2,#ddd);background:var(--surface,#fff);color:inherit}' +
+      '#micHelp .card{border:1px solid var(--surface2,#ddd);border-radius:14px;padding:12px;margin-top:10px}' +
+      '#micHelp .row{display:flex;gap:8px;align-items:center;margin-top:8px}#micHelp small{color:var(--muted,#777);display:block}' +
+      '#micHelp .chip{display:inline-block;margin:6px 6px 0 0;padding:5px 10px;border-radius:20px;background:var(--surface2,#eee);font-size:13px}</style>' +
+      '<div class="mh"><div class="hd"><b>🎙️ Voice commands</b><button type="button" data-x="close">✕</button></div><div class="bd"></div></div>';
     const body = d.querySelector('.bd');
     const row = (n, w) => '<div style="padding:9px 0;border-bottom:1px solid var(--surface2)"><b>' + n + '</b><small>' + w + '</small></div>';
     let phrases = [], editId = null, rec = null;
     const hush = () => { if (rec) { rec.onend = rec.onresult = rec.onerror = null; try { rec.abort(); } catch (e) {} rec = null; } };
 
-    const chipsOf = list => list.map(p => '<span class="chip">' + p + '</span>').join(' ');
-    const item_ = (n, w) => '<div class="it"><b>' + n + '</b><div>' + chipsOf(w.split(', ')) + '</div></div>';
-    const group = (title, rows) => '<details><summary>' + title + ' <b>' + rows.length + '</b></summary>' + rows.join('') + '</details>';
+    const CSS = '<style>#micHelp .mh{border-radius:20px 20px 0 0;box-shadow:0 -8px 40px rgba(0,0,0,.3)}' +
+      '#micHelp .tg{display:flex;justify-content:space-between;align-items:center;gap:12px}#micHelp .sw{min-width:64px;border-radius:20px;font-weight:700}' +
+      '#micHelp .sw.on{background:var(--accent,#2563eb);border-color:transparent;color:#fff}' +
+      '#micHelp details{border:1px solid var(--surface2,#ddd);border-radius:14px;margin-top:10px;padding:0 12px}#micHelp summary{cursor:pointer;font-weight:700;padding:12px 0}' +
+      '#micHelp .it{padding:9px 0;border-top:1px solid var(--surface2,#ddd)}#micHelp .h{margin-top:16px;font-weight:700}</style>';
+    const item_ = (n, w) => '<div class="it"><b>' + n + '</b><small>' + w + '</small></div>';
+    const group = (title, rows) => '<details><summary>' + title + ' (' + rows.length + ')</summary>' + rows.join('') + '</details>';
 
     function home() {
       hush();
       const on = learnOn();
-      const act = (x, c, icon, label) => '<button type="button" data-x="' + x + '" data-id="' + c.id + '" aria-label="' + label + '" title="' + label + '"' + (x === 'del' ? ' class="del"' : '') + '>' + icon + '</button>';
-      const mine = cList().map(c => '<div class="card one"><b>' + esc(c.name) + '</b>' + act('test', c, '▶', 'Test') + act('edit', c, '✎', 'Edit') + act('del', c, '🗑', 'Delete') + '</div>').join('');
-      body.innerHTML =
-        '<button type="button" class="pri" data-x="new">' + MIC + 'Teach new command</button>' +
+      const mine = cList().map(c => '<div class="card"><b>' + esc(c.name) + '</b><small>' + c.phrases.map(esc).join(', ') +
+        (c.ctx ? ' · ' + CTX[c.ctx] : '') + '</small><div class="row"><button type="button" data-x="test" data-id="' + c.id + '">▶ Test</button>' +
+        '<button type="button" data-x="edit" data-id="' + c.id + '">✎ Edit</button><button type="button" data-x="del" data-id="' + c.id + '">🗑 Delete</button></div></div>').join('');
+      body.innerHTML = CSS +
         '<div class="card tg"><div><b>Sikhe hue commands</b><small>' + (on ? 'Chalu hain' : 'Band hain (delete nahi hue)') + '</small></div>' +
-        '<button type="button" class="sw' + (on ? ' on' : '') + '" role="switch" aria-checked="' + on + '" aria-label="Sikhe hue commands on/off" data-x="toggle"><i></i></button></div>' +
-        (mine ? '<div class="mine' + (on ? '' : ' off') + '">' + mine + '</div>' : '') +
+        '<button type="button" class="sw' + (on ? ' on' : '') + '" role="switch" aria-checked="' + on + '" data-x="toggle">' + (on ? 'ON' : 'OFF') + '</button></div>' +
+        '<div class="row"><button type="button" class="pri" data-x="new">＋ Naya command sikhao</button></div>' +
+        '<div class="row"><input id="hFind" placeholder="🔍 Command dhundo"></div>' +
+        (mine ? '<div class="h">Mere commands</div>' + mine : '') +
         '<div class="h">Saare commands</div>' +
-        '<div class="row"><input id="hFind" type="search" placeholder="Command dhundo"></div>' +
         group('⭐ Zaroori', [item_('Sikhana', 'sikho, sikh le, learn, learning mode'), item_('Aakhri seekha hua hatana', 'bhool jao'),
           item_('Save / delete pakka karna', 'OK, okay, okey, yes'), item_('Stock form kholna', 'stock khol, stock form kholo'),
           item_('Stock form ke andar', '50, 5 jodo, 2 kam, zero, match, remark ..., save, close'), item_('Location save', 'location A12 save karo')]) +
@@ -1832,7 +1959,7 @@ const GATE = (() => {
     function learnForm(l) {
       hush();
       at = l.ctx;
-      body.innerHTML = '<button type="button" data-x="back">‹ Wapas</button>' +
+      body.innerHTML = CSS + '<button type="button" data-x="back">‹ Wapas</button>' +
         '<div class="card"><b>1. Aapne kya bola</b><small>Screen: ' + CTX[at] + '</small><div class="row"><input id="lSaid" placeholder="Bolne wali baat"></div></div>' +
         '<div class="card"><b>2. Isse kya karna hai</b><small>Neeche se chuno, likho ya bolo</small><div>' +
         TRY[at].map(t => '<button type="button" class="chip" data-x="pick">' + t + '</button>').join('') + '</div>' +
@@ -1869,7 +1996,7 @@ const GATE = (() => {
       if (!confirm('"' + p + '" bolne par "' + v + '" chale? (' + CTX[at] + ')')) return;
       const rest = list.filter(c => c !== old);
       rest.push({ id: Date.now(), name: p, phrases: [p], acts: [{ t: 'say', v }], ctx: at, learned: true });
-      if (cSave(rest)) { setLearn(true); voice('Seekh liya'); hush(); d.remove(); }
+      if (cSave(rest)) { setLearn(true); voice('Seekh liya'); hush(); d.remove(); micBack(); }
     }
     const chips = () => {
       body.querySelector('#cChips').innerHTML = phrases.map((p, i) => '<button type="button" class="chip" data-x="rm" data-i="' + i + '">' + esc(p) + ' ✕</button>').join('');
@@ -1941,15 +2068,15 @@ const GATE = (() => {
       const builtin = phrases.find(p => match(MAIN, [p]) || match(UI, [p]) || oldCommand([p]));
       if (builtin && !confirm('"' + builtin + '" pehle se ek command hai. Aapka wala chale?')) return;
       const prev = cList().find(c => c.id === editId) || {};
-      rest.push({ id: editId || Date.now(), name: val('#cName') || phrases[0], phrases, acts, ctx: prev.ctx, learned: prev.learned });
-      if (cSave(rest)) { say('Command save ✓'); home(); }
+      rest.push({ id: editId || Date.now(), name: val('#cName') || phrases[0], phrases, acts, ctx: prev.ctx || (acts.some(x => x.t === 'macro') ? recCtx || undefined : undefined), learned: prev.learned });
+      if (cSave(rest)) { say('Command save ✓'); if (learn && learn.macro) { hush(); d.remove(); micBack(); } else home(); }
     }
 
     d.addEventListener('click', e => {
       const b = e.target.closest('[data-x]');
       if (!b) return;
       const x = b.dataset.x, c = cList().find(k => String(k.id) === b.dataset.id);
-      if (x === 'close') { hush(); d.remove(); }
+      if (x === 'close') { hush(); d.remove(); if (learn && learn.macro) micBack(); }
       else if (x === 'new') form();
       else if (x === 'back') home();
       else if (x === 'toggle') { setLearn(!learnOn()); home(); }
@@ -1965,7 +2092,7 @@ const GATE = (() => {
       else if (x === 'save') save();
     });
     document.body.appendChild(d);
-    if (learn && learn.ctx) learnForm(learn); else home();
+    if (learn && learn.macro) form(learn.macro); else if (learn && learn.ctx) learnForm(learn); else home();
   }
 
   /* ══ notification tabs: search, "ye item", scroll, tick, clear — sirf panel khula ho tab ══ */
@@ -1984,6 +2111,8 @@ const GATE = (() => {
     .replace(/\b(?:serch|sarch|surch|sirch|saarch|searh|find|dhundo|dhoondo|dhundho|khojo)\b/g, 'search')
     .replace(/\b(?:scrol|skrol|iskrol|scrool|school|screw|sroll|scrall)\b/g, 'scroll')
     .replace(/\b(?:un tik|antick|untik)\b/g, 'untick')
+    .replace(/\b(?:un ?select|de ?select)\b/g, 'untick')
+    .replace(/\b(?:select|selct|selet|selat|slect|silect|selekt|silekt|celect|selact|salect|sellect|chuno|choose)\b/g, 'tick')
     .replace(/\b(?:tik|tic|tikk|ticks|tig|teek|tiq)\b/g, 'tick')
     .replace(/\b(?:niche|nich|nichy|nechay|nichi)\b/g, 'neeche');
 
@@ -2333,6 +2462,7 @@ const GATE = (() => {
 
       
 
+      if (onlyAction(alts)) return say('"' + alts[0] + '" yahan nahi chala');   // search me mat daalo
       const fresh = alts.some(a => a.search(NEXT) >= 0);
       if (fresh) alts = alts.map(a => a.replace(NEXT, ' ').trim()).filter(Boolean);
       const map = document.getElementById('mpBack');
@@ -2367,13 +2497,14 @@ const GATE = (() => {
       rec.interimResults = true;
       rec.maxAlternatives = 5;
       rec.onresult = ev => {
-        if (window.speechSynthesis && speechSynthesis.speaking) return;
         const res = ev.results[ev.resultIndex ?? (ev.results.length - 1)];
         if (!res || !res.length) return;
         lastSound = Date.now();
         netFail = 0;
         if (!res.isFinal) { box.placeholder = res[0].transcript; return; }
         const alts = Array.from(res, x => x.transcript.trim()).filter(Boolean);
+        // apni hi awaaz mat suno, par haan / nahi ka jawab le lo
+        if (window.speechSynthesis && speechSynthesis.speaking) { if (!GATE.answering(alts)) return; speechSynthesis.cancel(); }
         if (alts.length) heard(alts);
       };
       rec.onerror = ev => {
@@ -2404,9 +2535,9 @@ const GATE = (() => {
     }
 
     btn.addEventListener('click', () => (live ? stop() : start()));
-    scan.addEventListener('click', stop);
+    scan.addEventListener('click', () => { if (!recSteps) stop(); });
     let tapOff = 0;
-    box.addEventListener('pointerdown', () => { if (live) tapOff = Date.now(); stop(); });
+    box.addEventListener('pointerdown', () => { if (recSteps) return; if (live) tapOff = Date.now(); stop(); });
     // abhi chalu tha (ya box par double tap se abhi band hua)
     stop.wasOn = () => live || Date.now() - tapOff < 1500;
     let resume = false;
@@ -2916,6 +3047,7 @@ const GATE = (() => {
 
     function handle(alts) {
       if (GATE.hear(alts)) return;
+      if (MICOFF.test(clean(alts[0]))) backToMain = false;
       if (learnHear(alts, stop)) return;
       const mine = !taught && cFind(alts);
       if (mine) { activeRun = handle; return cRun(mine); }
@@ -2941,6 +3073,7 @@ const GATE = (() => {
       if (waitName) return setPerson(alts[0]);
       if (samjho(alts, handle)) return;
 
+      if (onlyAction(alts)) return say('"' + alts[0] + '" yahan nahi chala');   // search me mat daalo
       const fresh = alts.some(a => a.search(NEXT) >= 0);
       if (fresh) {
         alts = alts.map(a => a.replace(NEXT, ' ').replace(/^\s*(?:items?|aitem)\b/i, ' ').trim()).filter(Boolean);
@@ -3026,7 +3159,6 @@ const GATE = (() => {
       rec.interimResults = true;
       rec.maxAlternatives = 5;
       rec.onresult = ev => {
-        if (window.speechSynthesis && speechSynthesis.speaking) return;   // apni hi awaaz mat suno
         const res = ev.results[ev.resultIndex ?? (ev.results.length - 1)];
         if (!res || !res.length) return;
         if (!res.isFinal) { Q.placeholder = res[0].transcript; return; }
@@ -3034,6 +3166,8 @@ const GATE = (() => {
         netErr = 0;
         Q.placeholder = 'Sun raha hoon…';
         const alts = Array.from(res, x => x.transcript.trim()).filter(Boolean);
+        // apni hi awaaz mat suno, par haan / nahi ka jawab le lo
+        if (window.speechSynthesis && speechSynthesis.speaking) { if (!GATE.answering(alts)) return; speechSynthesis.cancel(); }
         if (alts.length) handle(alts);
       };
       rec.onerror = ev => {
@@ -3064,9 +3198,11 @@ const GATE = (() => {
     // search box ya scan chhua to mic band
     let timer = 0, resume = false;
     const off = () => { clearTimeout(timer); resume = false; stop(); };
-    SC.addEventListener('click', off);
-    Q.addEventListener('pointerdown', off);
-    Q.addEventListener('keydown', off);
+    const touchOff = () => { if (!recSteps) off(); };
+    gpStart = start; gpOff = off;
+    SC.addEventListener('click', touchOff);
+    Q.addEventListener('pointerdown', touchOff);
+    Q.addEventListener('keydown', touchOff);
     Q.addEventListener('input', e => { if (e.isTrusted) pending = null; });   // haath se likha to purani baat bhool jao
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) { resume = on; stop(); }
@@ -3084,7 +3220,7 @@ const GATE = (() => {
       if (now === open) return;
       open = now;
       if (!now) { hist.length = 0; added = []; }
-      if (open) { backToMain = !!(stopMain.wasOn && stopMain.wasOn()); stopMain(); if (MOBILE && autoOn('gp')) timer = setTimeout(start, 400); }
+      if (open) { backToMain = !!(stopMain.wasOn && stopMain.wasOn()); stopMain(); if (recSteps || (MOBILE && autoOn('gp'))) timer = setTimeout(start, 400); }
       else { off(); pending = last = held = null; waitName = waiting = false; DD.style.display = 'none';
         // main search ka mic pehle chalu tha to wapas chalu
         if (backToMain) setTimeout(() => { if (!gp.classList.contains('show') && !document.hidden) stopMain.start(); }, 400);
