@@ -1770,6 +1770,7 @@ const GATE = (() => {
     voice('Ab haath se kaam karo');
   }
   const txt = el => String(el.textContent || '').replace(/\d+/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const full = el => String(el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 120);
   function pathOf(el) {
     const parts = [];
     for (; el && el !== document.body; el = el.parentElement) {
@@ -1782,36 +1783,50 @@ const GATE = (() => {
   function record(e) {
     if (!recSteps || !e.isTrusted || !e.target.closest || e.target.closest('#micBtn,.gp-mic,#micHelp,#micRec')) return;
     let el = e.target;
+    if (el.type === 'file') return;
     const field = el.matches('textarea,select,input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit])');
-    if (e.type === 'click') {
+    if (e.type === 'dblclick') {
+      if (field) recSteps.push({ s: pathOf(el), d: 1 });
+    } else if (e.type === 'click') {
       if (field || (el.closest('label') && el.closest('label').control && el !== el.closest('label').control)) return;
       el = el.closest('button,a,input,[onclick],[role=button],[role=switch]') || el;
-      recSteps.push({ s: pathOf(el), t: el.id ? '' : txt(el) });
+      recSteps.push({ s: pathOf(el), t: el.id ? '' : txt(el), f: el.id ? '' : full(el) });
     } else if (field) {
       const step = { s: pathOf(el), v: el.value }, last = recSteps[recSteps.length - 1];
       if (last && last.s === step.s && 'v' in last) last.v = step.v; else recSteps.push(step);
     }
   }
-  ['click', 'input', 'change'].forEach(ev => document.addEventListener(ev, e => { record(e); recCount(); }, true));
+  ['click', 'dblclick', 'input', 'change'].forEach(ev => document.addEventListener(ev, e => { record(e); recCount(); }, true));
   function findStep(x) {
     let el = document.querySelector(x.s);
-    if (x.t && (!el || txt(el) !== x.t)) {
+    if (x.t && !(el && shown(el) && (x.f ? full(el) === x.f : txt(el) === x.t))) {
       const tag = x.s.split('>').pop().replace(/[:#].*$/, '') || '*';
-      el = Array.from(document.querySelectorAll(tag)).find(y => shown(y) && txt(y) === x.t) || null;
+      const all = Array.from(document.querySelectorAll(tag)).filter(shown);
+      let hit = x.f ? all.filter(y => full(y) === x.f) : [];
+      if (!hit.length) hit = all.filter(y => txt(y) === x.t);   // sirf ginti badli ho (Alert 12 → 13)
+      // ek jaise kai hon to sirf wahi jagah wala, warna ruk jao: galat item par tap nahi
+      el = hit.length === 1 ? hit[0] : hit.includes(el) && (!x.f || full(el) === x.f) ? el : null;
     }
     return el && shown(el) ? el : null;
   }
+  let playing = false;
   function replay(steps) {
+    if (playing) return say('Pehla command abhi chal raha hai');
+    playing = true;
     let i = 0, tries = 0;
+    const end = m => { playing = false; if (m) say(m); };
     const no = GATE.cancels();
     const next = () => {
-      if (i >= steps.length) return;
-      if (GATE.cancels() !== no) return say('Baaki kaam rok diya');
+      if (i >= steps.length) return end();
+      if (GATE.cancels() !== no) return end('Baaki kaam rok diya');
       if (GATE.waiting()) return setTimeout(next, 500);   // "yes" ka intezaar
       const x = steps[i], el = findStep(x);
-      if (!el) return ++tries > 10 ? say('Step ' + (i + 1) + ' nahi mila, ruk gaya') : setTimeout(next, 400);
-      if ('v' in x) { el.value = x.v; ['input', 'change'].forEach(n => el.dispatchEvent(new Event(n, { bubbles: true }))); }
-      else el.click();
+      if (!el) return ++tries > 10 ? end('Step ' + (i + 1) + ' nahi mila, ruk gaya') : setTimeout(next, 400);
+      try {
+        if ('v' in x) { el.value = x.v; ['input', 'change'].forEach(n => el.dispatchEvent(new Event(n, { bubbles: true }))); }
+        else if (x.d) el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+        else el.click();
+      } catch (e) { return end('Step ' + (i + 1) + ' nahi chala, ruk gaya'); }
       i++; tries = 0;
       setTimeout(next, 900);
     };
