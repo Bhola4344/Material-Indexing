@@ -1844,23 +1844,72 @@ const GATE = (() => {
   const CKEY = 'micCustomCmds';
   const cList = () => { try { const a = JSON.parse(localStorage.getItem(CKEY)); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
   const cSave = a => { try { localStorage.setItem(CKEY, JSON.stringify(a)); return true; } catch (e) { say('Save nahi hua'); return false; } };
-  const cKey = t => clean(t).split(' ').filter(w => !/^(?:karo|kar|kardo|do|de|dena|zara|jara|please|ok|okay|na|to)$/.test(w)).join('');
+  // "ok karo" → "ok"; akela "ok" / "okay" bhi command ban sakta hai (khali nahi hota)
+  const cKey = t => {
+    const w = clean(t).split(' ');
+    const core = w.filter(x => !/^(?:karo|kar|kardo|do|de|dena|zara|jara|please|ok|okay|na|to)$/.test(x));
+    if (core.length) return core.join('');
+    return (w.filter(x => !/^(?:karo|kar|kardo|do|de|dena|zara|jara|please|na|to)$/.test(x)).join('')) || w.join('');
+  };
+  // ye shabd andaaze (awaaz / spelling) se kabhi match ya auto-add nahi honge
+  const CKEEP = /^(?:yes|haan|han|no|nahi|nahin|cancel|stop|bas|band|micband|micoff|help|save|delete|remove|clear|undo|naya|new)$/;
+  // awaaz jaisi chaabi: pehla akshar + baaki vyanjan ("ok, okey, oke, okee, okay" → "ok")
+  const cSound = k => {
+    const s = k.replace(/ph/g, 'f').replace(/chh/g, 'ch').replace(/sh/g, 's').replace(/([bdgkt])h/g, '$1')
+      .replace(/ck|q/g, 'k').replace(/c(?=[eiy])/g, 's').replace(/c(?!h)/g, 'k').replace(/w/g, 'v').replace(/z/g, 'j');
+    return (s.charAt(0) + s.slice(1).replace(/[aeiouyh]/g, '')).replace(/(.)\1+/g, '$1');
+  };
+  const cLike = (q, t) => {
+    if (CKEEP.test(t) || q.replace(/\D/g, '') !== t.replace(/\D/g, '')) return false;
+    const a = cSound(q);
+    return a.length >= 2 && a === cSound(t) && Math.abs(q.length - t.length) <= (q.length >= 6 ? 3 : 2);
+  };
+  // jo likha / bola, uske milte-julte roop (mic aisa bhi likh sakta hai)
+  function cVariants(p) {
+    const out = [];
+    const add = v => { v = clean(v); if (v && v !== p && !out.includes(v) && !CKEEP.test(v.replace(/ /g, ''))) out.push(v); };
+    if (/^(?:ok|okay|okey|oke|okee|okk)$/.test(p)) ['ok', 'okay', 'okey', 'oke', 'okee', 'okk', 'o k'].forEach(add);
+    [[/ee/g, 'i'], [/i/g, 'ee'], [/oo/g, 'u'], [/u/g, 'oo'], [/aa/g, 'a'], [/a/, 'aa'], [/w/g, 'v'], [/v/g, 'w'],
+      [/sh/g, 's'], [/ph/g, 'f'], [/f/g, 'ph'], [/c(?![heiy])/g, 'k'], [/k/g, 'c'], [/z/g, 'j'], [/j/g, 'z'],
+      [/ai/g, 'e'], [/y\b/g, 'i'], [/i\b/g, 'y'], [/(.)\1/g, '$1']].forEach(([re, to]) => add(p.replace(re, to)));
+    if (p.includes(' ')) add(p.replace(/ /g, ''));
+    // kam pade to aakhir me halka sa farak
+    ['h', 'a', 'e', 'ee'].forEach(x => { if (/[a-z]$/.test(p)) add(p + x); });
+    add(p.replace(/([bcdfgklmnprst])\b/, '$1$1'));
+    return out;
+  }
+  // kam se kam 6 roop; dusre command ya app ke apne command wale roop chhod do
+  function cExpand(phrases, others) {
+    const list = phrases.slice();
+    const used = new Set(others.reduce((a, c) => a.concat(c.phrases), []).map(cKey));
+    for (const v of [].concat(...phrases.map(cVariants))) {
+      if (list.length >= 6) break;
+      if (!list.includes(v) && !used.has(cKey(v)) && !match(MAIN, [v]) && !match(UI, [v])) list.push(v);
+    }
+    return list;
+  }
   function cFind(alts) {
     if (!learnOn()) return null;   // toggle off = sikha hua sab band
     const at = ctxNow(), list = cList().filter(c => !c.ctx || c.ctx === at);
-    for (const slack of [0, 1]) for (const a of alts.slice(0, 5)) {
+    // 0 = hubahu, 1 = ek-do akshar ka farak, 2 = sunne me ek jaisa
+    for (const slack of [0, 1, 2]) for (const a of alts.slice(0, 5)) {
       const t = cKey(a);
       if (!t) continue;
-      const hit = list.find(c => c.phrases.some(p => {
+      // app ka apna command andaaze se na chhine
+      if (slack && (CKEEP.test(t) || match(MAIN, [a]) || match(UI, [a]))) continue;
+      const hits = list.filter(c => c.phrases.some(p => {
         const q = cKey(p);
         if (!slack) return q === t;
+        if (slack === 2) return cLike(q, t);
         const max = q.length >= 10 ? 2 : q.length >= 5 ? 1 : 0;   // chhote shabd me galti nahi
         return max > 0 && q.replace(/\D/g, '') === t.replace(/\D/g, '') && dist(q, t) <= max;
       }));
-      if (hit) return hit;
+      // andaaze me do command takrayein to koi nahi chalega
+      if (hits.length && (!slack || hits.length === 1)) return hits[0];
     }
     return null;
   }
+
   // [value, naam, value box ka hint]
   const cActions = () => [['search', 'Item / SAP search', 'SAP code ya item ka naam'], ['url', 'Link / page kholo', 'https://... ya page.html'],
     ['gatepass', 'Gate Pass kholo'], ['gpqty', 'Selected item ka Gate Pass', 'Qty'], ['photo', 'Selected item ki photo'],
@@ -1995,7 +2044,7 @@ const GATE = (() => {
       if (old && !old.learned) return say('Ye phrase "' + old.name + '" command me pehle se hai');
       if (!confirm('"' + p + '" bolne par "' + v + '" chale? (' + CTX[at] + ')')) return;
       const rest = list.filter(c => c !== old);
-      rest.push({ id: Date.now(), name: p, phrases: [p], acts: [{ t: 'say', v }], ctx: at, learned: true });
+      rest.push({ id: Date.now(), name: p, phrases: cExpand([p], rest), acts: [{ t: 'say', v }], ctx: at, learned: true });
       if (cSave(rest)) { setLearn(true); voice('Seekh liya'); hush(); d.remove(); micBack(); }
     }
     const chips = () => {
@@ -2055,6 +2104,7 @@ const GATE = (() => {
     function save() {
       const val = id => body.querySelector(id).value.trim();
       addPhrase(val('#cType'));
+      if (!phrases.length) addPhrase(val('#cName'));   // sirf naam likha ho to wahi bolne wala shabd
       const acts = [1, 2, 3, 4, 5].map(n => ({ t: val('#cA' + n), v: val('#cV' + n) })).filter(x => x.t);
       if (!phrases.length) return say('Pehle bolne wala phrase add karo');
       for (const x of acts) {
@@ -2068,8 +2118,9 @@ const GATE = (() => {
       const builtin = phrases.find(p => match(MAIN, [p]) || match(UI, [p]) || oldCommand([p]));
       if (builtin && !confirm('"' + builtin + '" pehle se ek command hai. Aapka wala chale?')) return;
       const prev = cList().find(c => c.id === editId) || {};
-      rest.push({ id: editId || Date.now(), name: val('#cName') || phrases[0], phrases, acts, ctx: prev.ctx || (acts.some(x => x.t === 'macro') ? recCtx || undefined : undefined), learned: prev.learned });
-      if (cSave(rest)) { say('Command save ✓'); if (learn && learn.macro) { hush(); d.remove(); micBack(); } else home(); }
+      const words = editId ? phrases : cExpand(phrases, rest);   // edit me jo chip hataye wo wapas nahi aayenge
+      rest.push({ id: editId || Date.now(), name: val('#cName') || phrases[0], phrases: words, acts, ctx: prev.ctx || (acts.some(x => x.t === 'macro') ? recCtx || undefined : undefined), learned: prev.learned });
+      if (cSave(rest)) { say('Command save ✓ (' + words.length + ' tarike)'); if (learn && learn.macro) { hush(); d.remove(); micBack(); } else home(); }
     }
 
     d.addEventListener('click', e => {
