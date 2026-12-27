@@ -7342,6 +7342,90 @@ function fixSapTokens(t) {
       : m);
 }
 
+// ─── Ulta / tircha text support ───
+let ocrRot = { id: -1, step: 0, deg: 0 };
+
+// text ki lines kis angle par seedhi banti hain
+function ocrAngle(c) {
+  const w = c.width, h = c.height, d = c.getContext('2d').getImageData(0, 0, w, h).data;
+  const px = [];
+  for (let y = 0; y < h; y += 3) for (let x = 0; x < w; x += 3)
+    if (d[(y * w + x) * 4] < 110) px.push(x, y);
+  let best = 0, top = 0;
+  for (let a = 0; a < 180; a += 2) {
+    const s = Math.sin(a * Math.PI / 180), k = Math.cos(a * Math.PI / 180), bin = {};
+    for (let i = 0; i < px.length; i += 2) {
+      const r = Math.round((px[i] * s + px[i + 1] * k) / 3);
+      bin[r] = (bin[r] || 0) + 1;
+    }
+    let score = 0;
+    for (const r in bin) score += bin[r] * bin[r];
+    if (score > top) { top = score; best = a; }
+  }
+  return best > 90 ? best - 180 : best;   // -90 se 90
+}
+
+// step 0,2 = seedha read, step 1,3 = ghuma kar read
+function ocrTurn(c) {
+  if (ocrRot.id !== scanSession) ocrRot = { id: scanSession, step: 0, deg: 0 };
+  if (!(ocrRot.step % 2)) return null;
+  const flat = Math.abs(ocrRot.deg) <= 4;
+  const a = (flat ? 180 : ocrRot.deg + (ocrRot.step === 3 ? 180 : 0)) * Math.PI / 180;
+  const s = Math.abs(Math.sin(a)), k = Math.abs(Math.cos(a));
+  const out = document.createElement('canvas');
+  out.width = Math.round(c.width * k + c.height * s);
+  out.height = Math.round(c.width * s + c.height * k);
+  const x = out.getContext('2d');
+  x.fillStyle = '#fff';
+  x.fillRect(0, 0, out.width, out.height);
+  x.translate(out.width / 2, out.height / 2);
+  x.rotate(a);
+  x.drawImage(c, -c.width / 2, -c.height / 2);
+  return out;
+}
+
+// false = ghumaye hue frame ko ignore karo
+function ocrCheck(c, text, turned) {
+  const isLoc = scanTarget && scanTarget !== 'notifSearchBox';
+  const found = isLoc
+    ? extractStrictLocationCandidates(text).map(r => r.location)
+    : (fixSapTokens(text).match(/(?<!\d)[1-9]\d{9}(?!\d)/g) || []);
+  const known = new Set(itemMaster.map(i => String((isLoc ? i.location : i.sap) || '').trim().toUpperCase()));
+  if (found.some(f => known.has(f))) return true;   // sahi angle mil gaya, yahi rakho
+  if (turned) {
+    ocrRot.step = (ocrRot.step + 1) % 4;
+    failedAttempts++; bumpMaxDimIfNeeded();
+    return false;
+  }
+  ocrRot.deg = ocrAngle(c);
+  if (!found.length || Math.abs(ocrRot.deg) > 4) ocrRot.step = ocrRot.step === 2 ? 3 : 1;
+  else ocrRot.step = 0;
+  return true;
+}
+
+// ─── Haath hile to 3 frame me se sabse saaf wala ───
+let sharpCv = null;
+async function drawSharpest(ctx, video, c, w, h) {
+  if (!sharpCv) sharpCv = document.createElement('canvas');
+  sharpCv.width = w; sharpCv.height = h;
+  const t = sharpCv.getContext('2d', { willReadFrequently: true });
+  t.imageSmoothingQuality = 'high';
+  let best = -1;
+  for (let n = 0; n < 3; n++) {
+    if (n) await new Promise(r => setTimeout(r, 50));
+    t.drawImage(video, c.x, c.y, c.w, c.h, 0, 0, w, h);
+    const d = t.getImageData(0, 0, w, h).data;
+    let score = 0;
+    for (let y = 0; y < h - 2; y += 2)
+      for (let x = 0; x < w - 2; x += 2) {
+        const i = (y * w + x) * 4 + 1;
+        const dx = d[i] - d[i + 8], dy = d[i] - d[i + w * 8];
+        score += dx * dx + dy * dy;
+      }
+    if (score > best) { best = score; ctx.drawImage(sharpCv, 0, 0); }
+  }
+}
+
 async function captureAndReadText() {
   if (ocrInProgress) return;
 
@@ -7370,13 +7454,15 @@ if (OCR_ENHANCE && isBlurry(videoEl)) { ocrInProgress = false; return; }
     canvas.width = targetW;
     canvas.height = targetH;
     ocrCtx.imageSmoothingQuality = 'high';
-ocrCtx.drawImage(videoEl, crop.x, crop.y, crop.w, crop.h, 0, 0, targetW, targetH);
+await drawSharpest(ocrCtx, videoEl, crop, targetW, targetH);
 if (OCR_ENHANCE) ocrEnhance(ocrCtx, targetW, targetH);
     if (!ocrWorker) { ocrInProgress = false; return; }
-    const { data: { text } } = await ocrWorker.recognize(canvas);
+    const turned = ocrTurn(canvas);
+    const { data: { text } } = await ocrWorker.recognize(turned || canvas);
     const cleaned = text.trim();
     ocrInProgress = false;
     if (mySession !== scanSession || !html5QrCode) return; // scanner band ho chuka hai
+    if (!ocrCheck(canvas, cleaned, !!turned)) return;
 
            const listStarted = scanListItems.length > 0;
     const noResult = () => {
@@ -11332,12 +11418,37 @@ if (currentItem && !addItemMode) renderItem();
 /* sirf kholna / band karna */
 (function () {
   const ov = document.getElementById('gpOv'), box = document.getElementById('searchBox');
-  const open = () => { if (!box.value) { box.blur(); ov.classList.add('show'); } };
+  // box me jo SAP / item name hai, uska item master se nikaalo
+  const gpItem = () => {
+    const v = box.value.trim();
+    if (!v) return null;
+    const s = /^\d+$/.test(v) ? padSAP(v) : v;
+    const l = v.toLowerCase();
+    const hit = i => String(i.sap).trim() === s || i.name.trim().toLowerCase() === l;
+    return (currentItem && hit(currentItem)) ? currentItem : (itemMaster.find(hit) || null);
+  };
+
+  const open = () => {
+    const it = gpItem();
+    if (box.value.trim() && !it) return;          // adhura text: kuch mat karo
+    box.blur();
+    if (!it) { ov.classList.add('show'); return; } // khali box: pehle jaisa
+    closeDropdown();
+    const sap = String(it.sap).trim();
+    const has = [...ov.querySelectorAll('.gp-it .gp-sap')].some(e => e.textContent.trim() === sap);
+    if (has) {
+      ov.classList.add('show');
+      showToast('Ye item pehle se list me hai', 'blue');
+    } else if (window.gpAddItems) {
+      window.gpAddItems([sap]);
+      requestAnimationFrame(() => ov.querySelector('.gp-bd').scrollTo(0, 1e6));
+    }
+  };
    let t, x0 = 0, y0 = 0, fired = false;
   const cancel = () => clearTimeout(t);
   box.addEventListener('dblclick', open);
   box.addEventListener('touchstart', e => {
-    if (box.value) return;                         // text likha ho to long press ignore
+    if (box.value.trim() && !gpItem()) return;     // adhura text ho to long press ignore
     fired = false;
     x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
     t = setTimeout(() => {
@@ -11354,7 +11465,7 @@ if (currentItem && !addItemMode) renderItem();
     if (fired) { e.preventDefault(); fired = false; }   // gate pass khulne ke baad keyboard na khule
   }, { passive: false });
   box.addEventListener('touchcancel', cancel, { passive: true });
-  box.addEventListener('contextmenu', e => { if (!box.value) e.preventDefault(); });
+  box.addEventListener('contextmenu', e => { if (!box.value.trim() || gpItem()) e.preventDefault(); });
 
   document.getElementById('gpClose').onclick = () => ov.classList.remove('show');
   const dt = document.getElementById('gpDt'), dtx = document.getElementById('gpDtTxt');
