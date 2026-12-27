@@ -452,8 +452,9 @@
 #thFx{position:fixed;inset:0;width:100%;height:100%;z-index:7999;pointer-events:none}
 .th-h{font:700 12.5px 'Inter',sans-serif;margin:12px 0 7px}
 #thBack{position:fixed;inset:0;z-index:8000;display:none;touch-action:none}
-#thPop{position:fixed;z-index:8001;display:none;width:min(340px,calc(100vw - 20px));overflow-y:auto;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:14px;box-shadow:0 16px 44px rgba(0,0,0,.28);padding:12px}
+#thPop{scrollbar-width:none;box-sizing:border-box;position:fixed;z-index:8001;display:none;width:min(340px,calc(100vw - 20px));overflow-y:auto;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:14px;box-shadow:0 16px 44px rgba(0,0,0,.28);padding:12px}
 #thBack.on,#thPop.on{display:block}
+#thPop::-webkit-scrollbar{display:none}
 .th-seg{display:grid;grid-template-columns:1fr 1fr;background:var(--surface2);border-radius:12px;padding:3px;margin-bottom:10px}
 .th-seg button{height:38px;border:0;border-radius:9px;background:none;color:var(--muted);font:700 12.5px 'Inter',sans-serif;cursor:pointer}
 .th-seg button.on{background:var(--accent);color:#fff}
@@ -461,6 +462,12 @@
 .th-sw{border:2px solid var(--border);border-radius:12px;background:none;color:var(--text);padding:4px;font:600 11px 'Inter',sans-serif;cursor:pointer}
 .th-sw.on{border-color:var(--accent)}
 .th-pv{display:block;height:36px;border-radius:7px;margin-bottom:4px}
+.th-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.th-two>div{min-width:0}
+.th-two .th-h{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.th-onoff{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.th-onoff .th-sw{height:34px}
+.th-onoff .th-sw.on{background:var(--accent);color:#fff}
 .th-vol{width:100%;margin-top:9px;accent-color:var(--accent)}
 .th-note{font-size:11.5px;color:var(--muted);line-height:1.5;margin-top:9px}
 
@@ -498,6 +505,9 @@ html.th-c4 :is(.item-card,.info-box,.form-card,.lg-card,.notif-row,.gp-it,.card,
 .th-an4 span:last-child{width:auto;height:auto;border:0;border-radius:24px;background:#0369a1;color:#fff;padding:10px 20px;animation:thPop 1.4s both}
 .th-an5 span:first-child{font-size:80px;animation:thFly 1.4s ease-in both}
 .th-an5 span:last-child{margin-top:150px;background:var(--accent);color:#fff;border-radius:24px;padding:8px 16px;animation:thPop 1.4s both}
+.th-an7 span:first-child{font-size:90px;animation:thThumb 1.4s both}
+.th-an7 span:last-child{margin-top:160px;background:#15803d;color:#fff;border-radius:24px;padding:8px 18px;animation:thPop 1.4s both}
+@keyframes thThumb{0%{transform:scale(0) rotate(-45deg)}30%{transform:scale(1.25) rotate(12deg)}45%,80%{transform:scale(1) rotate(0);opacity:1}100%{opacity:0}}
 .th-hi{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:8002;pointer-events:none;background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 8px 24px color-mix(in srgb,var(--accent) 35%,transparent);color:#fff;border-radius:30px;padding:11px 20px;font-weight:700;white-space:nowrap;animation:thHi 3.5s both}
 @keyframes thPop{0%{transform:scale(0)}25%{transform:scale(1.15)}35%,80%{transform:scale(1);opacity:1}100%{opacity:0}}
 @keyframes thBurst{to{transform:translate(var(--x),var(--y)) rotate(540deg);opacity:0}}
@@ -512,6 +522,8 @@ html.th-c4 :is(.item-card,.info-box,.form-card,.lg-card,.notif-row,.gp-it,.card,
 .th-hi3{left:auto;right:12px;top:auto;bottom:90px;transform:none;border-radius:14px 14px 0 14px;animation-name:thSide}
 .th-hi4{background:linear-gradient(90deg,#be185d,#6d28d9)}
 .th-hi5{border-radius:8px;background:var(--surface);color:var(--text);border:2px solid var(--accent);min-width:240px;min-height:44px}
+.th-hi7{top:auto;bottom:calc(18px + env(safe-area-inset-bottom,0px));width:calc(100vw - 28px);max-width:420px;box-sizing:border-box;border-radius:16px;text-align:center;white-space:normal;animation-name:thUp}
+@keyframes thUp{0%,100%{opacity:0;translate:0 60px}12%,85%{opacity:1;translate:0 0}}
 @keyframes thSide{0%,100%{opacity:0;translate:120% 0}12%,85%{opacity:1;translate:0 0}}
 
 /* input ka placeholder: chhota aur saada */
@@ -580,7 +592,7 @@ html.th-3d #thPop{box-shadow:0 3px 0 var(--border),0 22px 50px rgba(0,0,0,.4)}
     ['Merriweather', 'Merriweather'], ['Oswald', 'Oswald'], ['Ubuntu', 'Ubuntu'], ['Kalam', 'Kalam'], ['Comfortaa', 'Comfortaa'], ['Hind', 'Hind']];
   const SIZES = [['Small', .92], ['Normal', 1], ['Large', 1.08], ['Extra large', 1.16]];
   const CARDS = ['App default', 'Rounded', 'Sharp', 'Compact', 'Spacious'];
-  const ANIMS = ['Off', 'Tick', 'Confetti', 'Stamp', 'Ripple', 'Rocket', 'Random'];
+  const ANIMS = ['Off', 'Tick', 'Confetti', 'Stamp', 'Ripple', 'Rocket', 'Random', 'Thumbs up'];
   Object.entries({ font: 0, size: 1, card: 0, anim: 1, snd: 1, vib: 1, greet: 1, say: 0 }).forEach(([k, v]) => { if (st[k] === undefined) st[k] = v; });
 
   function extras() {
@@ -621,7 +633,7 @@ html.th-3d #thPop{box-shadow:0 3px 0 var(--border),0 22px 50px rgba(0,0,0,.4)}
   /* save animation */
   let lastAnim = 0;
   function animate(n) {
-    if (n === 6) n = 1 + Math.floor(Math.random() * 5);
+    if (n === 6) n = [1, 2, 3, 4, 5, 7][Math.floor(Math.random() * 6)];
     if (!n) return;
     const box = document.createElement('div');
     box.className = 'th-an th-an' + n;
@@ -631,6 +643,7 @@ html.th-3d #thPop{box-shadow:0 3px 0 var(--border),0 22px 50px rgba(0,0,0,.4)}
     if (n === 3) bit('SAVED ✓');
     if (n === 4) { for (let i = 0; i < 3; i++) bit('', `animation-delay:${i * .18}s`); bit('Saved'); }
     if (n === 5) { bit('🚀'); bit('Sending'); }
+    if (n === 7) { bit('👍'); bit('Saved'); }
     document.body.appendChild(box);
     setTimeout(() => box.remove(), 1500);
   }
@@ -665,11 +678,11 @@ html.th-3d #thPop{box-shadow:0 3px 0 var(--border),0 22px 50px rgba(0,0,0,.4)}
   };
 
   /* greeting: app khulne par ek baar, 5 style */
-  const HIS = ['Off', 'Top pill', 'Big card', 'Side slide', 'Party', 'Typing', 'Random'];
+  const HIS = ['Off', 'Top pill', 'Big card', 'Side slide', 'Party', 'Typing', 'Random', 'Bottom bar'];
   function showHi(name) {
     const h = new Date().getHours(), part = h < 12 ? 0 : h < 17 ? 1 : 2;
     const text = ['Good morning', 'Good afternoon', 'Good evening'][part] + ', ' + name + ' Ji';
-    const n = st.greet === 6 ? 1 + Math.floor(Math.random() * 5) : st.greet;
+    const n = st.greet === 6 ? [1, 2, 3, 4, 5, 7][Math.floor(Math.random() * 6)] : st.greet;
     document.querySelectorAll('.th-hi').forEach(x => x.remove());
     const d = document.createElement('div'); d.className = 'th-hi th-hi' + n;
     d.textContent = n === 2 ? ['🌅', '☀️', '🌙'][part] + '\n' + text + '\nHave a great day' : n === 4 ? '🎉 ' + text + ' 🎉' : text;
@@ -695,14 +708,22 @@ html.th-3d #thPop{box-shadow:0 3px 0 var(--border),0 22px 50px rgba(0,0,0,.4)}
   }
   [1500, 5000, 12000].forEach(ms => setTimeout(greet, ms));
 
+  // har option ke icon (naam wali list ke kram me)
+  const ICO = {
+    font: '📱 🅿️ 🟢 🤖 🎈 ⚡ 📰 🗜️ 🟠 ✍️ 🔵 🕉️', size: '🔹 🔷 🔶 🟦', anim: '🚫 ✅ 🎉 📮 🌊 🚀 🎲 👍',
+    card: '📱 🔵 🔲 🗜️ ↔️', snd: '🔇 🔊', vib: '📴 📳', greet: '🚫 💊 🪪 ➡️ 🥳 ⌨️ 🎲 ⬇️', say: '🤐 🗣️', dn: '🚫 🌗'
+  };
+  const ico = (key, i) => ICO[key].split(' ')[i];
+
   function extraMenu() {
-    const grid = (title, key, names) => `<div class="th-h">${title}</div><div class="th-grid">${names.map((n, i) => `<button type="button" class="th-sw${st[key] === i ? ' on' : ''}" data-k="${key}" data-v="${i}">${n}</button>`).join('')}</div>`;
-    return grid('Font style', 'font', FONTS.map(f => f[0])) + grid('Font size', 'size', SIZES.map(s => s[0])) +
-      grid('Save animation', 'anim', ANIMS) + grid('Card style', 'card', CARDS) +
-      grid('Button sound', 'snd', ['Off', 'On']) + grid('Vibration', 'vib', ['Off', 'On']) +
-      grid('Greeting', 'greet', HIS) +
-      '<input type="text" class="th-name" maxlength="30" placeholder="Name for greeting (empty = login name)" aria-label="Name for greeting">' + grid('Spoken greeting', 'say', ['Off', 'On']) +
-      grid('Auto day / night theme', 'dn', ['Off', 'On']);
+    const grid = (title, key, names) => `<div class="th-h">${title}</div><div class="th-grid">${names.map((n, i) => `<button type="button" class="th-sw${st[key] === i ? ' on' : ''}" data-k="${key}" data-v="${i}">${ico(key, i)}<br>${n}</button>`).join('')}</div>`;
+    const two = (...list) => `<div class="th-two">${list.map(([title, key]) => `<div><div class="th-h">${title}</div><div class="th-onoff">${['Off', 'On'].map((n, i) => `<button type="button" class="th-sw${st[key] === i ? ' on' : ''}" data-k="${key}" data-v="${i}" aria-label="${title} ${n}" aria-pressed="${st[key] === i}">${ico(key, i)} ${n}</button>`).join('')}</div></div>`).join('')}</div>`;
+    return grid('🔤 Font style', 'font', FONTS.map(f => f[0])) + grid('🔠 Font size', 'size', SIZES.map(s => s[0])) +
+      grid('✨ Save animation', 'anim', ANIMS) + grid('🃏 Card style', 'card', CARDS) +
+      two(['🔔 Button sound', 'snd'], ['📳 Vibration', 'vib']) +
+      grid('👋 Greeting', 'greet', HIS) +
+      '<input type="text" class="th-name" maxlength="30" placeholder="Name for greeting (empty = login name)" aria-label="Name for greeting">' +
+      two(['🗣️ Spoken greeting', 'say'], ['🌗 Auto day / night', 'dn']);
   }
 
   function apply() {
@@ -735,10 +756,10 @@ html.th-3d #thPop{box-shadow:0 3px 0 var(--border),0 22px 50px rgba(0,0,0,.4)}
     pop.innerHTML =
       `<div class="th-seg"><button type="button" data-m="0" class="${st.auto ? '' : 'on'}">🎨 Manual</button><button type="button" data-m="1" class="${st.auto ? 'on' : ''}">🔄 Auto (daily)</button></div>
       <div class="th-grid">${T.map((t, k) => `<button type="button" class="th-sw${k === i ? ' on' : ''}" data-i="${k}" aria-pressed="${k === i}"><span class="th-pv${t[10] ? ' p3d' : ''}" style="background:linear-gradient(180deg,${t[6]} 0 30%,${t[2]} 30% 65%,${t[3]} 65%)"></span>${t[0]}</button>`).join('')}</div>
-      <div class="th-h">Effect</div>
+      <div class="th-h">🎇 Effect</div>
       <div class="th-grid">${[['off', '🚫', 'Off'], ['auto', '🔄', 'Auto']].concat(FX.map((n, k) => [k, FXI[k], n])).map(f => `<button type="button" class="th-sw${st.fx === f[0] ? ' on' : ''}" data-fx="${f[0]}" aria-pressed="${st.fx === f[0]}">${f[1]}<br>${f[2]}</button>`).join('')}</div>
       ${st.fx === 'auto' ? `<p class="th-note">Today’s effect: <b>${FX[fxNow()]}</b> · Tomorrow: <b>${FX[(fxNow() + 1) % FX.length]}</b></p>` : ''}
-      <div class="th-h">Music</div>
+      <div class="th-h">🎵 Music</div>
       <div class="th-grid">${[['off', '🔇', 'Off'], ['auto', '🔄', 'Auto']].concat(MU.map((n, k) => [k, MUI[k], n])).map(f => `<button type="button" class="th-sw${st.mu === f[0] ? ' on' : ''}" data-mu="${f[0]}" aria-pressed="${st.mu === f[0]}">${f[1]}<br>${f[2]}</button>`).join('')}</div>
       <input type="range" class="th-vol" min="0" max="1" step="0.05" value="${st.vol}" aria-label="Music volume">
       ${st.mu === 'auto' ? `<p class="th-note">Today’s music: <b>${MU[muNow()]}</b> · Tomorrow: <b>${MU[(muNow() + 1) % MU.length]}</b></p>` : ''}
@@ -754,8 +775,34 @@ html.th-3d #thPop{box-shadow:0 3px 0 var(--border),0 22px 50px rgba(0,0,0,.4)}
     pop.style.maxHeight = (window.innerHeight - top - 10) + 'px';
   }
 
-  const close = () => { back.classList.remove('on'); pop.classList.remove('on'); chip?.setAttribute('aria-expanded', 'false'); };
-  const open = () => { draw(); place(); back.classList.add('on'); pop.classList.add('on'); chip.setAttribute('aria-expanded', 'true'); };
+  // kuch na karo to menu khud band; phone ka back button bhi sirf menu band kare
+  const IDLE = 10000;                 // 10 second
+  let idle = 0, pushed = false, skip = 0;
+  const arm = () => {
+    clearTimeout(idle);
+    if (!pop.classList.contains('on')) return;
+    const typing = document.activeElement && document.activeElement.classList.contains('th-name');
+    idle = setTimeout(() => close(), typing ? IDLE * 3 : IDLE);
+  };
+  function close(fromBack) {
+    clearTimeout(idle);
+    back.classList.remove('on'); pop.classList.remove('on'); chip?.setAttribute('aria-expanded', 'false');
+    if (pushed) {
+      pushed = false;
+      if (fromBack !== true) { skip++; history.back(); }   // apni history entry hata do
+    }
+  }
+  const open = () => {
+    draw(); place(); back.classList.add('on'); pop.classList.add('on'); chip.setAttribute('aria-expanded', 'true');
+    if (!pushed) try { history.pushState(Object.assign({}, history.state, { thPop: 1 }), ''); pushed = true; } catch (e) {}
+    arm();
+  };
+  window.addEventListener('popstate', e => {
+    if (skip) { skip--; e.stopImmediatePropagation(); }
+    else if (pushed) { e.stopImmediatePropagation(); close(true); }
+  }, true);
+  ['pointerdown', 'pointermove', 'pointerup', 'touchmove', 'scroll', 'wheel', 'input', 'keydown', 'focusin']
+    .forEach(ev => pop.addEventListener(ev, arm, { capture: true, passive: true }));
   const toggle = () => pop.classList.contains('on') ? close() : open();
 
   if (chip) {
@@ -765,7 +812,7 @@ html.th-3d #thPop{box-shadow:0 3px 0 var(--border),0 22px 50px rgba(0,0,0,.4)}
     chip.addEventListener('click', toggle);
     chip.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
   }
-  back.addEventListener('click', close);
+  back.addEventListener('click', () => close());
   document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
   window.addEventListener('resize', () => { size(); if (pop.classList.contains('on')) place(); });
 
@@ -787,9 +834,10 @@ html.th-3d #thPop{box-shadow:0 3px 0 var(--border),0 22px 50px rgba(0,0,0,.4)}
       st.auto = auto;
     }
     save(); apply();
-    // phone par haath se chunte hi menu hat jaye (mic ke click par nahi)
-    if (e.isTrusted && matchMedia('(pointer: coarse), (max-width: 600px)').matches) close();
-    else draw();
+    const y = pop.scrollTop;
+    draw();                       // menu khula rahe, scroll wahi rahe
+    pop.scrollTop = y;
+    arm();
   });
 
   pop.addEventListener('input', e => {
