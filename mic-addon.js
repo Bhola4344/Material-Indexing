@@ -24,6 +24,13 @@
   });
 })();
 
+/* ══ save / undo bolne ke saare roop (har jagah yahi chalte hain) ══ */
+const SAVE_W = '(?:save|sav|saves|saved|saev|seve|sev|shev|sef|seif|saif|safe|shave|sabe|सेव|सेफ)';
+const SAVE_END = '(?:it|location|lokation|loc|form|karo|kar|kr|kro|car|kare|kardo|krdo|karde|karden|karen|karein|kariye|karna|kijiye|do|de|dena|dijiye|dijiyega|na|ji|please|plz|करो|कर|दो|दे|कीजिए)';
+const SAVE_CMD = new RegExp('^(?:(?:ab|bhai|please|plz|ok|okay|haan|isko|ise|ye|yeh|location|lokation|loc|physical|stock|form|remark) )*' + SAVE_W + '(?: ?' + SAVE_END + ')*$');
+const UNDO_CMD = /^(?:(?:ab|bhai|please|plz|ok|isko|ise|ye|yeh|save|location|physical|stock|last) )*(?:undo|un do|undoo|undu|andu|ando|and do|anddo|on do|unto|wapas|vapas|wapis|waapas|pehle jais[ae]|pahle jais[ae]|अंडू|अनडू|वापस)(?: ?(?:it|karo|kar|kr|car|kardo|karde|karen|do|de|dena|dijiye|lo|lao|le|aao|please|plz|करो|कर|दो))*$/;
+const DRAFT = [];   // form me bola hua, jo abhi save nahi hua: {alive, back}
+
 /* ══ SAFETY GATE: awaaz se hone wala har save / delete pehle "OK / Yes" maangega ══ */
 const GATE = (() => {
   const YES = /^(?:(?:ok|okay|okey|okk|o k|yes|yas|haan|han|ji|ओके|ओक|यस|हाँ|हां)(?: |$))+$/;
@@ -196,20 +203,25 @@ const GATE = (() => {
     return out;
   };
 
-  // "save" ke sab roop ek hi "save" ban jate hain
-  const SAVE_ANY = /^(?:(?:ab|bhai|please|plz|ok|okay|isko|ise) )?(?:(?:location|lokation|loc|physical|stock|form) )?(?:save|sav|saev|seve|sev|sef|seif|safe|shave|saved|सेव|सेफ)(?: (?:it|location|loc|form|karo|kar|do|de|dena|kardo|karde|karen|karein|kijiye|करो|कर|दो|दे|कीजिए))*$/;
-  const UNDO_ANY = /^(?:(?:save|location|physical) )?(?:undo|un do|undu|undoo|andu|ando|and do|anddo|on do|wapas|vapas|wapis|pehle jaisa|अंडू|अनडू|वापस)(?: (?:it|karo|kar|do|de|kardo|lo|lao|le|aao|करो|कर|दो))*$/;
-
   // true = undo yahin ho gaya
   function saveOrUndo(alts) {
-    const t = norm(alts[0]);
-    if (UNDO_ANY.test(t) && !document.getElementById('gpOv')?.classList.contains('show')) {
-      while (saves.length && saves[saves.length - 1].done) saves.pop();
-      const last = saves[saves.length - 1];
-      if (last && Date.now() - last.at < UNDO_FOR) { saves.pop(); last.run(); return true; }
+    const list = alts.slice(0, 3).map(norm);
+    const gate = document.getElementById('gpOv')?.classList.contains('show');
+    if (list.some(t => UNDO_CMD.test(t))) {
+      if (!gate) {
+        // 1) pehle form me bhara hua (bina save) wapas
+        while (DRAFT.length) { const d = DRAFT.pop(); if (d.alive()) { d.back(); voice('Undo ho gaya'); return true; } }
+        // 2) phir aakhri save
+        while (saves.length && saves[saves.length - 1].done) saves.pop();
+        const last = saves[saves.length - 1];
+        if (last && Date.now() - last.at < UNDO_FOR) { saves.pop(); last.run(); return true; }
+      }
+      alts.splice(0, alts.length, 'undo');   // baaki jagah ka undo
+      return false;
     }
     // "isko save" learning khatam karne ka shabd hai, use mat chhedo
-    if (SAVE_ANY.test(t) && !/^(?:isko|ise) save$/.test(t)) alts.splice(0, alts.length, 'save');
+    const formOpen = document.getElementById('phSheet')?.classList.contains('open') || !!document.getElementById('updateLocation')?.getClientRects().length;
+    if ((formOpen ? list : list.slice(0, 1)).some(t => SAVE_CMD.test(t)) && !/^(?:isko|ise) save$/.test(list[0])) alts.splice(0, alts.length, 'save');
     return false;
   }
 
@@ -1011,8 +1023,14 @@ const GATE = (() => {
     ['Similar items', 'open similar, similar items kholo, close similar'],
     ['Similar ki location bharna', 'ye location fill karo, similar location fill karo, dusri location fill karo'],
     ['Location bharna (location update ke baad)', 'saat athara ke teen, 71803, do ke athara ke char, urea godown no 1, first floor no 1'],
-    ['Location save', 'save, save location, sav loc'],
+    ['Location save', 'save, save kar, save karo, save location; wapas ke liye: undo'],
+    ['Stock form me naam', 'Ranjeet, Abhishek, Pawan, Bhuwan, Rachit, Sompal, ya "issue to <naam>"'],
+    ['Physical list me naam', 'Pawan Satwal, search Pawan, Pawan ko dhundo'],
     ['Theme aur effect', 'change theme, midnight theme, change effect, snow effect, stop effect, close effect'],
+    ['Font', 'font change, poppins font, font bada karo, font size chota, font size normal'],
+    ['Save animation aur card', 'rocket animation, thumbs up animation, animation band, card style rounded, card compact'],
+    ['Sound aur vibration', 'sound band, sound chalu, vibration band, vibration chalu'],
+    ['Greeting aur din/raat', 'greeting band, bottom bar greeting, spoken greeting chalu, day night theme chalu, theme menu band'],
     ['Music', 'music chalu, music band, agla gaana, pichla gaana, sitar bajao, tabla bajao, music auto, volume badhao, volume kam']
   ];
 
@@ -1183,6 +1201,7 @@ const GATE = (() => {
     const put = v => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
     put(value);
     undoStack.push(() => put(old));
+    DRAFT.push({ alive: () => el.isConnected && shown(el) && el.value === value && !/Updated/.test($id('updateBtn')?.textContent || ''), back: () => put(old) });
     say('Location ' + value + ', save bolo');
   }
   function saveLoc() {
@@ -1260,6 +1279,97 @@ const GATE = (() => {
   // theme ke naam ke aur roop
   const TALT = { crystal: '(?:crystal|cristal|kristal|crystel|christal)', candy: '(?:candy|kandy|candi|kendi)', neon: '(?:neon|niyon|nion|neyon|new on)', maharaja: '(?:maharaja|maharaj|maharaaja|mahraja|maha raja)' };
 
+  /* ══ theme-addon ki nayi setting bolkar: font, size, animation, card, sound, vibration, greeting, din/raat ══
+     Poora vaakya samajh aaye tabhi chalta hai; ek bhi anjaan shabd ho to purane command / search waise hi. */
+  // [token, bolne / sunne ke roop] — upar wale pehle badalte hain, naya roop yahin jodo
+  const SET_W = [
+    // value jo do shabd ki hain
+    ['v_bigcard', 'big card|bada card|बड़ा कार्ड'], ['v_xl', 'extra large|extra lage|xtra large|extra bada|bahut bada|बहुत बड़ा'],
+    ['v_thumb', 'thumbs up|thumb up|thums up|thumsup|thumbsup|thumb|thumbs|angutha|अंगूठा'], ['v_pill', 'top pill|top pil|top peel|top bill'],
+    ['v_side', 'side slide|side slid|sideslide'], ['v_bottom', 'bottom bar|bottom baar|botam bar|neeche wali patti|niche wali patti'],
+    ['v_default', 'app default|default|difault|defolt|डिफॉल्ट'], ['v_roboto', 'roboto slab|roboto slap|roboto|robot slab'],
+    // kis setting ki baat hai
+    ['t_say', '(?:spoken|spokan|speaking|speak|bolne wali|bolne wala|voice|बोलने वाली) (?:greeting|greetings|griting|greting|ग्रीटिंग)'],
+    ['t_snd', '(?:button|batan|buton|click|klik|tap|बटन) (?:sound|sounds|saund|awaaz|awaz|aawaz|आवाज़|आवाज|साउंड)|sound|sounds|saund|साउंड'],
+    ['t_anim', '(?:(?:save|sev|saev|सेव) )?(?:animation|animations|animesan|animeshan|animetion|enimation|enimeshan|एनिमेशन)'],
+    ['t_dn', '(?:(?:auto|oto|ऑटो) )?(?:day night|de night|day nite|din raat|din rat|दिन रात|डे नाइट)(?: (?:theme|theam|theem|थीम))?'],
+    ['t_size', '(?:font|fonts|fond|phont|text|akshar|अक्षर|फॉन्ट|फोंट) (?:size|saiz|sise|साइज|साइज़)'],
+    ['t_font', '(?:font|fonts|fond|phont|phant|फॉन्ट|फोंट)(?: (?:style|stail|स्टाइल))?'],
+    ['t_card', '(?:card|cards|kard|कार्ड)(?: (?:style|stail|स्टाइल))?'],
+    ['t_vib', 'vibration|vibrations|vibrate|vibretion|vibreshan|vaibreshan|vybration|वाइब्रेशन|वाइब्रेट'],
+    ['t_greet', 'greeting|greetings|griting|greting|ग्रीटिंग'],
+    ['t_menu', '(?:theme|themes|theam|theem|थीम) (?:menu|setting|settings|box|form|मेनू)|theme|themes|theam|theem|थीम'],
+    // value
+    ['v_off', 'off|of|band|bandh|bund|stop|hatao|ऑफ|बंद|हटाओ'], ['v_on', 'on|chalu|chaalu|chalao|start|shuru|lagao|laga|lagado|ऑन|चालू|लगाओ'],
+    ['v_next', 'change|chenj|chanj|badlo|badal|next|dusra|doosra|agla|बदलो|अगला'], ['v_prev', 'previous|pichla|pichhla|पिछला'],
+    ['v_up', 'bada|badha|badhao|bara|bigger|increase|बड़ा|बढ़ाओ'], ['v_down', 'chota|chhota|kam|smaller|decrease|छोटा|कम'],
+    ['v_small', 'small|smol|स्मॉल'], ['v_normal', 'normal|narmal|नॉर्मल'], ['v_large', 'large|larj|लार्ज'],
+    ['v_poppins', 'poppins|popins|poppin|popin'], ['v_nunito', 'nunito|nunitto|nuneeto'], ['v_baloo', 'baloo|balu|baalu|ballu'],
+    ['v_quicksand', 'quicksand|quick sand|quiksand'], ['v_merri', 'merriweather|merry weather|meriweather'], ['v_oswald', 'oswald|oswal|oswold'],
+    ['v_ubuntu', 'ubuntu|ubantu|obuntu'], ['v_kalam', 'kalam|kalaam|qalam'], ['v_comfortaa', 'comfortaa|comforta|comfarta'], ['v_hind', 'hind|hindi|hynd'],
+    ['v_tick', 'tick|tik'], ['v_confetti', 'confetti|confeti|konfeti'], ['v_stamp', 'stamp|istamp|stemp'], ['v_ripple', 'ripple|ripal|riple'],
+    ['v_rocket', 'rocket|roket|raket'], ['v_random', 'random|randam|रैंडम'],
+    ['v_rounded', 'rounded|round|raund|gol|गोल'], ['v_sharp', 'sharp|shaarp|शार्प'], ['v_compact', 'compact|kompact|कॉम्पैक्ट'], ['v_spacious', 'spacious|spesious|spacius'],
+    ['v_party', 'party|parti|पार्टी'], ['v_typing', 'typing|taiping|टाइपिंग'],
+    // faltu shabd
+    ['', 'please|plz|zara|jara|bhai|karo|kar|kr|kardo|karde|do|de|dena|ko|ka|ki|wala|wali|set|apply|mode|the|करो|कर|दो|दे|को|का|की|वाला|वाली']
+  ].map(([t, re]) => [t, new RegExp('(^| )(?:' + re + ')(?= |$)', 'g')]);
+
+  // setting → [data-k, value ke token (button ke kram me)]
+  const SET_K = {
+    t_font: ['font', 'v_default v_poppins v_nunito v_roboto v_baloo v_quicksand v_merri v_oswald v_ubuntu v_kalam v_comfortaa v_hind'],
+    t_size: ['size', 'v_small v_normal v_large v_xl'],
+    t_anim: ['anim', 'v_off v_tick v_confetti v_stamp v_ripple v_rocket v_random v_thumb'],
+    t_card: ['card', 'v_default v_rounded v_sharp v_compact v_spacious'],
+    t_greet: ['greet', 'v_off v_pill v_bigcard v_side v_party v_typing v_random v_bottom'],
+    t_snd: ['snd', 'v_off v_on'], t_vib: ['vib', 'v_off v_on'], t_say: ['say', 'v_off v_on'], t_dn: ['dn', 'v_off v_on']
+  };
+  const SET_NAME = { font: 'Font', size: 'Font size', anim: 'Save animation', card: 'Card style', greet: 'Greeting', snd: 'Button sound', vib: 'Vibration', say: 'Spoken greeting', dn: 'Auto day night' };
+
+  function setParse(text) {
+    let s = text;
+    for (const [t, re] of SET_W) s = s.replace(re, (m, a) => a + t);
+    const w = s.split(' ').filter(Boolean);
+    const target = w.filter(x => x.startsWith('t_'));
+    let val = w.filter(x => x.startsWith('v_'));
+    if (target.length !== 1 || target.length + val.length !== w.length) return null;
+    if (val.length > 1) val = val.filter(v => v !== 'v_on');   // "rocket animation lagao"
+    return val.length === 1 ? [target[0], val[0]] : null;
+  }
+
+  function settingCmd(alts) {
+    const hit = alts.slice(0, 3).map(a => setParse(clean(a))).find(Boolean);
+    if (!hit) return false;
+    let [t, v] = hit;
+    if (t === 't_menu') {                       // sirf band karna; kholna / badalna purane code me hai
+      if (v !== 'v_off' || !isOpen('thPop', 'on')) return false;
+      $id('thBack').click();
+      return true;
+    }
+    if (t === 't_font' && /^v_(up|down|small|normal|large|xl)$/.test(v)) t = 't_size';   // "font bada karo"
+    const [key, list] = SET_K[t], values = list.split(' ');
+    const step = /^v_(next|prev|up|down)$/.test(v);
+    if (step && (values.length === 2 || (/up|down/.test(v) && key !== 'size'))) return false;
+    if (!step && !values.includes(v) && !(v === 'v_on' && (key === 'anim' || key === 'greet'))) return false;
+    themeDo(p => {
+      const all = Array.from(p.querySelectorAll('[data-k="' + key + '"]'));
+      if (!all.length) return 'Nayi theme file lagao';
+      const now = Math.max(0, all.findIndex(b => b.classList.contains('on')));
+      let n = values.indexOf(v);
+      if (v === 'v_next') n = (now + 1) % all.length;
+      else if (v === 'v_prev') n = (now + all.length - 1) % all.length;
+      else if (v === 'v_up') n = Math.min(all.length - 1, now + 1);
+      else if (v === 'v_down') n = Math.max(0, now - 1);
+      else if (n < 0) n = now || 1;             // "animation chalu": band tha to pehla wala
+      const b = p.querySelector('[data-k="' + key + '"][data-v="' + n + '"]');
+      if (!b) return 'Nayi theme file lagao';
+      const label = b.textContent.replace(/[^A-Za-z ]/g, '').trim();
+      b.click();
+      return SET_NAME[key] + ': ' + label;
+    });
+    return true;
+  }
+
   function newCommand(alts) {
     if (gpShown() || $id('micHelp')) return false;
     const raw = alts.slice(0, 5).map(clean);
@@ -1275,6 +1385,9 @@ const GATE = (() => {
     const SAVE = '(?:save|sav|saev|seve|sev|sef|seif|safe|shave|saved|save it)';
     const LW = '(?:location|lokation|lokeshan|locason|loc|lok|lock|log|look)';
     if (any(new RegExp('^(?:' + SAVE + '(?: ' + LW + ')?|' + LW + ' ' + SAVE + ')$'))) { saveLoc(); return true; }
+
+    // font, size, animation, card, sound, vibration, greeting, din/raat
+    if (settingCmd(alts)) return true;
 
     // effect
     if (any(either(OFF, EF))) { themeDo(p => (press(p, '[data-fx="off"]') ? 'Effect band' : 'Nayi theme file lagao')); return true; }
@@ -1414,7 +1527,7 @@ const GATE = (() => {
     for (const a of alts.slice(0, 3)) {
       let t = String(a).toLowerCase().replace(/[.?!,।]+(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
       // "... save kar do" saath me bola ho to bharte hi save
-      const SV = /\s+(?:save|sev|seve|saif|safe|shave|सेव)(?: (?:karo|kar do|kardo|kar de|karde|do|करो|कर दो))?$/;
+      const SV = new RegExp('\\s+' + SAVE_W + '(?: ?' + SAVE_END + ')*$');
       const save = SV.test(t);
       t = t.replace(SV, '');
       const UPD = /(?: (?:update|set))(?: (?:karo|kar do|kardo))?$/;   // "location A12 set karo" = save
@@ -1835,6 +1948,7 @@ const GATE = (() => {
         if (list.some(t => /^(?:nahi|no|cancel|mat|rehne 2)$/.test(t))) { say('Theek hai, nahi kiya'); return true; }
       }
     }
+    if (issueTo(alts)) return true;
     for (const t of list) {
       if (/^(?:save|save form|form save)$/.test(t)) return stockForm('save');
       if (/^(?:close|band|cancel|form band|band form|form close|close form)$/.test(t)) return stockForm('close');
@@ -2908,12 +3022,18 @@ const GATE = (() => {
     'search|serach|searc|serc|sertch|surtch|sarach|sir ch|सर्च|' +
     'find|fynd|faind|fined|fine|phind|फाइंड|' +
     'dhundo|dhoondo|dhundho|dhundh|dhund|dhoond|ढूंढो|' +
-    'khojo|khoj|khozo|khoju|khojiye|खोजो' +
+    'khojo|khoj|khozo|khoju|khojiye|खोजो|' +
+    'seach|seerch|surch|sirch|chake|chek|check|dundo|doondo|dhoondho|dundho|dhoondh|doond' +
     ')(?: (?:karo|kro|karoo|kar do|kardo|karde|karen|karna|kar|kr|do|for|na))*(?= |$)');
   // keyword ke baad wala text ('' = sirf keyword), keyword pehle nahi to null
   function pKey(x) {
     const m = x.match(P_KEY);
-    return m ? x.slice(m[0].length).trim().replace(/(?:\s+(?:karo|kar|do|kardo|karde))+$/, '').replace(/^(?:item|aitem|itam)(?: |$)/, '').trim() : null;
+    if (!m) {   // keyword baad me: "ramesh search karo", "ramesh ko dhundo"
+      const e = x.match(/^(.+?) (?:ko )?(?:search|seach|dhundo|dhoondo|dundo|doondo|khojo)(?: (?:karo|kar|kar do|kardo|karde))?$/);
+      return e && !/(?:^| )(?:this|is|ye|yeh|item|new|naya)$/.test(e[1]) ? e[1] : null;
+    }
+    while (m) { const more = x.slice(m[0].length).trim(); if (!P_KEY.test(more)) break; x = more; }   // "chake search naam"
+    return m ? x.slice(x.match(P_KEY)[0].length).trim().replace(/(?:\s+(?:karo|kar|do|kardo|karde))+$/, '').replace(/^(?:item|aitem|itam)(?: |$)/, '').trim() : null;
   }
 
   const pList = () => $id('notifList');
@@ -3093,6 +3213,14 @@ const GATE = (() => {
       return true;
     }
 
+    // physical tab: sirf naam, ya "search / dhundo + naam", ya "naam search karo"
+    if (activeNotifTab === 'phys') {
+      for (const a of alts.slice(0, 3)) {
+        const x = pNorm(a), k = pKey(x), name = personOf(k === null ? x : k);
+        if (name) { nameSearch(name); return true; }
+      }
+    }
+
     // "search this item", "es item ko search kar"
     const isThis = x => { const k = x.split(' ').filter(y => !P_FILL.has(y)); return k.includes('search') && k.some(y => P_THIS.has(y)) && k.every(y => y === 'search' || y === 'item' || y === 'wala' || P_THIS.has(y)); };
     if (list.some(isThis)) {
@@ -3234,6 +3362,85 @@ const GATE = (() => {
     return t && t.split(' ').some(w => d.rows.some(r => has(r, w))) ? t : '';
   }
 
+  /* ══ staff ke naam: naya naam jodna ho to yahan ek line: [sahi naam, pehla naam, surname] ══ */
+  const PEOPLE = [
+    ['Ranjeet Choubey', 'ran ?j(?:ee|i|ea)(?:th|t|d)?|रंजीत', 'ch(?:ou|au|o|u|ow)b(?:ey|e|ay|y|ee|i)|चौबे'],
+    ['Abhishek Sharma', 'ab(?:h)?i ?s(?:h)?(?:ek|ekh|ake|aik)|अभिषेक', 's(?:h)?ar(?:a)?ma|शर्मा'],
+    ['Pawan Satwal', 'pa(?:w|v|b)(?:a|aa)?[nm]|पवन', 'sa+(?:t|th) ?(?:w|v)a+l|सतवाल'],
+    ['Bhuwan Tiwari', 'b(?:h)?u ?(?:w|v|b)a+n|भुवन', 't(?:i|e|ee) ?(?:w|v)a+(?:r|d)(?:i|y|ee)|तिवारी'],
+    ['Rachit Choudhary', 'ra(?:ch|chh)i(?:th|t|d)|रचित', 'ch(?:ou|au|o|ow)(?:dh|d)(?:a)?(?:r|u?r)(?:y|i|ee)|चौधरी'],
+    ['Sompal', 's(?:o|u|a)[mn] ?pa+l|सोमपाल', '']
+  ].map(([name, first, last]) => [name, new RegExp('^(?:' + (last ? '(?:' + first + ')(?: ?(?:' + last + '))?|(?:' + last + ')' : first) + ')$')]);
+  const bare = t => clean(t).replace(/(?: (?:ji|jee|g|जी))+(?= |$)/g, '').replace(/^(?:(?:shri|sri|mr|mister) )+/, '').replace(/(?: (?:ko|ka|ke|ki))+$/, '').trim();
+  // mic thoda galat sune to bhi: awaaz jaisi chaabi + ek-do akshar ka farak
+  const nameKey = t => t.replace(/ /g, '').replace(/ph/g, 'f').replace(/chh/g, 'ch').replace(/sh/g, 's').replace(/([tdbgk])h/g, '$1')
+    .replace(/[wb]/g, 'v').replace(/ee|ey|ay|y/g, 'i').replace(/oo/g, 'u').replace(/ou|au|ow/g, 'o').replace(/(.)\1+/g, '$1');
+  const NKEYS = [];
+  PEOPLE.forEach(([name]) => {
+    const [a, b] = name.toLowerCase().split(' ');
+    [a + (b || ''), a, b].filter(Boolean).forEach(w => NKEYS.push([nameKey(w), name]));
+  });
+  const personOf = t => {
+    const x = bare(t);
+    const p = PEOPLE.find(y => y[1].test(x));
+    if (p) return p[0];
+    if (!/^[a-z]+(?: [a-z]+){0,2}$/.test(x)) return '';
+    const k = nameKey(x);
+    let top = 9, found = new Set();
+    NKEYS.forEach(([n, name]) => {
+      const d = dist(k, n), max = n.length >= 10 ? 3 : n.length >= 7 ? 2 : n.length >= 5 ? 1 : 0;
+      if (d > max || k[0] !== n[0] || d > top) return;
+      if (d < top) { top = d; found = new Set(); }
+      found.add(name);
+    });
+    return found.size === 1 ? [...found][0] : '';   // do naam takrayein to koi nahi
+  };
+  const ISSUE = /^(?:(?:remark|rimark|note)(?: me)? )?(?:issued?|ishu|ishue|isu|इशू|इश्यू) (?:to|2|two|tu|too|टू) |^(?:remark|rimark|note|रिमार्क)(?: me)? (?:(?:likho|likh do) )?/;
+
+  // stock form: naam bola → "Issue To Naam Ji"
+  function issueTo(alts) {
+    const SVE = new RegExp(' ' + SAVE_W + '(?: ?' + SAVE_END + ')*$');
+    for (const a of alts.slice(0, 5)) {
+      let t = clean(a);
+      const save = SVE.test(t);
+      t = t.replace(SVE, '').replace(/(?: (?:likho|likh do|dalo|daal do|karo|kar do|add karo))+$/, '');
+      let name = personOf(t.replace(ISSUE, ''));
+      const m = t.match(ISSUE);
+      if (!name && m && /(?:to|2|two|tu|too|टू) $/.test(m[0])) name = bare(t.slice(m[0].length)).replace(/\b[a-z]/g, c => c.toUpperCase());   // "issue to Ramesh"
+      const box = $id('phRem');
+      if (!name || !box) continue;
+      const old = box.value, val = 'Issue To ' + name + ' Ji', sn = PH.sn;
+      const put = v => { box.value = v; box.dispatchEvent(new Event('input', { bubbles: true })); };
+      put(val);
+      DRAFT.push({ alive: () => isOpen('phSheet') && PH.sn === sn && box.value === val, back: () => put(old) });
+      if (save) savePhys(); else say(val);
+      return true;
+    }
+    return false;
+  }
+
+  // khula form ho aur "save" bola → seedha save
+  function quickSave(alts) {
+    if (!alts.some(a => SAVE_CMD.test(clean(a))) || /^(?:isko|ise) save$/.test(clean(alts[0])) || $id('micHelp') || cFind(alts)) return false;
+    if (gpShown()) return false;
+    if (isOpen('phSheet')) { DRAFT.length = 0; savePhys(); return true; }
+    const box = $id('updateLocation');
+    if (!box || !shown(box) || isOpen('notifPanel') || /Updated/.test($id('updateBtn')?.textContent || '')) return false;
+    if (!box.value.trim()) say('Pehle location bolo');
+    else { DRAFT.length = 0; updateLocation(); }
+    return true;
+  }
+
+  // physical list: naam se search (poora naam na mile to aadha)
+  function nameSearch(name) {
+    stopAuto(); stopTick();
+    const q = [name, ...name.split(' ')].find(x => pCount(x) > 0);
+    if (!pPut(q || name)) return say('Is tab me search box nahi hai');
+    if (q && physFilter !== 'all' && !pRows().length) setPhysFilter('all');
+    pList().scrollTop = 0;
+    say(q ? name + ': ' + pCount(q) + ' item' : name + ' is list me nahi mila');
+  }
+
   // music command (theme-addon.js ka); sikhaye hue command pehle
   const musicCmd = alts => !!window.siMusicCmd && !cFind(alts) && alts.slice(0, 3).some(a => window.siMusicCmd(a));
 
@@ -3281,6 +3488,7 @@ const GATE = (() => {
       if (GATE.hear(alts)) return;
       if (learnHear(alts, stop)) return;
       if (musicCmd(alts)) return;
+      if (quickSave(alts)) return;
       if (locTalk(alts)) return;
       if (binTalk(alts)) return;
       if (mapTalk(alts)) return;
