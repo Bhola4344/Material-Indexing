@@ -40,10 +40,15 @@
   const save = () => { try { localStorage.setItem(SKEY, JSON.stringify(st)); } catch (e) {} };
 
   const dayNo = () => { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
-  const current = () => st.auto ? dayNo() % T.length : st.pick;
+  const current = () => {
+    const base = st.auto ? dayNo() % T.length : st.pick;
+    if (!st.dn) return base;
+    const h = new Date().getHours();
+    return h >= 18 || h < 6 ? 6 : T[base][1] ? 0 : base;   // raat: Midnight, din: halka theme
+  };
 
   /* ── effects: theme se alag setting ── */
-  const FX = ['Snow', 'Rain', 'Petals', 'Bubbles', 'Stars', 'Fireflies', 'Leaves', 'Hearts', 'Confetti', 'Balloons', 'Blizzard', 'Diya', 'Patakhe', 'Holi'];
+  const FX = ['Snow', 'Rain', 'Petals', 'Bubbles', 'Stars', 'Fireflies', 'Leaves', 'Hearts', 'Confetti', 'Balloons', 'Blizzard', 'Diya', 'Fireworks', 'Holi'];
   const FXI = ['❄️', '🌧️', '🌸', '🫧', '⭐', '✨', '🍂', '💖', '🎉', '🎈', '🌨️', '🪔', '🎆', '🎨'];
   if (!(st.fx === 'auto' || st.fx === 'off' || FX[st.fx])) st.fx = 'off';
   const fxNow = () => st.fx === 'auto' ? dayNo() % FX.length : st.fx === 'off' ? -1 : st.fx;
@@ -215,49 +220,152 @@
   const muNow = () => st.mu === 'auto' ? dayNo() % MU.length : st.mu === 'off' ? -1 : st.mu;
   let ac = null, out = null, timer = 0, track = -1, next = 0, step = 0, tapped = false;
 
-  function tone(f, at, len, type, vol, att) {
-    const o = ac.createOscillator(), g = ac.createGain();
-    o.type = type; o.frequency.value = f;
+  /* ── saaz: goonj (reverb), pad, bass, taal ── */
+  let bus = null, noiseBuf = null, nodes = [], loops = [];
+  const hz = n => 261.63 * Math.pow(2, n / 12);          // 0 = Sa (C)
+  const any = a => a[Math.floor(Math.random() * a.length)];
+
+  function env(at, len, vol, att, pan, dest) {
+    const g = ac.createGain();
     g.gain.setValueAtTime(.0001, at);
     g.gain.exponentialRampToValueAtTime(vol, at + att);
     g.gain.exponentialRampToValueAtTime(.0001, at + len);
-    o.connect(g).connect(out); o.start(at); o.stop(at + len + .05);
+    if (pan && ac.createStereoPanner) {
+      const p = ac.createStereoPanner(); p.pan.value = pan; g.connect(p).connect(dest || bus);
+    } else g.connect(dest || bus);
+    return g;
   }
-  const hz = n => 261.63 * Math.pow(2, n / 12);          // 0 = Sa (C)
-  const any = a => a[Math.floor(Math.random() * a.length)];
-  const PENTA = [0, 2, 4, 7, 9, 12, 14, 16];
-  const CHORDS = [[0, 4, 7, 11], [-3, 0, 4, 7], [-7, -3, 0, 4], [-5, -1, 2, 5]];
+  function osc(f, at, len, type, to, detune) {
+    const o = ac.createOscillator();
+    o.type = type; o.frequency.value = f; o.detune.value = detune || 0;
+    o.connect(to); o.start(at); o.stop(at + len + .05);
+    return o;
+  }
+  const tone = (f, at, len, type, vol, att, pan) => osc(f, at, len, type, env(at, len, vol, att, pan));
+  function filter(type, freq, dest) {
+    const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.connect(dest); return f;
+  }
+  // taar wala saaz: shuru me chamak, phir naram
+  function pluck(n, at, len, vol, pan, bright = 6) {
+    const f = hz(n), lp = filter('lowpass', f * bright, env(at, len, vol, .006, pan));
+    lp.frequency.setValueAtTime(f * bright, at);
+    lp.frequency.exponentialRampToValueAtTime(f * 1.5, at + len * .6);
+    osc(f, at, len, 'sawtooth', lp); osc(f, at, len, 'triangle', lp, 5);
+  }
+  function flute(n, at, len, vol, pan) {
+    const f = hz(n), g = env(at, len, vol, Math.min(.12, len / 3), pan);
+    const o = osc(f, at, len, 'sine', g), l = ac.createOscillator(), d = ac.createGain();
+    l.frequency.value = 5; d.gain.setValueAtTime(0, at); d.gain.linearRampToValueAtTime(f * .008, at + len * .6);
+    l.connect(d).connect(o.frequency); l.start(at); l.stop(at + len + .05);
+    tone(f * 2, at, len * .8, 'sine', vol * .12, .1, pan);
+  }
+  function piano(n, at, len, vol, pan) {
+    const f = hz(n);
+    [[1, 1, 'triangle'], [2, .3, 'sine'], [3, .1, 'sine']].forEach(([m, v, t]) => tone(f * m, at, len / m, t, vol * v, .005, pan));
+  }
+  function bell(n, at, len, vol, pan) {
+    [1, 2.76, 5.4].forEach((m, i) => tone(hz(n) * m, at, len / (i + 1), 'sine', vol / (i * 2 + 1), .004, pan));
+  }
+  function pad(chord, at, len, vol = .022) {
+    const lp = filter('lowpass', 900, env(at, len + .6, vol, len * .35));
+    chord.forEach(n => [-7, 7].forEach(d => osc(hz(n), at, len + .6, 'sawtooth', lp, d)));
+  }
+  const bass = (n, at, len, vol = .16) => { tone(hz(n - 24), at, len, 'sine', vol, .02); tone(hz(n - 12), at, len * .6, 'triangle', vol * .2, .02); };
+  // tanpura: Pa, Sa, Sa, neeche wala Sa
+  const drone = (step, at, gap) => pluck([-5, 0, 0, -12][step % 4], at, gap * 3.5, .05, step % 2 ? .3 : -.3, 9);
 
-  function rain(at, freq = 1400, vol = .12) {
-    const b = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = b.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
-    src.buffer = b; f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = vol;
-    src.loop = true; src.connect(f).connect(g).connect(out); src.start(at);
+  function noise() {
+    if (!noiseBuf) {
+      noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const s = ac.createBufferSource(); s.buffer = noiseBuf; return s;
   }
+  function hit(at, len, type, freq, vol, att = .002) {
+    const s = noise(); s.connect(filter(type, freq, env(at, len, vol, att))); s.start(at, Math.random()); s.stop(at + len + .05);
+  }
+  function drum(at, from, to, len, vol) {
+    const o = tone(from, at, len, 'sine', vol, .003);
+    o.frequency.setValueAtTime(from, at); o.frequency.exponentialRampToValueAtTime(to, at + len * .7);
+  }
+  const kick = at => drum(at, 130, 45, .3, .28);
+  const hat = (at, v = .035) => hit(at, .05, 'highpass', 7000, v);
+  const snare = at => hit(at, .16, 'bandpass', 1800, .09);
+  const dha = at => { drum(at, 150, 90, .35, .2); drum(at, 420, 390, .12, .08); };
+  const na = at => { drum(at, 400, 380, .16, .11); hit(at, .03, 'highpass', 3000, .03); };
+  // lagatar chalne wali awaaz (baarish, samundar)
+  function wash(at, freq, vol, swell) {
+    const s = noise(), g = ac.createGain();
+    s.loop = true; g.gain.value = vol; s.connect(filter('lowpass', freq, g)); g.connect(bus); s.start(at); loops.push(s);
+    if (swell) {
+      const l = ac.createOscillator(), d = ac.createGain();
+      l.frequency.value = swell; d.gain.value = vol * .8; l.connect(d).connect(g.gain); l.start(at); loops.push(l);
+    }
+  }
+
+  /* ── apni banayi dhunein ('.' = rukna) ── */
+  const tune = x => x.split(' ').map(n => n === '.' ? null : +n);
+  const M = {
+    flute: tune('7 . 9 12 . . 9 7 4 . . . 2 4 7 . 9 . 7 4 2 . 0 . . . . . 4 7 9 . 12 14 12 . 9 . . . 7 9 7 4 2 . 4 . 0 . . . . .'),
+    piano: tune('16 . 19 . 23 21 19 . 16 . 12 . 14 16 . . 17 . 16 . 14 12 11 . 12 . . . 7 . . .'),
+    santoor: tune('12 14 16 19 16 14 12 9 12 . 16 19 21 19 16 . 14 16 19 21 24 21 19 16 14 . 12 . 9 12 . .'),
+    lofi: tune('. . 12 . 16 . 14 . . . 11 . 9 . . . . . 12 . 14 . 16 19 . . 16 . 14 . . .'),
+    sitar: tune('0 2 4 7 . 9 7 4 7 . 9 12 11 9 7 . 4 7 4 2 0 . -1 0 2 4 2 . 0 . . .'),
+    jhula: tune('12 . 16 19 . 16 17 . 14 . . . 11 . 14 17 . 14 16 . 12 . . .'),
+    tabla: tune('0 . . 7 . . 9 7 4 . 2 . 0 . . .'),
+    yaman: tune('-1 2 4 . 6 . 4 2 4 6 9 . 11 . 9 . 6 7 6 4 2 . 4 . -1 . 2 . 0 . . .'),
+    bhairav: tune('0 . 1 . 4 . . 5 7 . 8 . 7 . 5 4 . . 5 4 1 . . . 0 . . . . . . .'),
+    marimba: tune('12 19 16 19 12 19 16 19 14 21 17 21 14 21 17 21 11 19 14 19 11 19 14 19 12 19 16 24 19 16 12 .')
+  };
+  // 4 chord ke set, har track ka mood alag
+  const CH = {
+    soft: [[0, 4, 7, 11], [-3, 0, 4, 7], [-7, -3, 0, 4], [-5, -1, 2, 5]],
+    pop: [[0, 4, 7], [-5, -1, 2], [-3, 0, 4], [-7, -3, 0]],
+    lofi: [[2, 5, 9, 12], [-5, -1, 2, 5], [0, 4, 7, 11], [-3, 0, 4, 7]]
+  };
+  const chordAt = (set, step, per) => set[Math.floor(step / per) % set.length];
+  const play = (mel, step, fn) => { const n = mel[step % mel.length]; if (n !== null) fn(n); };
 
   // har track: ek step bajao, agle step tak ke second lautao
   const PLAY = [
-    at => { [-12, -5, 0].forEach(n => tone(hz(n), at, 7, 'sine', .12, 2.5)); tone(hz(any(PENTA)), at + 2, 4, 'sine', .05, 1.5); return 5; },
-    at => { const len = any([.9, 1.3, 1.8]); tone(hz(any(PENTA)), at, len, 'sine', .16, .18); if (step % 6 === 0) tone(hz(-12), at, 6, 'triangle', .05, 2); return len * .9; },
-    at => { const c = CHORDS[Math.floor(step / 8) % 4]; tone(hz(c[step % 4] + (step % 8 > 3 ? 12 : 0)), at, 1.8, 'triangle', .13, .01); return .42; },
-    at => { const f = hz(any(PENTA) + 12); tone(f, at, .9, 'triangle', .09, .005); tone(f * 2, at, .4, 'sine', .03, .005); return any([.18, .18, .36, .54]); },
-    at => { if (step % 4 === 0) CHORDS[(step / 4) % 4].forEach(n => tone(hz(n - 12), at, 3, 'sine', .07, .08)); tone(step % 2 ? 180 : 70, at, .14, 'sine', step % 2 ? .07 : .2, .005); return .75; },
-    at => { if (step === 0) rain(at); return 1; },
-    at => { const f = hz(any(PENTA)); tone(f, at, 1.4, 'sawtooth', .05, .005); tone(f * 1.006, at, 1.2, 'triangle', .07, .005); if (step % 8 === 0) tone(hz(-12), at, 4, 'sawtooth', .025, .5); return any([.3, .3, .6]); },   // Sitar
-    at => { const c = CHORDS[Math.floor(step / 6) % 4], i = step % 6; tone(hz(c[[0, 1, 2, 3, 2, 1][i]]), at, 2.2, 'sine', .14, .01); return .3; },   // Harp
-    at => { const f = hz(any([0, 7, 12])); [1, 2.76, 5.4].forEach((m, i) => tone(f * m, at, 4 - i, 'sine', .11 / (i + 1), .005)); return any([2, 3, 4]); },   // Ghanti
-    at => { tone(hz([0, 4, 7, 4, 9, 7, 4, 2][step % 8] + 24), at, 1.2, 'sine', .08, .005); return .45; },   // Jhula
-    at => { const b = step % 8, low = b === 0 || b === 3 || b === 4; tone(low ? 98 : 392, at, low ? .35 : .12, 'sine', low ? .22 : .1, .004); if (b % 4 === 2) tone(784, at + .15, .08, 'triangle', .05, .002); return .3; },   // Tabla
-    at => { tone(hz(any([-1, 2, 4, 6, 7, 9, 11, 12])), at, 2, 'sine', .14, .25); if (step % 5 === 0) { tone(hz(-12), at, 7, 'sine', .08, 2); tone(hz(-5), at, 7, 'sine', .05, 2); } return 1.5; },   // Yaman
-    at => { tone(hz(any([0, 1, 4, 5, 7, 8, 11, 12])), at, 2.4, 'triangle', .11, .4); if (step % 4 === 0) tone(hz(-12), at, 8, 'sine', .11, 2.5); return 1.9; },   // Bhairav
-    at => { const f = hz([0, 7, 4, 9, 2, 7, 12, 4][step % 8]); tone(f, at, .5, 'sine', .18, .004); tone(f * 4, at, .09, 'sine', .04, .002); return .27; },   // Marimba
-    at => { if (step === 0) rain(at, 500, .28); tone(hz(any(PENTA) - 12), at, 6, 'sine', .04, 3); return 4; },   // Samundar
-    at => { const f = any([2200, 2600, 3100]); for (let i = 0; i < any([2, 3, 4]); i++) tone(f * (1 + i * .08), at + i * .11, .09, 'sine', .06, .01); return any([.7, 1.2, 2]); }   // Chidiya
+    at => { const c = chordAt(CH.soft, step, 2); pad(c, at, 4, .03); bass(c[0], at, 4, .1); if (step % 2) bell(c[2] + 12, at + 1.5, 4, .05, .4); return 4; },   // Shanti
+    at => { if (step % 2 === 0) drone(step / 2, at, .7); play(M.flute, step, n => flute(n, at, .75, .15)); if (step % 16 === 0) pad([0, 7, 12], at, 6); return .36; },   // Bansuri
+    at => { const c = chordAt(CH.soft, step, 8); piano(c[[0, 1, 2, 3, 2, 1, 2, 1][step % 8]] - 12, at, 1.4, .09, -.3); play(M.piano, step, n => piano(n, at, 1.8, .13, .25)); if (step % 8 === 0) { bass(c[0], at, 2.4, .1); pad(c, at, 2.6, .012); } return .32; },   // Piano
+    at => { play(M.santoor, step, n => { pluck(n, at, 1.1, .08, .2, 10); pluck(n, at + .09, .7, .035, -.2, 10); }); if (step % 4 === 0) drone(step / 4, at, .6); if (step % 8 === 4) dha(at); if (step % 8 === 0) na(at); return .22; },   // Santoor
+    at => { const c = chordAt(CH.lofi, step, 8), b = step % 8; if (b === 0) { pad(c, at, 2.8, .028); c.forEach((n, i) => piano(n, at + i * .025, 2, .05)); bass(c[0], at, 1.2); } if (b === 5) bass(c[0], at, .5); if (b === 0 || b === 5) kick(at); if (b === 2 || b === 6) snare(at); hat(at + (step % 2 ? .05 : 0), step % 2 ? .02 : .035); play(M.lofi, step, n => piano(n, at, 1, .07, .3)); return .36; },   // Lofi
+    at => { if (step === 0) wash(at, 1800, .11); hit(at + Math.random() * .2, .04, 'bandpass', any([2500, 3500, 4500]), .06); const c = chordAt(CH.soft, step / 16 | 0, 1); if (step % 16 === 0) pad(c, at, 4.5, .018); if (step % 5 === 0) piano(any(c) + 12, at, 3, .08, any([-.4, .4])); return .28; },   // Baarish
+    at => { if (step % 2 === 0) drone(step / 2, at, .6); play(M.sitar, step, n => { pluck(n, at, 1.3, .11, 0, 12); pluck(n + 12, at, .5, .025, .3, 8); }); if (step % 8 === 0) dha(at); if (step % 8 === 4) na(at); return .28; },   // Sitar
+    at => { const c = chordAt(CH.pop, step, 8), i = step % 8; pluck([c[0], c[1], c[2], c[0] + 12, c[1] + 12, c[2] + 12, c[1] + 12, c[2]][i], at, 2.2, .08, (i - 3.5) / 7, 4); if (i === 0) { pad(c, at, 2, .014); bass(c[0], at, 2, .09); } return .24; },   // Harp
+    at => { const c = chordAt(CH.soft, step, 4); bell(any(c) + 12, at, 3.5, .09, any([-.5, 0, .5])); if (step % 4 === 0) { pad(c, at, 6, .02); bell(0, at, 6, .07); } return any([.8, 1.2, 1.6]); },   // Ghanti
+    at => { const c = chordAt(CH.pop, step, 6); play(M.jhula, step, n => bell(n, at, 1.6, .08)); if (step % 6 === 0) { bass(c[0], at, 1.4, .11); pad(c, at, 2.2, .016); } else if (step % 2 === 0) piano(c[1], at, .9, .05); return .38; },   // Jhula
+    at => { const b = step % 16; [dha, dha, na, na, dha, na, null, na, na, na, na, na, dha, na, dha, na][b]?.(at); if (b === 14) na(at + .11); play(M.tabla, step, n => pluck(n + 12, at, .9, .05, .25, 7)); if (step % 8 === 0) drone(step / 8, at, 1); return .22; },   // Tabla
+    at => { if (step % 2 === 0) drone(step / 2, at, .9); play(M.yaman, step, n => flute(n, at, 1.1, .13)); if (step % 16 === 0) pad([0, 4, 7, 11], at, 7, .014); return .5; },   // Yaman
+    at => { if (step % 2 === 0) drone(step / 2, at, 1.1); play(M.bhairav, step, n => flute(n, at, 1.5, .13)); if (step % 16 === 0) { pad([0, 7], at, 9, .025); bell(12, at, 6, .05); } return .6; },   // Bhairav
+    at => { const c = chordAt([[0, 4, 7], [2, 5, 9], [-5, -1, 2], [0, 4, 7]], step, 8); play(M.marimba, step, n => { tone(hz(n), at, .45, 'sine', .15, .004, -.2); tone(hz(n) * 4, at, .08, 'sine', .035, .002); }); if (step % 4 === 0) { bass(c[0], at, .5); kick(at); } if (step % 4 === 2) snare(at); hat(at, .02); return .21; },   // Marimba
+    at => { if (step === 0) wash(at, 650, .2, .11); const c = chordAt(CH.soft, step, 2); pad(c, at, 5, .016); if (step % 2) flute(any(c) + 12, at + 1, 2.5, .06, .4); return 5; },   // Samundar
+    at => { if (step === 0) wash(at, 500, .025, .07); const f = any([2200, 2600, 3100]), p = any([-.7, -.2, .3, .7]); for (let i = 0; i < any([2, 3, 4]); i++) { const o = tone(f, at + i * .12, .1, 'sine', .05, .01, p); o.frequency.exponentialRampToValueAtTime(f * any([.8, 1.3]), at + i * .12 + .09); } if (step % 4 === 0) pad(chordAt(CH.soft, step, 4), at, 5, .016); return any([.7, 1.2, 1.8]); }   // Chidiya
   ];
+
+  // goonj wala raasta: saaz → bus → (seedha + reverb) → compressor → volume
+  function build() {
+    out = ac.createGain(); out.gain.value = level(); out.connect(ac.destination);
+    const comp = ac.createDynamicsCompressor(), rv = ac.createConvolver(), wet = ac.createGain();
+    const len = Math.floor(ac.sampleRate * 2.2), ir = ac.createBuffer(2, len, ac.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = ir.getChannelData(c);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    }
+    rv.buffer = ir; wet.gain.value = .35;
+    bus = ac.createGain(); bus.gain.value = 1.2;
+    bus.connect(comp); bus.connect(rv); rv.connect(wet).connect(comp); comp.connect(out);
+    nodes = [bus, rv, wet, comp];
+  }
 
   function stopMu() {
     clearInterval(timer); timer = 0; track = -1;
+    loops.forEach(s => s.stop()); loops = [];
+    nodes.forEach(n => n.disconnect()); nodes = [];
     if (out) { out.disconnect(); out = null; }
     if (ac) ac.suspend();
   }
@@ -280,7 +388,7 @@
     if (k !== track) {
       stopMu();
       track = k; step = 0; next = 0;
-      out = ac.createGain(); out.gain.value = level(); out.connect(ac.destination);
+      build();
       ac.resume();
       timer = setInterval(tick, 200);
       tick();
@@ -327,7 +435,7 @@
     tapped = true;
     if (out) out.gain.value = level();
     save(); runMu();
-    if (typeof showToast === 'function') showToast(vol ? 'Volume ' + Math.round(st.vol * 100) + '%' : st.mu === 'off' ? 'Music band' : 'Music ' + MU[muNow()], 'blue');
+    if (typeof showToast === 'function') showToast(vol ? 'Volume ' + Math.round(st.vol * 100) + '%' : st.mu === 'off' ? 'Music off' : 'Music ' + MU[muNow()], 'blue');
     const p = document.getElementById('thPop');
     if (p && p.classList.contains('on')) draw();
     return true;
@@ -373,6 +481,41 @@ html.th-dark .item-header,html.th-dark .sx-loc,html.th-dark .info-box.green{bord
 html.th-dark .item-header>div:nth-of-type(2){background:rgba(16,185,129,.45)!important}
 html.th-dark .info-box.red,html.th-dark .info-box.ds{border-color:rgba(239,68,68,.45)}
 html.th-dark .info-box.de{border-color:rgba(59,130,246,.45)}
+
+/* extra */
+html.th-font body,html.th-font body :not(i,svg,svg *,[class*="fa-"],.fa){font-family:var(--thf)!important}
+.app-shell,.login-card{zoom:var(--thz,1)}
+html:is(.th-c1,.th-c2,.th-c3,.th-c4) :is(.item-card,.info-box,.form-card,.lg-card,.notif-row,.gp-it,.card,.foot-card){border-radius:var(--thr)!important}
+html.th-c1{--thr:24px}html.th-c2{--thr:2px}html.th-c3{--thr:8px}html.th-c4{--thr:16px}
+html.th-c3 :is(.item-card,.info-box,.form-card,.lg-card,.notif-row,.gp-it,.card,.foot-card){padding:8px!important;margin-bottom:4px!important}
+html.th-c4 :is(.item-card,.info-box,.form-card,.lg-card,.notif-row,.gp-it,.card,.foot-card){padding:20px!important;margin-bottom:12px!important}
+.th-an{position:fixed;inset:0;z-index:2147483000;pointer-events:none;display:grid;place-items:center}
+.th-an span{grid-area:1/1;font:800 20px system-ui,sans-serif}
+.th-an1 span{width:130px;height:130px;border-radius:50%;background:#15803d;color:#fff;font-size:76px;display:grid;place-items:center;animation:thPop 1.4s both}
+.th-an2 span{width:10px;height:14px;animation:thBurst 1.3s ease-out both}
+.th-an3 span{color:#15803d;background:#fff;border:6px double #15803d;border-radius:10px;padding:10px 22px;font-size:38px;animation:thStamp 1.4s both}
+.th-an4 span{width:110px;height:110px;border:5px solid #0ea5e9;border-radius:50%;animation:thRing 1s ease-out both}
+.th-an4 span:last-child{width:auto;height:auto;border:0;border-radius:24px;background:#0369a1;color:#fff;padding:10px 20px;animation:thPop 1.4s both}
+.th-an5 span:first-child{font-size:80px;animation:thFly 1.4s ease-in both}
+.th-an5 span:last-child{margin-top:150px;background:var(--accent);color:#fff;border-radius:24px;padding:8px 16px;animation:thPop 1.4s both}
+.th-hi{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:8002;pointer-events:none;background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 8px 24px color-mix(in srgb,var(--accent) 35%,transparent);color:#fff;border-radius:30px;padding:11px 20px;font-weight:700;white-space:nowrap;animation:thHi 3.5s both}
+@keyframes thPop{0%{transform:scale(0)}25%{transform:scale(1.15)}35%,80%{transform:scale(1);opacity:1}100%{opacity:0}}
+@keyframes thBurst{to{transform:translate(var(--x),var(--y)) rotate(540deg);opacity:0}}
+@keyframes thStamp{0%{transform:scale(3) rotate(-25deg);opacity:0}25%,80%{transform:scale(1) rotate(-10deg);opacity:1}100%{opacity:0}}
+@keyframes thRing{from{transform:scale(.2)}to{transform:scale(3);opacity:0}}
+@keyframes thFly{0%{transform:translateY(120px)}35%{transform:translateY(0)}100%{transform:translateY(-70vh);opacity:0}}
+@keyframes thHi{0%,100%{opacity:0;translate:0 -20px}12%,85%{opacity:1;translate:0 0}}
+@media(prefers-reduced-motion:reduce){.th-an2 span{display:none}.th-an span,.th-hi{animation-duration:.01s;animation-iteration-count:1;animation-fill-mode:none}}
+
+.th-name{width:100%;box-sizing:border-box;margin-top:8px;padding:10px;font-size:16px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text)}
+.th-hi2{top:35%;white-space:pre-line;text-align:center;font-size:19px;line-height:2;border-radius:22px;padding:22px 30px;width:max-content;max-width:90vw}
+.th-hi3{left:auto;right:12px;top:auto;bottom:90px;transform:none;border-radius:14px 14px 0 14px;animation-name:thSide}
+.th-hi4{background:linear-gradient(90deg,#be185d,#6d28d9)}
+.th-hi5{border-radius:8px;background:var(--surface);color:var(--text);border:2px solid var(--accent);min-width:240px;min-height:44px}
+@keyframes thSide{0%,100%{opacity:0;translate:120% 0}12%,85%{opacity:1;translate:0 0}}
+
+/* input ka placeholder: chhota aur saada */
+input::placeholder,textarea::placeholder,#searchWrap #searchBox::placeholder{font-size:13px!important;font-weight:400!important;font-style:normal!important;letter-spacing:normal!important;text-transform:none!important}
 
 /* Kaanch: saaf transparent card, blur nahi (mobile par halka) */
 html.th-glass body{background:radial-gradient(circle at 90% 12%,rgba(255,138,184,.55) 0 80px,transparent 150px),radial-gradient(circle at 0 55%,rgba(255,201,77,.55) 0 90px,transparent 170px),radial-gradient(circle at 85% 92%,rgba(79,220,196,.55) 0 100px,transparent 180px),linear-gradient(160deg,#e4f2ff,#d3e6ff) fixed!important}
@@ -432,7 +575,138 @@ html.th-3d #thPop{box-shadow:0 3px 0 var(--border),0 22px 50px rgba(0,0,0,.4)}
   const back = document.getElementById('thBack'), pop = document.getElementById('thPop');
   let shown = -1;
 
+  /* ══ extra: akshar, save animation, card, awaaz-vibration, greeting, din/raat ══ */
+  const FONTS = [['App default', ''], ['Poppins', 'Poppins'], ['Nunito', 'Nunito'], ['Roboto Slab', 'Roboto Slab'], ['Baloo', 'Baloo 2'], ['Quicksand', 'Quicksand'],
+    ['Merriweather', 'Merriweather'], ['Oswald', 'Oswald'], ['Ubuntu', 'Ubuntu'], ['Kalam', 'Kalam'], ['Comfortaa', 'Comfortaa'], ['Hind', 'Hind']];
+  const SIZES = [['Small', .92], ['Normal', 1], ['Large', 1.08], ['Extra large', 1.16]];
+  const CARDS = ['App default', 'Rounded', 'Sharp', 'Compact', 'Spacious'];
+  const ANIMS = ['Off', 'Tick', 'Confetti', 'Stamp', 'Ripple', 'Rocket', 'Random'];
+  Object.entries({ font: 0, size: 1, card: 0, anim: 1, snd: 1, vib: 1, greet: 1, say: 0 }).forEach(([k, v]) => { if (st[k] === undefined) st[k] = v; });
+
+  function extras() {
+    const root = document.documentElement, f = (FONTS[st.font] || FONTS[0])[1];
+    if (f) {
+      const id = 'thF' + st.font;
+      if (!document.getElementById(id)) document.head.insertAdjacentHTML('beforeend', `<link id="${id}" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=${f.replace(/ /g, '+')}:wght@400;700&display=swap">`);
+      root.style.setProperty('--thf', `'${f}', system-ui, sans-serif`);
+    }
+    root.classList.toggle('th-font', !!f);
+    CARDS.forEach((_, i) => root.classList.toggle('th-c' + i, i > 0 && st.card === i));
+    root.style.setProperty('--thz', (SIZES[st.size] || SIZES[1])[1]);
+  }
+
+  /* awaaz aur vibration */
+  let fxAc = null;
+  function feel(kind) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (st.snd && AC) {
+      fxAc = fxAc || new AC(); fxAc.resume();
+      const N = { tap: [[520, 0]], save: [[660, 0], [990, .09]], del: [[440, 0], [250, .1]], err: [[180, 0], [170, .17]] }[kind];
+      N.forEach(([f, d]) => {
+        const o = fxAc.createOscillator(), g = fxAc.createGain(), t = fxAc.currentTime + d, len = kind === 'tap' ? .05 : .15;
+        o.type = kind === 'err' ? 'square' : 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(kind === 'tap' ? .07 : .18, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
+        o.connect(g).connect(fxAc.destination); o.start(t); o.stop(t + len + .02);
+      });
+    }
+    if (st.vib && navigator.vibrate) navigator.vibrate({ tap: 12, save: 45, del: [60, 50, 60], err: [150, 80, 150] }[kind]);
+  }
+  document.addEventListener('click', e => {
+    const b = e.isTrusted && e.target.closest && e.target.closest('button,[role="button"]');
+    if (!b) return;
+    const t = [b.id, b.textContent, b.title, b.getAttribute('aria-label'), b.getAttribute('data-a')].join(' ');
+    feel(/delete|remove|clear|hatao|🗑/i.test(t) ? 'del' : 'tap');   // save ki awaaz save hone par
+  }, true);
+
+  /* save animation */
+  let lastAnim = 0;
+  function animate(n) {
+    if (n === 6) n = 1 + Math.floor(Math.random() * 5);
+    if (!n) return;
+    const box = document.createElement('div');
+    box.className = 'th-an th-an' + n;
+    const bit = (txt, css) => { const s = document.createElement('span'); s.textContent = txt; s.style.cssText = css || ''; box.appendChild(s); };
+    if (n === 1) bit('✓');
+    if (n === 2) for (let i = 0; i < 36; i++) bit('', `--x:${Math.cos(i) * (60 + i * 4)}px;--y:${Math.sin(i) * (60 + i * 4)}px;background:hsl(${i * 47},85%,55%)`);
+    if (n === 3) bit('SAVED ✓');
+    if (n === 4) { for (let i = 0; i < 3; i++) bit('', `animation-delay:${i * .18}s`); bit('Saved'); }
+    if (n === 5) { bit('🚀'); bit('Sending'); }
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), 1500);
+  }
+  function saved() {
+    if (Date.now() - lastAnim < 1500) return;
+    lastAnim = Date.now();
+    feel('save'); animate(st.anim);
+  }
+  // save sach me hua tabhi: data badla ho
+  const snap = sn => {
+    try {
+      return JSON.stringify([typeof physList !== 'undefined' ? physList : 0, typeof currentItem !== 'undefined' && currentItem ? currentItem.location : 0,
+        sn !== undefined && typeof itemMaster !== 'undefined' ? (itemMaster.find(i => String(i.sn) === String(sn)) || {}).location : 0]);
+    } catch (e) { return ''; }
+  };
+  ['savePhys', 'updateLocation', 'saveNotifItem'].forEach(name => {
+    const real = window[name];
+    if (typeof real !== 'function') return;
+    window[name] = function (...args) {
+      const sn = name === 'saveNotifItem' ? args[0] : undefined, before = snap(sn);
+      const out = real.apply(this, args);
+      if (snap(sn) !== before) saved();
+      return out;
+    };
+  });
+  const realToast = window.showToast;
+  if (typeof realToast === 'function') window.showToast = function (msg, color, ...rest) {
+    const out = realToast.call(this, msg, color, ...rest);
+    if (color === 'red') feel('err');
+    else if (color === 'green' && /save|add ho|updated/i.test(msg)) saved();
+    return out;
+  };
+
+  /* greeting: app khulne par ek baar, 5 style */
+  const HIS = ['Off', 'Top pill', 'Big card', 'Side slide', 'Party', 'Typing', 'Random'];
+  function showHi(name) {
+    const h = new Date().getHours(), part = h < 12 ? 0 : h < 17 ? 1 : 2;
+    const text = ['Good morning', 'Good afternoon', 'Good evening'][part] + ', ' + name + ' Ji';
+    const n = st.greet === 6 ? 1 + Math.floor(Math.random() * 5) : st.greet;
+    document.querySelectorAll('.th-hi').forEach(x => x.remove());
+    const d = document.createElement('div'); d.className = 'th-hi th-hi' + n;
+    d.textContent = n === 2 ? ['🌅', '☀️', '🌙'][part] + '\n' + text + '\nHave a great day' : n === 4 ? '🎉 ' + text + ' 🎉' : text;
+    if (n === 5) {   // ek-ek akshar
+      const all = Array.from(text); let i = 0; d.textContent = '';
+      const t = setInterval(() => { d.textContent += all[i++]; if (i >= all.length) clearInterval(t); }, 60);
+    }
+    document.body.appendChild(d); setTimeout(() => d.remove(), 3500);
+    if (n === 4) animate(2);
+    if (st.say && window.speechSynthesis) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-IN'; speechSynthesis.speak(u); }
+  }
+  const hiName = () => {
+    const el = document.getElementById('meN');
+    return String(st.gname || '').trim() || (el && el.textContent.trim()) || (typeof userName !== 'undefined' && userName ? String(userName).split(' ')[0] : '');
+  };
+  function greet() {
+    if (!st.greet || window.top !== window || !chip || chip.classList.contains('hide')) return;
+    try { if (sessionStorage.getItem('thHi')) return; } catch (e) {}
+    const name = hiName();
+    if (!name) return;
+    try { sessionStorage.setItem('thHi', '1'); } catch (e) {}
+    showHi(name);
+  }
+  [1500, 5000, 12000].forEach(ms => setTimeout(greet, ms));
+
+  function extraMenu() {
+    const grid = (title, key, names) => `<div class="th-h">${title}</div><div class="th-grid">${names.map((n, i) => `<button type="button" class="th-sw${st[key] === i ? ' on' : ''}" data-k="${key}" data-v="${i}">${n}</button>`).join('')}</div>`;
+    return grid('Font style', 'font', FONTS.map(f => f[0])) + grid('Font size', 'size', SIZES.map(s => s[0])) +
+      grid('Save animation', 'anim', ANIMS) + grid('Card style', 'card', CARDS) +
+      grid('Button sound', 'snd', ['Off', 'On']) + grid('Vibration', 'vib', ['Off', 'On']) +
+      grid('Greeting', 'greet', HIS) +
+      '<input type="text" class="th-name" maxlength="30" placeholder="Name for greeting (empty = login name)" aria-label="Name for greeting">' + grid('Spoken greeting', 'say', ['Off', 'On']) +
+      grid('Auto day / night theme', 'dn', ['Off', 'On']);
+  }
+
   function apply() {
+    extras();
     const i = current(), t = T[i], dark = !!t[1], root = document.documentElement;
     KEYS.forEach((k, n) => root.style.setProperty('--' + k, t[n + 2]));
     root.style.setProperty('--green', dark ? '#10b981' : '#059669');
@@ -463,12 +737,13 @@ html.th-3d #thPop{box-shadow:0 3px 0 var(--border),0 22px 50px rgba(0,0,0,.4)}
       <div class="th-grid">${T.map((t, k) => `<button type="button" class="th-sw${k === i ? ' on' : ''}" data-i="${k}" aria-pressed="${k === i}"><span class="th-pv${t[10] ? ' p3d' : ''}" style="background:linear-gradient(180deg,${t[6]} 0 30%,${t[2]} 30% 65%,${t[3]} 65%)"></span>${t[0]}</button>`).join('')}</div>
       <div class="th-h">Effect</div>
       <div class="th-grid">${[['off', '🚫', 'Off'], ['auto', '🔄', 'Auto']].concat(FX.map((n, k) => [k, FXI[k], n])).map(f => `<button type="button" class="th-sw${st.fx === f[0] ? ' on' : ''}" data-fx="${f[0]}" aria-pressed="${st.fx === f[0]}">${f[1]}<br>${f[2]}</button>`).join('')}</div>
-      ${st.fx === 'auto' ? `<p class="th-note">Aaj ka effect: <b>${FX[fxNow()]}</b> · Kal: <b>${FX[(fxNow() + 1) % FX.length]}</b></p>` : ''}
+      ${st.fx === 'auto' ? `<p class="th-note">Today’s effect: <b>${FX[fxNow()]}</b> · Tomorrow: <b>${FX[(fxNow() + 1) % FX.length]}</b></p>` : ''}
       <div class="th-h">Music</div>
       <div class="th-grid">${[['off', '🔇', 'Off'], ['auto', '🔄', 'Auto']].concat(MU.map((n, k) => [k, MUI[k], n])).map(f => `<button type="button" class="th-sw${st.mu === f[0] ? ' on' : ''}" data-mu="${f[0]}" aria-pressed="${st.mu === f[0]}">${f[1]}<br>${f[2]}</button>`).join('')}</div>
       <input type="range" class="th-vol" min="0" max="1" step="0.05" value="${st.vol}" aria-label="Music volume">
-      ${st.mu === 'auto' ? `<p class="th-note">Aaj ka music: <b>${MU[muNow()]}</b> · Kal: <b>${MU[(muNow() + 1) % MU.length]}</b></p>` : ''}
-      <p class="th-note">${st.auto ? `Aaj: <b>${T[i][0]}</b> · Kal: <b>${T[(i + 1) % T.length][0]}</b>` : 'Chuna hua theme hi rahega.'}</p>`;
+      ${st.mu === 'auto' ? `<p class="th-note">Today’s music: <b>${MU[muNow()]}</b> · Tomorrow: <b>${MU[(muNow() + 1) % MU.length]}</b></p>` : ''}
+      <p class="th-note">${st.auto ? `Today: <b>${T[i][0]}</b> · Tomorrow: <b>${T[(i + 1) % T.length][0]}</b>` : 'Your chosen theme stays.'}</p>` + extraMenu();
+    pop.querySelector('.th-name').value = st.gname || '';
   }
 
   function place() {
@@ -486,7 +761,7 @@ html.th-3d #thPop{box-shadow:0 3px 0 var(--border),0 22px 50px rgba(0,0,0,.4)}
   if (chip) {
     chip.setAttribute('role', 'button');
     chip.setAttribute('tabindex', '0');
-    chip.setAttribute('aria-label', 'Theme badlo');
+    chip.setAttribute('aria-label', 'Change theme');
     chip.addEventListener('click', toggle);
     chip.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
   }
@@ -497,18 +772,28 @@ html.th-3d #thPop{box-shadow:0 3px 0 var(--border),0 22px 50px rgba(0,0,0,.4)}
   pop.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.fx !== undefined) st.fx = /^\d+$/.test(b.dataset.fx) ? +b.dataset.fx : b.dataset.fx;
+    if (b.dataset.k !== undefined) {
+      st[b.dataset.k] = +b.dataset.v;
+      if (b.dataset.k === 'anim') animate(st.anim);
+      if (b.dataset.k === 'greet' && st.greet) showHi(hiName() || 'friend');
+      if (b.dataset.k === 'snd' || b.dataset.k === 'vib') feel('save');
+    }
+    else if (b.dataset.fx !== undefined) st.fx = /^\d+$/.test(b.dataset.fx) ? +b.dataset.fx : b.dataset.fx;
     else if (b.dataset.mu !== undefined) { tapped = true; st.mu = /^\d+$/.test(b.dataset.mu) ? +b.dataset.mu : b.dataset.mu; }
-    else if (b.dataset.i !== undefined) Object.assign(st, { auto: false, pick: +b.dataset.i });
+    else if (b.dataset.i !== undefined) Object.assign(st, { auto: false, pick: +b.dataset.i, dn: 0 });
     else {
       const auto = b.dataset.m === '1';
       if (!auto && st.auto) st.pick = current();
       st.auto = auto;
     }
-    save(); apply(); draw();
+    save(); apply();
+    // phone par haath se chunte hi menu hat jaye (mic ke click par nahi)
+    if (e.isTrusted && matchMedia('(pointer: coarse), (max-width: 600px)').matches) close();
+    else draw();
   });
 
   pop.addEventListener('input', e => {
+    if (e.target.classList.contains('th-name')) { st.gname = e.target.value; save(); return; }
     if (!e.target.classList.contains('th-vol')) return;
     st.vol = +e.target.value;
     if (out) out.gain.value = level();
