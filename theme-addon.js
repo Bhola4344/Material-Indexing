@@ -1,8 +1,9 @@
-/* theme-addon.js : 20 themes (4 3D), Manual + Auto (daily), 14 effects (Off / Auto). Naam wale chip par tap karo. */
+/* theme-addon.js : 21 themes (4 3D, 1 Kaanch, 1 Aurora), Manual + Auto (daily), 14 effects (Off / Auto). Naam wale chip par tap karo. */
 (function () {
   'use strict';
   const chip = document.getElementById('meChip');
-  if (!chip) return;
+  const login = document.querySelector('.login-card');   // login page: chip nahi, sirf chuna hua theme lagta hai
+  if (!chip && !login) return;
 
   const KEYS = ['bg', 'surface', 'surface2', 'border', 'accent', 'accent2', 'text', 'muted'];
   // name, dark?, then colours in KEYS order
@@ -18,7 +19,7 @@
     ['Coffee',   0, '#f7f2ec', '#ffffff', '#f1e9df', '#e3d5c5', '#8b5a2b', '#a0522d', '#33241a', '#77675a'],
     ['Slate',    0, '#eef0f3', '#ffffff', '#e8ebef', '#d5dae1', '#334155', '#475569', '#111827', '#5b6472'],
     ['Forest',   1, '#0b1510', '#13221a', '#1a2e23', '#2a4535', '#16a34a', '#0d9488', '#e7f5ec', '#98b5a4'],
-    ['AMOLED',   1, '#000000', '#0c0c0e', '#17171b', '#2a2a31', '#6366f1', '#0891b2', '#f4f4f5', '#a1a1aa'],
+    ['Aurora',   1, '#1b2a6b', '#2c2a6e', '#3a3684', '#7d78b8', '#4f6bf0', '#0b7f8c', '#ffffff', '#d5d8f5', 0, 2],
     ['Lavender', 0, '#faf5fc', '#ffffff', '#f5ebf9', '#e8d6f0', '#9333ea', '#c026d3', '#2e1638', '#75607f'],
     ['Coral',    0, '#fff4f2', '#ffffff', '#ffeae6', '#fad3cc', '#d9432f', '#c2410c', '#3d1a15', '#85605a'],
     ['Indigo',   1, '#0f0e24', '#19183a', '#232150', '#363470', '#7c6cf0', '#3b82f6', '#ecebff', '#aaa8d4'],
@@ -27,7 +28,9 @@
     ['Crystal',  0, '#e9f1fb', '#ffffff', '#e8f0fc', '#bfd2ee', '#1d5fd1', '#0b85a8', '#14233b', '#566a86', 1],
     ['Candy',    0, '#fdf0fa', '#ffffff', '#fbe8f6', '#efc4e2', '#b5179e', '#6a3fd6', '#35102f', '#7d5575', 1],
     ['Neon',     1, '#090b16', '#141830', '#1d2242', '#343c70', '#5b5cf0', '#0e9fbd', '#eef0ff', '#a3a9d0', 1],
-    ['Maharaja', 1, '#150c1c', '#24152f', '#321e40', '#543569', '#a8741a', '#8e3fb0', '#fbf1dd', '#c3adc9', 1]
+    ['Maharaja', 1, '#150c1c', '#24152f', '#321e40', '#543569', '#a8741a', '#8e3fb0', '#fbf1dd', '#c3adc9', 1],
+    // Kaanch: aakhri 1 = transparent card
+    ['Kaanch',   0, '#eef7ff', '#ffffff', '#e8f3ff', '#ffffff', '#1d4ed8', '#0e7490', '#06183a', '#3f567a', 0, 1]
   ];
 
   const SKEY = 'siTheme';
@@ -204,11 +207,140 @@
     }
   }
 
+  /* ── music: bina kisi audio file ke, browser khud bajata hai ── */
+  const MU = ['Shanti', 'Bansuri', 'Piano', 'Santoor', 'Lofi', 'Baarish', 'Sitar', 'Harp', 'Ghanti', 'Jhula', 'Tabla', 'Yaman', 'Bhairav', 'Marimba', 'Samundar', 'Chidiya'];
+  const MUI = ['🕉️', '🪈', '🎹', '🎶', '🎧', '🌧️', '🪕', '🎼', '🔔', '🧸', '🥁', '🌙', '🌅', '🪵', '🌊', '🐦'];
+  if (!(st.mu === 'auto' || st.mu === 'off' || MU[st.mu])) st.mu = 'off';
+  if (!(st.vol >= 0 && st.vol <= 1)) st.vol = .4;
+  const muNow = () => st.mu === 'auto' ? dayNo() % MU.length : st.mu === 'off' ? -1 : st.mu;
+  let ac = null, out = null, timer = 0, track = -1, next = 0, step = 0, tapped = false;
+
+  function tone(f, at, len, type, vol, att) {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(.0001, at);
+    g.gain.exponentialRampToValueAtTime(vol, at + att);
+    g.gain.exponentialRampToValueAtTime(.0001, at + len);
+    o.connect(g).connect(out); o.start(at); o.stop(at + len + .05);
+  }
+  const hz = n => 261.63 * Math.pow(2, n / 12);          // 0 = Sa (C)
+  const any = a => a[Math.floor(Math.random() * a.length)];
+  const PENTA = [0, 2, 4, 7, 9, 12, 14, 16];
+  const CHORDS = [[0, 4, 7, 11], [-3, 0, 4, 7], [-7, -3, 0, 4], [-5, -1, 2, 5]];
+
+  function rain(at, freq = 1400, vol = .12) {
+    const b = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    src.buffer = b; f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = vol;
+    src.loop = true; src.connect(f).connect(g).connect(out); src.start(at);
+  }
+
+  // har track: ek step bajao, agle step tak ke second lautao
+  const PLAY = [
+    at => { [-12, -5, 0].forEach(n => tone(hz(n), at, 7, 'sine', .12, 2.5)); tone(hz(any(PENTA)), at + 2, 4, 'sine', .05, 1.5); return 5; },
+    at => { const len = any([.9, 1.3, 1.8]); tone(hz(any(PENTA)), at, len, 'sine', .16, .18); if (step % 6 === 0) tone(hz(-12), at, 6, 'triangle', .05, 2); return len * .9; },
+    at => { const c = CHORDS[Math.floor(step / 8) % 4]; tone(hz(c[step % 4] + (step % 8 > 3 ? 12 : 0)), at, 1.8, 'triangle', .13, .01); return .42; },
+    at => { const f = hz(any(PENTA) + 12); tone(f, at, .9, 'triangle', .09, .005); tone(f * 2, at, .4, 'sine', .03, .005); return any([.18, .18, .36, .54]); },
+    at => { if (step % 4 === 0) CHORDS[(step / 4) % 4].forEach(n => tone(hz(n - 12), at, 3, 'sine', .07, .08)); tone(step % 2 ? 180 : 70, at, .14, 'sine', step % 2 ? .07 : .2, .005); return .75; },
+    at => { if (step === 0) rain(at); return 1; },
+    at => { const f = hz(any(PENTA)); tone(f, at, 1.4, 'sawtooth', .05, .005); tone(f * 1.006, at, 1.2, 'triangle', .07, .005); if (step % 8 === 0) tone(hz(-12), at, 4, 'sawtooth', .025, .5); return any([.3, .3, .6]); },   // Sitar
+    at => { const c = CHORDS[Math.floor(step / 6) % 4], i = step % 6; tone(hz(c[[0, 1, 2, 3, 2, 1][i]]), at, 2.2, 'sine', .14, .01); return .3; },   // Harp
+    at => { const f = hz(any([0, 7, 12])); [1, 2.76, 5.4].forEach((m, i) => tone(f * m, at, 4 - i, 'sine', .11 / (i + 1), .005)); return any([2, 3, 4]); },   // Ghanti
+    at => { tone(hz([0, 4, 7, 4, 9, 7, 4, 2][step % 8] + 24), at, 1.2, 'sine', .08, .005); return .45; },   // Jhula
+    at => { const b = step % 8, low = b === 0 || b === 3 || b === 4; tone(low ? 98 : 392, at, low ? .35 : .12, 'sine', low ? .22 : .1, .004); if (b % 4 === 2) tone(784, at + .15, .08, 'triangle', .05, .002); return .3; },   // Tabla
+    at => { tone(hz(any([-1, 2, 4, 6, 7, 9, 11, 12])), at, 2, 'sine', .14, .25); if (step % 5 === 0) { tone(hz(-12), at, 7, 'sine', .08, 2); tone(hz(-5), at, 7, 'sine', .05, 2); } return 1.5; },   // Yaman
+    at => { tone(hz(any([0, 1, 4, 5, 7, 8, 11, 12])), at, 2.4, 'triangle', .11, .4); if (step % 4 === 0) tone(hz(-12), at, 8, 'sine', .11, 2.5); return 1.9; },   // Bhairav
+    at => { const f = hz([0, 7, 4, 9, 2, 7, 12, 4][step % 8]); tone(f, at, .5, 'sine', .18, .004); tone(f * 4, at, .09, 'sine', .04, .002); return .27; },   // Marimba
+    at => { if (step === 0) rain(at, 500, .28); tone(hz(any(PENTA) - 12), at, 6, 'sine', .04, 3); return 4; },   // Samundar
+    at => { const f = any([2200, 2600, 3100]); for (let i = 0; i < any([2, 3, 4]); i++) tone(f * (1 + i * .08), at + i * .11, .09, 'sine', .06, .01); return any([.7, 1.2, 2]); }   // Chidiya
+  ];
+
+  function stopMu() {
+    clearInterval(timer); timer = 0; track = -1;
+    if (out) { out.disconnect(); out = null; }
+    if (ac) ac.suspend();
+  }
+  // mic sun raha ho to music dheema, taaki bola hua saaf sunai de
+  const level = () => st.vol * (document.querySelector('#micBtn.live,.gp-mic.live') ? .12 : 1);
+  function tick() {
+    const sc = document.getElementById('scannerOverlay');
+    if (sc && sc.classList.contains('open')) { if (ac.state === 'running') ac.suspend(); return; }   // scan ke time chup
+    if (ac.state === 'suspended') ac.resume();
+    if (muNow() !== track) return runMu();
+    out.gain.setTargetAtTime(level(), ac.currentTime, .1);
+    if (next < ac.currentTime) next = ac.currentTime + .05;
+    while (next < ac.currentTime + .6) { next += PLAY[track](next); step++; }
+  }
+  // admin iframe me nahi bajta (bahar wala page bajata hai), warna do baar sunai dega
+  function runMu() {
+    const k = muNow(), AC = window.AudioContext || window.webkitAudioContext;
+    if (k < 0 || !tapped || document.hidden || window.top !== window || !AC) return stopMu();
+    if (!ac) ac = new AC();
+    if (k !== track) {
+      stopMu();
+      track = k; step = 0; next = 0;
+      out = ac.createGain(); out.gain.value = level(); out.connect(ac.destination);
+      ac.resume();
+      timer = setInterval(tick, 200);
+      tick();
+    }
+  }
+  // ── voice command: mic-addon se window.siMusicCmd(text) bulao; true = command music ka tha
+  const MU_HI = ['शांति', 'बांसुरी', 'पियानो', 'संतूर', 'लोफी', 'बारिश', 'सितार', 'हार्प', 'घंटी', 'झूला', 'तबला', 'यमन', 'भैरव', 'मरिम्बा', 'समंदर', 'चिड़िया'];
+  const set = x => new Set(x.split(' '));
+  const V = {
+    music: set('music musik gaana gana gaane song songs dhun sangeet म्यूजिक म्यूज़िक गाना गाने धुन संगीत'),
+    play: set('bajao baja bajado chalao chalado lagao lagado play बजाओ बजा चलाओ लगाओ'),
+    vol: set('volume awaaz awaz aawaz आवाज आवाज़ वॉल्यूम'),
+    off: set('band bandh off stop roko बंद रोको'),
+    on: set('chalu on shuru start चालू शुरू'),
+    auto: set('auto oto ऑटो'),
+    next: set('next agla agli badlo badal change dusra naya अगला बदलो'),
+    prev: set('previous pichla pichhla pichli पिछला'),
+    up: set('badhao badha tez zyada up बढ़ाओ बढ़ा तेज'),
+    down: set('kam dheere dheema down कम धीरे धीमा'),
+    fill: set('karo kar kardo do de ko ki ka wala wali please plz bhai zara thoda the करो कर दो थोड़ा')
+  };
+  const ALT = { bansoori: 1, baansuri: 1, flute: 1, barish: 5, baarish: 5, sitaar: 6, ghanta: 8, jhoola: 9, tabala: 10, samundar: 14, samudra: 14, ocean: 14, chidiya: 15, birds: 15 };
+  MU.forEach((n, i) => { ALT[n.toLowerCase()] = i; ALT[MU_HI[i]] = i; });
+  window.siMusicCmd = text => {
+    const words = String(text || '').toLowerCase().replace(/[.?!,।]/g, ' ').split(/\s+/).filter(Boolean);
+    // ek bhi anjaan shabd ho to command nahi (item search na ruke)
+    if (!words.every(w => w in ALT || Object.values(V).some(s => s.has(w)))) return false;
+    const has = g => words.some(w => V[g].has(w));
+    const name = words.find(w => w in ALT), k = name ? ALT[name] : -1;
+    const music = has('music'), vol = has('vol');
+    if (!(music || vol || (k >= 0 && has('play')))) return false;
+    if (vol) {
+      if (has('up')) st.vol = Math.min(1, st.vol + .2);
+      else if (has('down')) st.vol = Math.max(0, st.vol - .2);
+      else return false;
+    }
+    else if (has('off')) st.mu = 'off';
+    else if (has('auto')) st.mu = 'auto';
+    else if (k >= 0) st.mu = k;
+    else if (has('next')) st.mu = (muNow() + 1) % MU.length;
+    else if (has('prev')) st.mu = (Math.max(muNow(), 0) + MU.length - 1) % MU.length;
+    else if (has('play') || has('on')) { if (st.mu === 'off') st.mu = 0; }
+    else return false;
+    tapped = true;
+    if (out) out.gain.value = level();
+    save(); runMu();
+    if (typeof showToast === 'function') showToast(vol ? 'Volume ' + Math.round(st.vol * 100) + '%' : st.mu === 'off' ? 'Music band' : 'Music ' + MU[muNow()], 'blue');
+    const p = document.getElementById('thPop');
+    if (p && p.classList.contains('on')) draw();
+    return true;
+  };
+
+  // browser bina tap ke awaaz nahi chalne deta
+  ['click', 'keydown'].forEach(ev => document.addEventListener(ev, () => { if (!tapped) { tapped = true; runMu(); } }, true));
+
   const css = document.createElement('style');
   css.textContent = `
 #meChip{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}
 #meChip::after{content:'▾';font-size:10px}
-@media(max-width:400px){#meChip{display:flex!important;padding:3px 6px 3px 3px}#meN{display:none}}
+@media(max-width:400px){#meChip:not(.hide){display:flex!important;padding:3px 6px 3px 3px}#meN{display:none}}
 #thFx{position:fixed;inset:0;width:100%;height:100%;z-index:7999;pointer-events:none}
 .th-h{font:700 12.5px 'Inter',sans-serif;margin:12px 0 7px}
 #thBack{position:fixed;inset:0;z-index:8000;display:none;touch-action:none}
@@ -221,6 +353,7 @@
 .th-sw{border:2px solid var(--border);border-radius:12px;background:none;color:var(--text);padding:4px;font:600 11px 'Inter',sans-serif;cursor:pointer}
 .th-sw.on{border-color:var(--accent)}
 .th-pv{display:block;height:36px;border-radius:7px;margin-bottom:4px}
+.th-vol{width:100%;margin-top:9px;accent-color:var(--accent)}
 .th-note{font-size:11.5px;color:var(--muted);line-height:1.5;margin-top:9px}
 
 /* fixed blue shades ko theme ke rang par lao */
@@ -240,6 +373,41 @@ html.th-dark .item-header,html.th-dark .sx-loc,html.th-dark .info-box.green{bord
 html.th-dark .item-header>div:nth-of-type(2){background:rgba(16,185,129,.45)!important}
 html.th-dark .info-box.red,html.th-dark .info-box.ds{border-color:rgba(239,68,68,.45)}
 html.th-dark .info-box.de{border-color:rgba(59,130,246,.45)}
+
+/* Kaanch: saaf transparent card, blur nahi (mobile par halka) */
+html.th-glass body{background:radial-gradient(circle at 90% 12%,rgba(255,138,184,.55) 0 80px,transparent 150px),radial-gradient(circle at 0 55%,rgba(255,201,77,.55) 0 90px,transparent 170px),radial-gradient(circle at 85% 92%,rgba(79,220,196,.55) 0 100px,transparent 180px),linear-gradient(160deg,#e4f2ff,#d3e6ff) fixed!important}
+html.th-glass .app-shell{background:transparent!important}
+html.th-glass :is(.item-card,.info-box,.form-card,.lg-card,.notif-row){background:rgba(255,255,255,.28)!important;border-color:#fff!important;box-shadow:inset 0 0 12px rgba(255,255,255,.8),0 4px 12px rgba(20,50,110,.14)}
+
+/* Aurora: pehla wala demo, gehra rang + dhundhla kaanch */
+html.th-aurora body{background:radial-gradient(circle at 90% 8%,#ff5fa2 0 70px,transparent 72px),radial-gradient(circle at 0 48%,#ffb02e 0 65px,transparent 67px),radial-gradient(circle at 85% 92%,#2ee6d0 0 80px,transparent 82px),linear-gradient(150deg,#1b2a6b,#6a2c91 55%,#0b7f8c) fixed!important}
+html.th-aurora .app-shell{background:transparent!important}
+html.th-aurora :is(.item-card,.info-box,.form-card,.lg-card,.notif-row){background:rgba(255,255,255,.14)!important;border-color:rgba(255,255,255,.45)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 24px rgba(0,0,0,.25)}
+html.th-aurora :is(.item-card,.info-box,.form-card,.lg-card){-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+
+/* login page */
+html.th-login :is(.field-group input,.pw-wrap input,.modal-card,.mbtn-cancel){background:var(--surface);color:var(--text)}
+html.th-login .field-group .icon{background:var(--surface2)}
+html.th-login .mbtn-cancel:hover{background:var(--surface2)}
+html.th-login input:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px var(--surface) inset!important}
+html.th-login #fpSpin circle{stroke:var(--primary)}
+html.th-login.th-dark :is(.forgot-lnk,.create-acc-lnk,.eye-btn:hover){color:color-mix(in srgb,var(--accent) 45%,var(--text))}
+html.th-login.th-glass .login-card{background:rgba(255,255,255,.35);border-color:#fff}
+html.th-login.th-aurora .login-card{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.45);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+html.th-login:is(.th-glass,.th-aurora) .bio-screen{background:transparent}
+html.th-login.th-3d .login-btn{box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 3px 0 color-mix(in srgb,var(--accent) 45%,#000),0 6px 12px rgba(0,0,0,.2)}
+
+/* admin page */
+html.th-admin.th-dark :is(.seg-track,.dirty,.warn){background:var(--surface2)}
+html.th-admin.th-dark .sw i,html.th-admin.th-dark .rsw:not([aria-checked="true"]){background:var(--border)}
+html.th-admin.th-glass :is(.app-shell>header,.card,.foot-card){background:rgba(255,255,255,.28);border-color:#fff}
+html.th-admin.th-aurora :is(.app-shell>header,.card,.foot-card){background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.45)}
+html.th-admin.th-3d :is(.app-shell>header,.card,.foot-card){box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 2px 0 var(--border),0 10px 22px color-mix(in srgb,var(--accent) 16%,rgba(0,0,0,.14))}
+
+html.th-admin.th-aurora .app-shell .out{background:rgba(255,255,255,.92)}
+
+html.th-admin.th-aurora .app-shell :is(.chips button[aria-pressed="true"],.rrole button[aria-pressed="true"] b,.pill.admin,.tg-chev){color:#fff}
+html.th-admin.th-aurora .app-shell :is(.chips button,.rrole button)[aria-pressed="true"]{border-color:#fff}
 
 /* 3D themes */
 html.th-3d body{background-image:radial-gradient(120% 60% at 50% 0,color-mix(in srgb,var(--accent) 16%,transparent),transparent 70%)}
@@ -270,12 +438,22 @@ html.th-3d #thPop{box-shadow:0 3px 0 var(--border),0 22px 50px rgba(0,0,0,.4)}
     root.style.setProperty('--green', dark ? '#10b981' : '#059669');
     root.style.setProperty('--red', dark ? '#ef4444' : '#dc2626');
     root.style.setProperty('--amber', dark ? '#d97706' : '#b45309');
+    if (login) {                                  // login page ke variable naam alag hain
+      root.classList.add('th-login');
+      const map = { card: t[3], primary: t[6], 'primary-dark': `color-mix(in srgb,${t[6]} 80%,#000)`,
+        danger: dark ? '#ef4444' : '#dc2626', success: dark ? '#10b981' : '#059669' };
+      Object.entries(map).forEach(([k, v]) => root.style.setProperty('--' + k, v));
+    }
+    root.classList.toggle('th-admin', !!document.getElementById('footCard'));
     root.classList.toggle('th-dark', dark);
     root.classList.toggle('th-3d', !!t[10]);
+    root.classList.toggle('th-glass', t[11] === 1);
+    root.classList.toggle('th-aurora', t[11] === 2);
     const m = document.querySelector('meta[name="theme-color"]');
     if (m) m.content = t[6];
     shown = i;
     runFx();
+    runMu();
   }
 
   function draw() {
@@ -286,6 +464,10 @@ html.th-3d #thPop{box-shadow:0 3px 0 var(--border),0 22px 50px rgba(0,0,0,.4)}
       <div class="th-h">Effect</div>
       <div class="th-grid">${[['off', '🚫', 'Off'], ['auto', '🔄', 'Auto']].concat(FX.map((n, k) => [k, FXI[k], n])).map(f => `<button type="button" class="th-sw${st.fx === f[0] ? ' on' : ''}" data-fx="${f[0]}" aria-pressed="${st.fx === f[0]}">${f[1]}<br>${f[2]}</button>`).join('')}</div>
       ${st.fx === 'auto' ? `<p class="th-note">Aaj ka effect: <b>${FX[fxNow()]}</b> · Kal: <b>${FX[(fxNow() + 1) % FX.length]}</b></p>` : ''}
+      <div class="th-h">Music</div>
+      <div class="th-grid">${[['off', '🔇', 'Off'], ['auto', '🔄', 'Auto']].concat(MU.map((n, k) => [k, MUI[k], n])).map(f => `<button type="button" class="th-sw${st.mu === f[0] ? ' on' : ''}" data-mu="${f[0]}" aria-pressed="${st.mu === f[0]}">${f[1]}<br>${f[2]}</button>`).join('')}</div>
+      <input type="range" class="th-vol" min="0" max="1" step="0.05" value="${st.vol}" aria-label="Music volume">
+      ${st.mu === 'auto' ? `<p class="th-note">Aaj ka music: <b>${MU[muNow()]}</b> · Kal: <b>${MU[(muNow() + 1) % MU.length]}</b></p>` : ''}
       <p class="th-note">${st.auto ? `Aaj: <b>${T[i][0]}</b> · Kal: <b>${T[(i + 1) % T.length][0]}</b>` : 'Chuna hua theme hi rahega.'}</p>`;
   }
 
@@ -297,15 +479,17 @@ html.th-3d #thPop{box-shadow:0 3px 0 var(--border),0 22px 50px rgba(0,0,0,.4)}
     pop.style.maxHeight = (window.innerHeight - top - 10) + 'px';
   }
 
-  const close = () => { back.classList.remove('on'); pop.classList.remove('on'); chip.setAttribute('aria-expanded', 'false'); };
+  const close = () => { back.classList.remove('on'); pop.classList.remove('on'); chip?.setAttribute('aria-expanded', 'false'); };
   const open = () => { draw(); place(); back.classList.add('on'); pop.classList.add('on'); chip.setAttribute('aria-expanded', 'true'); };
   const toggle = () => pop.classList.contains('on') ? close() : open();
 
-  chip.setAttribute('role', 'button');
-  chip.setAttribute('tabindex', '0');
-  chip.setAttribute('aria-label', 'Theme badlo');
-  chip.addEventListener('click', toggle);
-  chip.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+  if (chip) {
+    chip.setAttribute('role', 'button');
+    chip.setAttribute('tabindex', '0');
+    chip.setAttribute('aria-label', 'Theme badlo');
+    chip.addEventListener('click', toggle);
+    chip.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+  }
   back.addEventListener('click', close);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
   window.addEventListener('resize', () => { size(); if (pop.classList.contains('on')) place(); });
@@ -314,6 +498,7 @@ html.th-3d #thPop{box-shadow:0 3px 0 var(--border),0 22px 50px rgba(0,0,0,.4)}
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.fx !== undefined) st.fx = /^\d+$/.test(b.dataset.fx) ? +b.dataset.fx : b.dataset.fx;
+    else if (b.dataset.mu !== undefined) { tapped = true; st.mu = /^\d+$/.test(b.dataset.mu) ? +b.dataset.mu : b.dataset.mu; }
     else if (b.dataset.i !== undefined) Object.assign(st, { auto: false, pick: +b.dataset.i });
     else {
       const auto = b.dataset.m === '1';
@@ -323,10 +508,24 @@ html.th-3d #thPop{box-shadow:0 3px 0 var(--border),0 22px 50px rgba(0,0,0,.4)}
     save(); apply(); draw();
   });
 
+  pop.addEventListener('input', e => {
+    if (!e.target.classList.contains('th-vol')) return;
+    st.vol = +e.target.value;
+    if (out) out.gain.value = level();
+    save();
+  });
+
   // auto mode: raat 12 ke baad ya app dobara kholne par naya theme
   const check = () => { if (current() !== shown || fxNow() !== kind) { apply(); if (pop.classList.contains('on')) draw(); } };
   setInterval(check, 60000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); runFx(); });
+  // admin (iframe) ya dusre tab me theme badle to yahan bhi turant lage
+  window.addEventListener('storage', e => {
+    if (e.key !== SKEY) return;
+    try { Object.assign(st, JSON.parse(e.newValue) || {}); } catch (err) { return; }
+    apply();
+    if (pop.classList.contains('on')) draw();
+  });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); runFx(); runMu(); });
 
   apply();
 })();
