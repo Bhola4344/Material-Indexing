@@ -208,6 +208,9 @@ const GATE = (() => {
     const list = alts.slice(0, 3).map(norm);
     const gate = document.getElementById('gpOv')?.classList.contains('show');
     if (list.some(t => UNDO_CMD.test(t))) {
+      // admin page ka undo chip
+      const fr = document.getElementById('adminFrame'), chip = fr && fr.contentDocument && fr.contentDocument.querySelector('#undoWrap .uc:last-child');
+      if (chip) { chip.click(); return true; }
       if (!gate) {
         // 1) pehle form me bhara hua (bina save) wapas
         while (DRAFT.length) { const d = DRAFT.pop(); if (d.alive()) { d.back(); voice('Undo ho gaya'); return true; } }
@@ -2292,7 +2295,7 @@ const GATE = (() => {
 
   function uiCommand(alts) {
     try {
-      const mine = !taught && !gpShown() && !$id('micHelp') && cFind(alts);
+      const mine = !taught && !gpShown() && !$id('micHelp') && (cFind(alts) || famFind(alts));
       if (mine) { cRun(mine); return true; }
       if (!$id('micHelp') && (brainCmd(alts) || adminCmd(alts))) return true;
       if (downloadCmd(alts)) return true;
@@ -2525,7 +2528,7 @@ const GATE = (() => {
 
   // recording ke dauran neeche wala card
   const recCss = document.createElement('style');
-  recCss.textContent = '#micRec{position:fixed;right:10px;top:calc(10px + env(safe-area-inset-top,0px));z-index:2147483646;display:flex;align-items:center;gap:5px;padding:5px;background:linear-gradient(135deg,#4f46e5,#9333ea);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:30px;box-shadow:0 8px 22px rgba(79,70,229,.45);font-family:Inter,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;cursor:move}' +
+  recCss.textContent = '#toastEl{z-index:2147483645!important}#micRec{position:fixed;right:10px;top:calc(10px + env(safe-area-inset-top,0px));z-index:2147483646;display:flex;align-items:center;gap:5px;padding:5px;background:linear-gradient(135deg,#4f46e5,#9333ea);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:30px;box-shadow:0 8px 22px rgba(79,70,229,.45);font-family:Inter,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;cursor:move}' +
     '#micRec .h{display:flex;align-items:center;gap:6px;padding:0 6px 0 8px;height:36px;font-size:13px;font-weight:700}#micRec .h i{width:9px;height:9px;border-radius:50%;background:#fde047;animation:micRecP 1.2s infinite}' +
     '#micRec button{border:0;height:36px;min-width:36px;border-radius:20px;background:rgba(255,255,255,.18);color:#fff;font:600 13px Inter,sans-serif;touch-action:none;cursor:pointer}#micRec .go{padding:0 14px;background:#22c55e;color:#052e16}@keyframes micRecP{50%{opacity:.25}}';
   document.head.appendChild(recCss);
@@ -2592,9 +2595,14 @@ const GATE = (() => {
   }
   const txt = el => String(el.textContent || '').replace(/\d+/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
   const full = el => String(el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  /* ══ admin page iframe me hai: uske andar ke tap bhi record aur replay hon ══ */
+  const admDoc = () => {
+    const f = document.getElementById('adminFrame');
+    try { const d = f && f.contentDocument; return d && d.body && d.readyState !== 'loading' && d.URL !== 'about:blank' ? d : null; } catch (e) { return null; }
+  };
   function pathOf(el) {
     const parts = [];
-    for (; el && el !== document.body; el = el.parentElement) {
+    for (; el && el !== el.ownerDocument.body; el = el.parentElement) {
       if (el.id) { parts.unshift('#' + CSS.escape(el.id)); return parts.join('>'); }
       const same = Array.from(el.parentElement.children).filter(x => x.tagName === el.tagName);
       parts.unshift(el.tagName.toLowerCase() + ':nth-of-type(' + (same.indexOf(el) + 1) + ')');
@@ -2607,22 +2615,30 @@ const GATE = (() => {
     if (el.type === 'file') return;
     const field = el.matches('textarea,select,input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit])');
     if (e.type === 'dblclick') {
-      if (field) recSteps.push({ s: pathOf(el), d: 1 });
+      if (field) recSteps.push({ s: pathOf(el), d: 1, w: el.ownerDocument !== document ? 1 : 0 });
     } else if (e.type === 'click') {
       if (field || (el.closest('label') && el.closest('label').control && el !== el.closest('label').control)) return;
       el = el.closest('button,a,input,[onclick],[role=button],[role=switch]') || el;
-      recSteps.push({ s: pathOf(el), t: el.id ? '' : txt(el), f: el.id ? '' : full(el) });
+      recSteps.push({ s: pathOf(el), t: el.id ? '' : txt(el), f: el.id ? '' : full(el), w: el.ownerDocument !== document ? 1 : 0 });
     } else if (field) {
-      const step = { s: pathOf(el), v: el.value }, last = recSteps[recSteps.length - 1];
-      if (last && last.s === step.s && 'v' in last) last.v = step.v; else recSteps.push(step);
+      const step = { s: pathOf(el), v: el.value, w: el.ownerDocument !== document ? 1 : 0 }, last = recSteps[recSteps.length - 1];
+      if (last && last.s === step.s && last.w === step.w && 'v' in last) last.v = step.v; else recSteps.push(step);
     }
   }
-  ['click', 'dblclick', 'input', 'change'].forEach(ev => document.addEventListener(ev, e => { record(e); recCount(); }, true));
+  const recHook = doc => ['click', 'dblclick', 'input', 'change'].forEach(ev => doc.addEventListener(ev, e => { record(e); recCount(); }, true));
+  recHook(document);
+  // admin khula ho to uske andar ke tap bhi sunna
+  setInterval(() => {
+    const d = admDoc();
+    if (d && !d.__micHooked) { d.__micHooked = true; recHook(d); }
+  }, 600);
   function findStep(x) {
-    let el = document.querySelector(x.s);
+    const doc = x.w ? admDoc() : document;
+    if (!doc) return null;
+    let el = doc.querySelector(x.s);
     if (x.t && !(el && shown(el) && (x.f ? full(el) === x.f : txt(el) === x.t))) {
       const tag = x.s.split('>').pop().replace(/[:#].*$/, '') || '*';
-      const all = Array.from(document.querySelectorAll(tag)).filter(shown);
+      const all = Array.from(doc.querySelectorAll(tag)).filter(shown);
       let hit = x.f ? all.filter(y => full(y) === x.f) : [];
       if (!hit.length) hit = all.filter(y => txt(y) === x.t);   // sirf ginti badli ho (Alert 12 → 13)
       // ek jaise kai hon to sirf wahi jagah wala, warna ruk jao: galat item par tap nahi
@@ -2635,6 +2651,11 @@ const GATE = (() => {
     if (playing) return say('Pehla command abhi chal raha hai');
     playing = true;
     let i = 0, tries = 0;
+    if (steps.some(x => x.w)) {
+      // admin band ho to kholo; khula ho to use kholne wale bahar ke step chhod do
+      if (document.getElementById('adminFrame')) steps = steps.slice(steps.findIndex(x => x.w));
+      else if (steps[0].w && typeof openAdmin === 'function') openAdmin();
+    }
     const end = m => { playing = false; if (m) say(m); };
     const no = GATE.cancels();
     const next = () => {
@@ -2643,6 +2664,11 @@ const GATE = (() => {
       if (GATE.waiting()) return setTimeout(next, 500);   // "yes" ka intezaar
       const x = steps[i], el = findStep(x);
       if (!el) return ++tries > 10 ? end('Step ' + (i + 1) + ' nahi mila, ruk gaya') : setTimeout(next, 400);
+      // admin me delete / disable / save jaisa button bina poochhe nahi dabega
+      if (x.w && !('v' in x)) {
+        const what = full(el) + ' ' + Array.from(el.attributes, a => a.value).join(' ');
+        if (/delete|remove|disable|enable|save|logout|hatao|🗑/i.test(what) && !confirm('"' + (full(el) || 'Ye button') + '" dabana hai?')) return end('Ruk gaya');
+      }
       try {
         if ('v' in x) { el.value = x.v; ['input', 'change'].forEach(n => el.dispatchEvent(new Event(n, { bubbles: true }))); }
         else if (x.d) el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
@@ -2678,8 +2704,42 @@ const GATE = (() => {
 
   /* ══ sikhaye hue commands (is mobile/PC me localStorage) ══ */
   const CKEY = 'micCustomCmds';
-  const cList = () => { try { const a = JSON.parse(localStorage.getItem(CKEY)); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
-  const cSave = a => { try { localStorage.setItem(CKEY, JSON.stringify(a)); return true; } catch (e) { say('Save nahi hua'); return false; } };
+  const MIC_API = LOGIN_API;
+  const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const cUser = () => typeof userName === 'string' && userName !== 'Guest' ? userName : '';
+  let cMem = (() => { try { const a = JSON.parse(lsGet(CKEY)); return Array.isArray(a) ? a : []; } catch (e) { return []; } })();
+  let cDirty = lsGet('micDirty') === '1';   // sheet me bhejna baaki hai
+  let cLoaded = '';                         // kis user ka data aa chuka hai
+  let cChain = Promise.resolve();
+  const cList = () => cMem.slice();
+  const cStore = () => { lsSet(CKEY, JSON.stringify(cMem)); lsSet('micDirty', cDirty ? '1' : '0'); if (cUser()) lsSet('micOwner', cUser()); };
+  const cPush = () => {
+    const u = cUser(); if (!u) return;
+    cChain = cChain.then(() => {
+      const sent = JSON.stringify(cMem);
+      return fetch(MIC_API, { method: 'POST', body: JSON.stringify({ action: 'saveMic', u, cmds: JSON.parse(sent) }) })
+        .then(r => r.json()).then(d => {
+          if (!d.ok) throw new Error(d.error);
+          if (sent === JSON.stringify(cMem)) { cDirty = false; cStore(); }
+        });
+    }).catch(() => say('Sheet me save nahi hua, dobara koshish hogi'));
+  };
+  const cSave = a => { cMem = a.slice(); cDirty = true; cStore(); cPush(); return true; };
+  const cPull = () => {
+    const u = cUser(); if (!u) return;
+    const owner = lsGet('micOwner');
+    if (owner && owner !== u) { cMem = []; cDirty = false; cStore(); }   // dusre user ka data hatao
+    if (cDirty) { cLoaded = u; return cPush(); }
+    fetch(MIC_API + '?action=getMic&u=' + encodeURIComponent(u)).then(r => r.json()).then(d => {
+      if (!d.ok || cDirty || u !== cUser()) return;
+      cLoaded = u;
+      if (d.exists) { cMem = d.cmds; cStore(); }
+      else if (cMem.length) cSave(cMem);     // phone ke purane commands pehli baar sheet me
+    }).catch(() => {});
+  };
+  setTimeout(cPull, 2000);
+  setInterval(() => { const u = cUser(); if (u && (u !== cLoaded || cDirty) && navigator.onLine) cPull(); }, 15000);
   // "ok karo" → "ok"; akela "ok" / "okay" bhi command ban sakta hai (khali nahi hota)
   const cKey = t => {
     const w = clean(t).split(' ');
@@ -2746,6 +2806,59 @@ const GATE = (() => {
     return null;
   }
 
+  /* ══ milte-julte command: "go to location" sikhaya → "go to bin / alert / physical / move" apne aap ══ */
+  const famText = t => clean(t).replace(/[\uFE00-\uFE0F]/g, '').replace(/[^\p{L}\p{M}\p{N} ]/gu, ' ').replace(/\b(?:goto|go go|go 2|go two|go tu|gotu|go do)\b/g, 'go to')
+    .split(/\s+/).filter(w => w && !/^(?:karo|kar|kardo|de|zara|jara|please|ok|okay|na|pe|par|pr|wala|tab|jao)$/.test(w));
+  const famStem = w => { const s = w.replace(/(?:ing|es|s|e)$/, ''); return s.length >= 3 ? s : w; };
+  const famSame = (a, b) => famStem(a) === famStem(b) || (cSound(a).length >= 2 && cSound(a) === cSound(b) && Math.abs(a.length - b.length) <= 2);
+  // record ke andar wo button jiske saath usi jaise aur button hain (jaise notification ke tab)
+  function famGroups() {
+    const found = [];
+    for (const c of cList()) {
+      let steps;
+      try { const m = c.acts.find(a => a.t === 'macro'); if (!m) continue; steps = JSON.parse(m.v); } catch (e) { continue; }
+      for (let i = steps.length - 1; i >= 0; i--) {
+        if ('v' in steps[i] || steps[i].d) continue;
+        const doc = steps[i].w ? admDoc() : document, el = doc && doc.querySelector(steps[i].s);
+        if (!el || !el.parentElement) continue;
+        const items = Array.from(el.parentElement.children).filter(x => x.tagName === el.tagName && (x.id || steps[i].w))
+          .map(x => ({ el: x, words: famText(txt(x)) })).filter(x => x.words.length === 1);
+        const own = items.find(x => x.el === el);
+        if (!own || items.length < 2) continue;
+        for (const p of c.phrases) {
+          const w = famText(p), at = w.findIndex(k => famSame(k, own.words[0]));
+          if (at > -1) found.push({ steps, i, items, pre: w.slice(0, at).join(' '), post: w.slice(at + 1).join(' ') });
+        }
+        break;
+      }
+    }
+    return found;
+  }
+  function famFind(alts) {
+    if (!learnOn() || /^(?:form|gate|map)$/.test(ctxNow())) return null;
+    const groups = famGroups();
+    for (const a of alts.slice(0, 5)) {
+      const w = famText(a);
+      for (const g of groups) {
+        const pre = g.pre ? g.pre.split(' ') : [], post = g.post ? g.post.split(' ') : [];
+        let slot = null;
+        if (w.length === pre.length + 1 + post.length && w.slice(0, pre.length).join(' ') === g.pre && w.slice(pre.length + 1).join(' ') === g.post) slot = w[pre.length];
+        // sirf naam ("physical"): tabhi jab wo button saamne ho aur app ka apna command na ho
+        const bare = !slot && w.length === 1 && !match(MAIN, [a]) && !match(UI, [a]);
+        if (bare) slot = w[0];
+        if (!slot) continue;
+        const hits = g.items.filter(x => famSame(slot, x.words[0]));
+        if (hits.length !== 1 || (bare && !(shown(hits[0].el) && (!hits[0].el.closest('#notifPanel') || isOpen('notifPanel'))))) continue;
+        const hit = hits[0].el, steps = g.steps.slice();
+        steps[g.i] = { s: pathOf(hit), t: hit.id ? '' : txt(hit), f: '', w: g.steps[g.i].w };
+        const inNotif = !!hit.closest('#notifPanel');
+        // notification ke andar ka kaam ho to panel khud kholo; bell wala step hata do (dobara dabne se band ho jata)
+        return { name: hits[0].words[0], open: inNotif, acts: [{ t: 'macro', v: JSON.stringify(inNotif ? steps.filter(x => x.s !== '#bellBtn') : steps) }] };
+      }
+    }
+    return null;
+  }
+
   // [value, naam, value box ka hint]
   const cActions = () => [['search', 'Item / SAP search', 'SAP code ya item ka naam'], ['url', 'Link / page kholo', 'https://... ya page.html'],
     ['gatepass', 'Gate Pass kholo'], ['gpqty', 'Selected item ka Gate Pass', 'Qty'], ['photo', 'Selected item ki photo'],
@@ -2775,6 +2888,7 @@ const GATE = (() => {
   function cRun(c) {
     if ($id('micHelp')) $id('micHelp').remove();
     say(c.name);
+    if (c.open && !isOpen('notifPanel') && typeof toggleNotif === 'function') toggleNotif();
     c.acts.forEach((x, i) => setTimeout(() => { try { cDo(x); } catch (e) { say(c.name + ' yahan nahi chala'); } }, i * 900));
   }
 
@@ -2783,7 +2897,7 @@ const GATE = (() => {
     const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const d = document.createElement('div');
     d.id = 'micHelp';
-    d.innerHTML = '<style>#micHelp{position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,.55)}' +
+    d.innerHTML = '<style>#toastEl{z-index:2147483647!important}#micHelp{position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,.55)}' +
       '#micHelp .mh{box-sizing:border-box;position:absolute;top:10px;bottom:0;left:50%;transform:translateX(-50%);width:calc(100% - 20px);max-width:600px;display:flex;flex-direction:column;overflow:hidden;background:var(--surface,#fff);color:var(--text,#111);border:1px solid var(--border,#ddd);border-bottom:0;border-radius:14px 14px 0 0}' +
       '#micHelp .hd{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--surface2,#ddd)}' +
       '#micHelp .bd{flex:1;overflow-y:auto;padding:12px 16px 24px}' +
@@ -3558,8 +3672,10 @@ const GATE = (() => {
       say('Search: ' + text);
     }
 
-    let netFail = 0;
+    let netFail = 0, micFail = 0;
     function listen() {
+      if (!live || rec) return;
+      clearTimeout(again);
       rec = new SR();
       rec.lang = 'en-IN';
       rec.interimResults = true;
@@ -3569,6 +3685,7 @@ const GATE = (() => {
         if (!res || !res.length) return;
         lastSound = Date.now();
         netFail = 0;
+        micFail = 0;
         if (!res.isFinal) { box.placeholder = res[0].transcript; return; }
         const alts = Array.from(res, x => x.transcript.trim()).filter(Boolean);
         // apni hi awaaz mat suno, par haan / nahi ka jawab le lo
@@ -3578,6 +3695,7 @@ const GATE = (() => {
       rec.onerror = ev => {
         if (ev.error === 'no-speech' || ev.error === 'aborted') return;   // onend dobara chalu karega
         if (ev.error === 'network' && navigator.onLine && ++netFail <= 3) return;   // thodi der ki dikkat: onend dobara chalu karega
+        if (ev.error !== 'not-allowed' && ev.error !== 'service-not-allowed' && ev.error !== 'network' && ++micFail <= 5) return;
         toast(ev.error === 'network' ? 'Internet slow ya band hai, dobara mic dabao' : ev.error === 'not-allowed' || ev.error === 'service-not-allowed' ? 'Mic ki permission do' : 'Mic me dikkat: ' + ev.error);
         stop();
       };
@@ -3587,7 +3705,11 @@ const GATE = (() => {
         box.placeholder = 'Sun raha hoon…';
         again = setTimeout(listen, 250);
       };
-      try { rec.start(); } catch (e) { rec = null; done(); }
+      try { rec.start(); } catch (e) {
+        rec = null;
+        if (++micFail <= 5) again = setTimeout(listen, 700);
+        else { done(); toast('Mic band ho gaya, dobara dabao'); }
+      }
     }
 
     function start() {
@@ -3595,6 +3717,7 @@ const GATE = (() => {
       box.blur();
       live = true;
       netFail = 0;
+      micFail = 0;
       locked = false;       // mic dabane ke baad pehli search bina "naya" ke
       btn.classList.add('live');
       box.placeholder = 'Sun raha hoon…';
