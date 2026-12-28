@@ -2079,6 +2079,11 @@ body.loading .upload-zone { opacity: 0.45; }
 .ph-b.ok{background:var(--green);border:1.5px solid var(--green);color:#fff;box-shadow:0 4px 12px rgba(5,150,105,.28)}
 .ph-b.no{background:var(--surface2);border:1.5px solid var(--border);color:var(--muted)}
 .ph-b.yes{background:var(--red);border:1.5px solid var(--red);color:#fff;box-shadow:0 4px 12px rgba(220,38,38,.28)}
+@media (max-width:700px){
+  .sa-nft .ph-clr .ph-b.no,.sa-nft .ph-clr .ph-b.yes{height:34px;min-width:54px;padding:0 14px;font-size:13px;justify-content:center}
+  .ph-clr .ph-ask{font-size:13px}
+  .bn-box.ph-cfl .bn-ib{height:34px;padding:0 14px;font-size:13px}
+}
 .ph-sbar{display:none;flex-shrink:0;padding:10px 12px;border-top:1px solid var(--border);background:var(--surface)}
 .ph-sbar.on{display:block}
 .ph-sh{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:700;margin-bottom:8px}
@@ -3090,7 +3095,7 @@ body.loading .upload-zone { opacity: 0.45; }
   </div>
   <div class="ph-stp">
     <button type="button" data-d="-1" aria-label="Minus">−</button>
-    <input id="phNum" type="number" step="any" inputmode="decimal" min="0" oninput="phSet(this.value,1)" aria-label="Physical quantity">
+    <input id="phNum" type="number" step="any" oninput="phSet(this.value,1)" aria-label="Physical quantity">
     <button type="button" data-d="1" aria-label="Plus">+</button>
   </div>
   <div class="ph-qk" id="phQk"></div>
@@ -4253,26 +4258,32 @@ function phConfirmed(p, rows) {
 async function phFlush() {
   if (phFlushing) return;
   phFlushing = true; clearTimeout(phRetry);
-  let failed = false;
+  const bad = [];
   for (const k of Object.keys(phOut)) {
     const p = phOut[k];
     if (!p) continue;
+    let reply = '';
     try {
       const { at, ...params } = p;
       const get = () => phFetch(`${API}?action=getPhys&_=${Date.now()}`);
       let rows = await get();
-      if (!Array.isArray(rows)) throw new Error('bad reply');
+      if (!Array.isArray(rows)) throw new Error('getPhys: ' + JSON.stringify(rows));
       if (!phConfirmed(p, rows)) {
-        await phFetch(`${API}?${new URLSearchParams(params)}`);
+        reply = JSON.stringify(await phFetch(`${API}?${new URLSearchParams(params)}`));
         rows = await get();
-        if (!Array.isArray(rows) || !phConfirmed(p, rows)) throw new Error('not saved');
+        if (!Array.isArray(rows) || !phConfirmed(p, rows)) throw new Error('jawab ' + reply);
       }
       if (phOut[k] === p) { delete phOut[k]; phOutSave(); if (p.action === 'setPhys') showToast('Server par save ho gaya ✓', 'green'); }
-    } catch (e) { failed = true; }
+    } catch (e) {
+      const it = itemMaster.find(i => String(i.sn) === String(p.sn || p.id));
+      const code = p.sap || (it && it.sap) || '';
+      bad.push(p.action === 'removePhys' ? (code ? `${code} (hatana)` : 'entry hatana') : `${code || 'ID ' + p.id} (qty ${p.phys})`);
+      console.warn('phFlush', p, e);
+    }
   }
   phFlushing = false;
-  if (failed) showToast('Abhi server par save NAHI hua. Phone me rakha hai, dobara bhejenge', 'red');
-  if (Object.keys(phOut).length) phRetry = setTimeout(phFlush, failed ? 20000 : 500);
+  if (bad.length) showToast(`Save nahi hua: ${bad[0]}${bad.length > 1 ? ` +${bad.length - 1} aur` : ''}. Dobara bhejenge`, 'red');
+  if (Object.keys(phOut).length) phRetry = setTimeout(phFlush, bad.length ? 20000 : 500);
 }
 function phQueue(params) {
   phOut[params.id] = { ...params, at: Date.now() };
@@ -4392,7 +4403,7 @@ function closePhys() {
   phEl('phSheet').classList.remove('open');
 }
 function phSet(v, fromInput) {
-  v = Number(v) || 0; PH.val = v;
+  v = Math.round((Number(v) || 0) * 1000) / 1000; PH.val = v;   // minus bhi allowed
   if (!fromInput) phEl('phNum').value = v;
   const b = phEl('phVal');
   b.textContent = phFmt(v);
@@ -4410,8 +4421,8 @@ function phSet(v, fromInput) {
     r.innerHTML = `<span class="ic">⬆️</span><div><strong>Physical Excess +${phFmt(d)}</strong>System ${phFmt(PH.sys)} → physical ${phFmt(v)}. Sirf Physical list me save hoga.</div>`;
     s.textContent = 'Save · Excess +' + phFmt(d); s.disabled = false;
   } else {
-    r.innerHTML = '<span class="ic">✅</span><div><strong>Matches system</strong>Koi difference nahi, save karne ki zarurat nahi.</div>';
-    s.textContent = 'No difference'; s.disabled = true;
+    r.innerHTML = '<span class="ic">✅</span><div><strong>Matches system</strong>Koi difference nahi, Match save hoga.</div>';
+    s.textContent = 'Save · Match'; s.disabled = false;
   }
 }
 // "Issue To bhola ram" -> "Issue To Bhola Ram" (har word ka first letter capital)
@@ -4485,22 +4496,17 @@ if (remark) { try { localStorage.setItem('lastPhysRemark', remark); } catch (e) 
 
   const id = PH.id || ts;
   physList = physList.filter(p => String(p.id) !== String(id));
-  if (val !== sys) {
-    const item = { id, sn: it.sn, sap, name: it.name, loc: it.location || 'No Loc', sys, phys: val, ts, remark };
-    physList.unshift(item);
-    physOps[id] = { type: 'set', ts, item };
-    binSend({ action: 'setPhys', id, sn: it.sn, sap, name: it.name, loc: item.loc, sys, phys: val, by: userName, ts, remark });
-  } else {
-    physOps[id] = { type: 'remove', ts };
-    binSend({ action: 'removePhys', id });
-  }
+  const item = { id, sn: it.sn, sap, name: it.name, loc: it.location || 'No Loc', sys, phys: val, ts, remark };
+  physList.unshift(item);
+  physOps[id] = { type: 'set', ts, item };
+  binSend({ action: 'setPhys', id, sn: it.sn, sap, name: it.name, loc: item.loc, sys, phys: val, by: userName, ts, remark });
   phSaveLocal(); closePhys(); phPaint(); renderStats();
   if (notifOpen) {
     renderTabBadges();
     if (activeNotifTab === 'stock') phChipUpdate(it.sn);
     else renderActiveNotifTab();
   }
-  showToast(val < sys ? `Saving… Physical Short ${sys - val}` : val > sys ? `Saving… Physical Excess +${val - sys}` : 'Entry hata rahe hain…',
+  showToast(val < sys ? `Saving… Physical Short ${sys - val}` : val > sys ? `Saving… Physical Excess +${val - sys}` : 'Saving… Match',
             val < sys ? 'red' : val > sys ? 'blue' : 'green');
 }
 
@@ -4515,7 +4521,7 @@ function phSearchClr() { physQ = ''; document.getElementById('phQ').value = ''; 
 function renderPhysList() {
   physSel.forEach(sn => { if (!physList.some(p => String(p.id) === sn)) physSel.delete(sn); });
   physSelUI();
-  const all = physList, sh = all.filter(p => p.phys < p.sys).length, ex = all.length - sh;
+  const all = physList, sh = all.filter(p => p.phys < p.sys).length, ex = all.filter(p => p.phys > p.sys).length;
   document.getElementById('notifCountBadge').textContent = all.length;
   document.getElementById('notifSub').textContent = all.length ? 'Short / Excess to SAP' : 'No pending';
   saPaint('phys', 'setPhysFilter', [
@@ -4538,7 +4544,7 @@ function renderPhysList() {
          <button class="ph-b yes" onclick="clrPhys(${p.id})">Yes</button>`
       : `<button class="ph-b ok" onclick="askClrPhys(${p.id})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Clear</button>`;
     return `<div class="notif-row ph-row${physSel.has(String(p.id)) ? ' sel' : ''}" data-sn="${p.id}">
-      <div class="notif-row-top"><span class="ph-cb">✓</span><div class="notif-name">${lmEsc(p.name)}</div><div class="sa-cap ${s ? 'sh' : 'ex'} tap" onclick="openPhys(${p.sn},${p.id})"><span class="s">${s ? 'Short' : 'Excess'}</span><span class="o"><b>${s ? '−' : '+'}${d}</b><em>✎</em></span></div></div>
+      <div class="notif-row-top"><span class="ph-cb">✓</span><div class="notif-name">${lmEsc(p.name)}</div><div class="sa-cap ${s ? 'sh' : 'ex'} tap" onclick="openPhys(${p.sn},${p.id})"><span class="s">${s ? 'Short' : d ? 'Excess' : 'Match'}</span><span class="o"><b>${s ? '−' : d ? '+' : ''}${d}</b><em>✎</em></span></div></div>
       <div class="sa-nsap" style="margin-bottom:6px">${lmEsc(p.sap)} · 📍 ${lmEsc(p.loc)}</div>
       <div class="sa-nft"><span>System <b>${p.sys}</b> → Physical <b>${p.phys}</b> ${lmEsc(uomFor(p.sap))}</span><span class="ph-clr">${clr}</span></div>
       <div class="ph-act"><span class="ph-rk">${p.remark ? '💬 ' + lmEsc(p.remark) : ''}</span><span class="ph-tm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${phTime(p.ts)}</span></div>
@@ -4602,7 +4608,7 @@ function clrAllPhys() {
 function downloadPhys() {
   if (!physList.length) { showToast('No pending physical adjustments 🎉', 'green'); return; }
     const rows = [["SAP", "Description", "Location", "System Stock", "Physical Stock", "Difference", "Type", "Date", "Remark", "UOM"]];
-  physList.forEach(p => rows.push([p.sap, p.name, (p.loc === 'No Loc' ? '' : p.loc), p.sys, p.phys, p.phys - p.sys, p.phys < p.sys ? 'Short' : 'Excess', phTime(p.ts), p.remark || '', uomFor(p.sap)]));
+  physList.forEach(p => rows.push([p.sap, p.name, (p.loc === 'No Loc' ? '' : p.loc), p.sys, p.phys, p.phys - p.sys, p.phys < p.sys ? 'Short' : p.phys > p.sys ? 'Excess' : 'Match', phTime(p.ts), p.remark || '', uomFor(p.sap)]));
   const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
