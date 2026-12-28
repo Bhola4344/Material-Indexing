@@ -3584,7 +3584,7 @@ body.loading .upload-zone { opacity: 0.45; }
    <script>
    if (!sessionStorage.getItem('loggedIn')) throw new Error('Not logged in');
 const API = "https://script.google.com/macros/s/AKfycbymII7OroD3M9eQnr2w7LWYejNE9lOcoHEXqnN6xi9Y1B7I6ggsJXZmLzHIIX9lTu1u/exec";
-const LOGIN_API = "https://script.google.com/macros/s/AKfycbzJPM8BTvbndUYnrgjBTeMTEDBH4tUQnBC0laEqQLCToSAqC7BDuqux-Yh0KItFpzJLPQ/exec";
+const LOGIN_API = "https://script.google.com/macros/s/AKfycbxqGa2R8kQJeCddpj0J0jwZtmHPBiy5rK8fCNFrkThqIGMKIbXAcNzwvzJLuRGxnvgV0g/exec";
 const PERMS = new Set(JSON.parse(sessionStorage.getItem('userPerms') || '[]'));
 const can = p => PERMS.has(p);
 
