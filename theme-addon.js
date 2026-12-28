@@ -1,4 +1,4 @@
-/* theme-addon.js : 21 themes (4 3D, 1 Kaanch, 1 Aurora), Manual + Auto (daily), 14 effects (Off / Auto). Naam wale chip par tap karo. */
+/* theme-addon.js : 24 themes (7 3D, 1 Kaanch, 1 Aurora), Manual + Auto (daily), 14 effects (Off / Auto). Naam wale chip par tap karo. */
 (function () {
   'use strict';
   const chip = document.getElementById('meChip');
@@ -30,7 +30,11 @@
     ['Neon',     1, '#090b16', '#141830', '#1d2242', '#343c70', '#5b5cf0', '#0e9fbd', '#eef0ff', '#a3a9d0', 1],
     ['Maharaja', 1, '#150c1c', '#24152f', '#321e40', '#543569', '#a8741a', '#8e3fb0', '#fbf1dd', '#c3adc9', 1],
     // Kaanch: aakhri 1 = transparent card
-    ['Kaanch',   0, '#eef7ff', '#ffffff', '#e8f3ff', '#ffffff', '#1d4ed8', '#0e7490', '#06183a', '#3f567a', 0, 1]
+    ['Kaanch',   0, '#eef7ff', '#ffffff', '#e8f3ff', '#ffffff', '#1d4ed8', '#0e7490', '#06183a', '#3f567a', 0, 1],
+    // naye 3D (list ke aakhir me, taaki purani pasand na badle)
+    ['Lava',     1, '#160b08', '#26130e', '#351b13', '#5c2f20', '#d9480f', '#c2255c', '#fff0e8', '#cfa99a', 1],
+    ['Mint',     0, '#e8faf3', '#ffffff', '#e2f6ed', '#b5e3cf', '#047857', '#0369a1', '#0c2b20', '#466b5c', 1],
+    ['Galaxy',   1, '#0d0821', '#1a1138', '#25194c', '#43307d', '#7c4dff', '#c026d3', '#f1ecff', '#b3a6d9', 1]
   ];
 
   const SKEY = 'siTheme';
@@ -213,8 +217,8 @@
   }
 
   /* ── music: bina kisi audio file ke, browser khud bajata hai ── */
-  const MU = ['Shanti', 'Bansuri', 'Piano', 'Santoor', 'Lofi', 'Baarish', 'Sitar', 'Harp', 'Ghanti', 'Jhula', 'Tabla', 'Yaman', 'Bhairav', 'Marimba', 'Samundar', 'Chidiya'];
-  const MUI = ['🕉️', '🪈', '🎹', '🎶', '🎧', '🌧️', '🪕', '🎼', '🔔', '🧸', '🥁', '🌙', '🌅', '🪵', '🌊', '🐦'];
+  const MU = ['Shanti', 'Bansuri', 'Piano', 'Santoor', 'Lofi', 'Baarish', 'Sitar', 'Harp', 'Ghanti', 'Jhula', 'Tabla', 'Yaman', 'Bhairav', 'Marimba', 'Samundar', 'Chidiya', 'Veena', 'Jaltarang'];
+  const MUI = ['🕉️', '🪈', '🎹', '🎶', '🎧', '🌧️', '🪕', '🎼', '🔔', '🧸', '🥁', '🌙', '🌅', '🪵', '🌊', '🐦', '🪷', '💧'];
   if (!(st.mu === 'auto' || st.mu === 'off' || MU[st.mu])) st.mu = 'off';
   if (!(st.vol >= 0 && st.vol <= 1)) st.vol = .4;
   const muNow = () => st.mu === 'auto' ? dayNo() % MU.length : st.mu === 'off' ? -1 : st.mu;
@@ -316,7 +320,9 @@
     tabla: tune('0 . . 7 . . 9 7 4 . 2 . 0 . . .'),
     yaman: tune('-1 2 4 . 6 . 4 2 4 6 9 . 11 . 9 . 6 7 6 4 2 . 4 . -1 . 2 . 0 . . .'),
     bhairav: tune('0 . 1 . 4 . . 5 7 . 8 . 7 . 5 4 . . 5 4 1 . . . 0 . . . . . . .'),
-    marimba: tune('12 19 16 19 12 19 16 19 14 21 17 21 14 21 17 21 11 19 14 19 11 19 14 19 12 19 16 24 19 16 12 .')
+    marimba: tune('12 19 16 19 12 19 16 19 14 21 17 21 14 21 17 21 11 19 14 19 11 19 14 19 12 19 16 24 19 16 12 .'),
+    veena: tune('0 . 4 7 . 9 7 . 12 . 9 7 4 . 2 . 4 7 4 2 0 . . . -5 . -3 . 0 . . .'),
+    jaltarang: tune('12 16 19 . 21 19 16 . 14 17 21 . 19 . 16 . 12 . 14 16 19 . 24 . 21 19 16 14 12 . . .')
   };
   // 4 chord ke set, har track ka mood alag
   const CH = {
@@ -344,7 +350,9 @@
     at => { if (step % 2 === 0) drone(step / 2, at, 1.1); play(M.bhairav, step, n => flute(n, at, 1.5, .13)); if (step % 16 === 0) { pad([0, 7], at, 9, .025); bell(12, at, 6, .05); } return .6; },   // Bhairav
     at => { const c = chordAt([[0, 4, 7], [2, 5, 9], [-5, -1, 2], [0, 4, 7]], step, 8); play(M.marimba, step, n => { tone(hz(n), at, .45, 'sine', .15, .004, -.2); tone(hz(n) * 4, at, .08, 'sine', .035, .002); }); if (step % 4 === 0) { bass(c[0], at, .5); kick(at); } if (step % 4 === 2) snare(at); hat(at, .02); return .21; },   // Marimba
     at => { if (step === 0) wash(at, 650, .2, .11); const c = chordAt(CH.soft, step, 2); pad(c, at, 5, .016); if (step % 2) flute(any(c) + 12, at + 1, 2.5, .06, .4); return 5; },   // Samundar
-    at => { if (step === 0) wash(at, 500, .025, .07); const f = any([2200, 2600, 3100]), p = any([-.7, -.2, .3, .7]); for (let i = 0; i < any([2, 3, 4]); i++) { const o = tone(f, at + i * .12, .1, 'sine', .05, .01, p); o.frequency.exponentialRampToValueAtTime(f * any([.8, 1.3]), at + i * .12 + .09); } if (step % 4 === 0) pad(chordAt(CH.soft, step, 4), at, 5, .016); return any([.7, 1.2, 1.8]); }   // Chidiya
+    at => { if (step === 0) wash(at, 500, .025, .07); const f = any([2200, 2600, 3100]), p = any([-.7, -.2, .3, .7]); for (let i = 0; i < any([2, 3, 4]); i++) { const o = tone(f, at + i * .12, .1, 'sine', .05, .01, p); o.frequency.exponentialRampToValueAtTime(f * any([.8, 1.3]), at + i * .12 + .09); } if (step % 4 === 0) pad(chordAt(CH.soft, step, 4), at, 5, .016); return any([.7, 1.2, 1.8]); },   // Chidiya
+    at => { if (step % 2 === 0) drone(step / 2, at, .8); play(M.veena, step, n => { pluck(n - 12, at, 2.2, .12, -.15, 8); pluck(n, at + .02, 1.2, .03, .25, 6); }); if (step % 16 === 0) pad([0, 7, 12], at, 6, .014); return .4; },   // Veena
+    at => { play(M.jaltarang, step, n => { tone(hz(n), at, 1.4, 'sine', .11, .006, any([-.4, 0, .4])); tone(hz(n) * 2.32, at, .3, 'sine', .025, .003); }); if (step % 8 === 0) pad(chordAt(CH.soft, step, 8), at, 3, .016); return .3; }   // Jaltarang
   ];
 
   // goonj wala raasta: saaz → bus → (seedha + reverb) → compressor → volume
@@ -395,7 +403,7 @@
     }
   }
   // ── voice command: mic-addon se window.siMusicCmd(text) bulao; true = command music ka tha
-  const MU_HI = ['शांति', 'बांसुरी', 'पियानो', 'संतूर', 'लोफी', 'बारिश', 'सितार', 'हार्प', 'घंटी', 'झूला', 'तबला', 'यमन', 'भैरव', 'मरिम्बा', 'समंदर', 'चिड़िया'];
+  const MU_HI = ['शांति', 'बांसुरी', 'पियानो', 'संतूर', 'लोफी', 'बारिश', 'सितार', 'हार्प', 'घंटी', 'झूला', 'तबला', 'यमन', 'भैरव', 'मरिम्बा', 'समंदर', 'चिड़िया', 'वीणा', 'जलतरंग'];
   const set = x => new Set(x.split(' '));
   const V = {
     music: set('music musik gaana gana gaane song songs dhun sangeet म्यूजिक म्यूज़िक गाना गाने धुन संगीत'),
@@ -410,7 +418,7 @@
     down: set('kam dheere dheema down कम धीरे धीमा'),
     fill: set('karo kar kardo do de ko ki ka wala wali please plz bhai zara thoda the करो कर दो थोड़ा')
   };
-  const ALT = { bansoori: 1, baansuri: 1, flute: 1, barish: 5, baarish: 5, sitaar: 6, ghanta: 8, jhoola: 9, tabala: 10, samundar: 14, samudra: 14, ocean: 14, chidiya: 15, birds: 15 };
+  const ALT = { bansoori: 1, baansuri: 1, flute: 1, barish: 5, baarish: 5, sitaar: 6, ghanta: 8, jhoola: 9, tabala: 10, samundar: 14, samudra: 14, ocean: 14, chidiya: 15, birds: 15, beena: 16, jaltrang: 17 };
   MU.forEach((n, i) => { ALT[n.toLowerCase()] = i; ALT[MU_HI[i]] = i; });
   window.siMusicCmd = text => {
     const words = String(text || '').toLowerCase().replace(/[.?!,।]/g, ' ').split(/\s+/).filter(Boolean);
@@ -492,8 +500,8 @@ html.th-dark .info-box.de{border-color:rgba(59,130,246,.45)}
 /* extra */
 html.th-font body,html.th-font body :not(i,svg,svg *,[class*="fa-"],.fa){font-family:var(--thf)!important}
 .app-shell,.login-card{zoom:var(--thz,1)}
-html:is(.th-c1,.th-c2,.th-c3,.th-c4) :is(.item-card,.info-box,.form-card,.lg-card,.notif-row,.gp-it,.card,.foot-card){border-radius:var(--thr)!important}
-html.th-c1{--thr:24px}html.th-c2{--thr:2px}html.th-c3{--thr:8px}html.th-c4{--thr:16px}
+html:is(.th-c1,.th-c2,.th-c3,.th-c4,.th-c5,.th-c6,.th-c7) :is(.item-card,.info-box,.form-card,.lg-card,.notif-row,.gp-it,.card,.foot-card){border-radius:var(--thr)!important}
+html.th-c1{--thr:24px}html.th-c2{--thr:2px}html.th-c3{--thr:8px}html.th-c4{--thr:16px}html.th-c5{--thr:18px}html.th-c6{--thr:10px}html.th-c7{--thr:14px}
 html.th-c3 :is(.item-card,.info-box,.form-card,.lg-card,.notif-row,.gp-it,.card,.foot-card){padding:8px!important;margin-bottom:4px!important}
 html.th-c4 :is(.item-card,.info-box,.form-card,.lg-card,.notif-row,.gp-it,.card,.foot-card){padding:20px!important;margin-bottom:12px!important}
 .th-an{position:fixed;inset:0;z-index:2147483000;pointer-events:none;display:grid;place-items:center}
@@ -578,6 +586,28 @@ html.th-3d #searchBox:focus{box-shadow:inset 0 3px 6px rgba(0,0,0,.14),0 0 0 3px
 html.th-3d #thPop{box-shadow:0 3px 0 var(--border),0 22px 50px rgba(0,0,0,.4)}
 .th-pv.p3d{position:relative;box-shadow:inset 0 2px 0 rgba(255,255,255,.35),inset 0 -4px 0 rgba(0,0,0,.28),0 3px 6px rgba(0,0,0,.25)}
 .th-pv.p3d::after{content:'3D';position:absolute;right:3px;bottom:5px;font:800 9px 'Inter',sans-serif;color:#fff;background:rgba(0,0,0,.55);border-radius:4px;padding:0 3px}
+/* naye card style */
+html.th-c5 :is(.item-card,.info-box,.form-card,.lg-card,.notif-row,.gp-it,.card,.foot-card){border-color:var(--accent)!important;box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 35%,transparent),0 4px 18px color-mix(in srgb,var(--accent) 40%,transparent)!important}
+html.th-c6 :is(.item-card,.info-box,.form-card,.lg-card,.notif-row,.gp-it,.card,.foot-card){border-left:6px solid var(--accent)!important;box-shadow:0 3px 10px rgba(0,0,0,.12)!important}
+html.th-c7 :is(.item-card,.info-box,.form-card,.lg-card,.notif-row,.gp-it,.card,.foot-card){border:4px double var(--accent)!important}
+
+/* naye save animation */
+.th-an8 span:first-child{font-size:100px;animation:thSpin 1.4s both}
+.th-an8 span:last-child{margin-top:170px;background:#a16207;color:#fff;border-radius:24px;padding:8px 18px;animation:thPop 1.4s both}
+.th-an9 span{font-size:30px;animation:thBurst 1.2s ease-out both}
+.th-an10 span{width:9px;height:9px;border-radius:50%;animation:thBurst .9s ease-out both}
+.th-an11 span{background:linear-gradient(135deg,#15803d,#0f766e);color:#fff;border-radius:18px;padding:30px 36px;font-size:30px;box-shadow:0 14px 30px rgba(0,0,0,.3);animation:thFlip 1.4s both}
+@keyframes thSpin{0%{transform:scale(0) rotateY(0)}45%,80%{transform:scale(1) rotateY(720deg);opacity:1}100%{opacity:0}}
+@keyframes thFlip{0%{transform:perspective(600px) rotateY(-180deg) scale(.4);opacity:0}35%,80%{transform:perspective(600px) rotateY(0) scale(1);opacity:1}100%{opacity:0}}
+/* naye greeting */
+.th-hi8{top:28%;background:#0b0b1f;border:2px solid #22d3ee;box-shadow:0 0 14px #22d3ee,inset 0 0 12px #22d3ee;text-shadow:0 0 8px #f0f,0 0 16px #f0f;font-size:18px;width:max-content;max-width:90vw;box-sizing:border-box;white-space:normal;text-align:center;animation-name:thNeon}
+.th-hi9{left:12px;top:auto;bottom:90px;transform:none;white-space:pre-line;max-width:80vw;border-radius:18px 18px 18px 3px;animation-name:thUp}
+.th-hi10{top:40%;padding:22px 26px;border-radius:16px;width:max-content;max-width:90vw;box-sizing:border-box;white-space:normal;text-align:center;box-shadow:0 6px 0 rgba(0,0,0,.35),0 18px 32px rgba(0,0,0,.3);animation-name:thTurn}
+.th-hi11{left:0;top:0;transform:none;width:100%;box-sizing:border-box;border-radius:0 0 26px 26px;padding:calc(20px + env(safe-area-inset-top,0px)) 16px 20px;text-align:center;white-space:normal;font-size:18px;animation-name:thDrop}
+@keyframes thNeon{0%,6%,100%{opacity:0}4%,9%,85%{opacity:1}}
+@keyframes thTurn{0%,100%{opacity:0;rotate:x 90deg}15%,85%{opacity:1;rotate:x 0deg}}
+@keyframes thDrop{0%,100%{translate:0 -100%}12%,85%{translate:0 0}}
+@media(prefers-reduced-motion:reduce){.th-an9 span,.th-an10 span{display:none}}
 `;
   document.head.appendChild(css);
 
@@ -591,8 +621,8 @@ html.th-3d #thPop{box-shadow:0 3px 0 var(--border),0 22px 50px rgba(0,0,0,.4)}
   const FONTS = [['App default', ''], ['Poppins', 'Poppins'], ['Nunito', 'Nunito'], ['Roboto Slab', 'Roboto Slab'], ['Baloo', 'Baloo 2'], ['Quicksand', 'Quicksand'],
     ['Merriweather', 'Merriweather'], ['Oswald', 'Oswald'], ['Ubuntu', 'Ubuntu'], ['Kalam', 'Kalam'], ['Comfortaa', 'Comfortaa'], ['Hind', 'Hind']];
   const SIZES = [['Small', .92], ['Normal', 1], ['Large', 1.08], ['Extra large', 1.16]];
-  const CARDS = ['App default', 'Rounded', 'Sharp', 'Compact', 'Spacious'];
-  const ANIMS = ['Off', 'Tick', 'Confetti', 'Stamp', 'Ripple', 'Rocket', 'Random', 'Thumbs up'];
+  const CARDS = ['App default', 'Rounded', 'Sharp', 'Compact', 'Spacious', 'Glow', 'Side stripe', 'Double line'];
+  const ANIMS = ['Off', 'Tick', 'Confetti', 'Stamp', 'Ripple', 'Rocket', 'Random', 'Thumbs up', 'Trophy', 'Hearts', 'Fireworks', 'Flip'];
   Object.entries({ font: 0, size: 1, card: 0, anim: 1, snd: 1, vib: 1, greet: 1, say: 0 }).forEach(([k, v]) => { if (st[k] === undefined) st[k] = v; });
 
   function extras() {
@@ -633,7 +663,7 @@ html.th-3d #thPop{box-shadow:0 3px 0 var(--border),0 22px 50px rgba(0,0,0,.4)}
   /* save animation */
   let lastAnim = 0;
   function animate(n) {
-    if (n === 6) n = [1, 2, 3, 4, 5, 7][Math.floor(Math.random() * 6)];
+    if (n === 6) n = any([1, 2, 3, 4, 5, 7, 8, 9, 10, 11]);
     if (!n) return;
     const box = document.createElement('div');
     box.className = 'th-an th-an' + n;
@@ -644,6 +674,10 @@ html.th-3d #thPop{box-shadow:0 3px 0 var(--border),0 22px 50px rgba(0,0,0,.4)}
     if (n === 4) { for (let i = 0; i < 3; i++) bit('', `animation-delay:${i * .18}s`); bit('Saved'); }
     if (n === 5) { bit('🚀'); bit('Sending'); }
     if (n === 7) { bit('👍'); bit('Saved'); }
+    if (n === 8) { bit('🏆'); bit('Saved'); }
+    if (n === 9) for (let i = 0; i < 18; i++) bit('💖', `--x:${(i % 6 - 2.5) * 55}px;--y:${-160 - (i % 5) * 45}px;animation-delay:${(i % 4) * .08}s`);
+    if (n === 10) [[-90, -130], [100, -50], [-20, 110]].forEach(([px, py], j) => { for (let i = 0; i < 14; i++) bit('', `translate:${px}px ${py}px;--x:${Math.cos(i * .449) * 80}px;--y:${Math.sin(i * .449) * 80}px;background:hsl(${j * 120 + 20},90%,55%);animation-delay:${j * .2}s`); });
+    if (n === 11) bit('✓ Saved');
     document.body.appendChild(box);
     setTimeout(() => box.remove(), 1500);
   }
@@ -678,14 +712,14 @@ html.th-3d #thPop{box-shadow:0 3px 0 var(--border),0 22px 50px rgba(0,0,0,.4)}
   };
 
   /* greeting: app khulne par ek baar, 5 style */
-  const HIS = ['Off', 'Top pill', 'Big card', 'Side slide', 'Party', 'Typing', 'Random', 'Bottom bar'];
+  const HIS = ['Off', 'Top pill', 'Big card', 'Side slide', 'Party', 'Typing', 'Random', 'Bottom bar', 'Neon sign', 'Chat bubble', '3D flip', 'Top banner'];
   function showHi(name) {
     const h = new Date().getHours(), part = h < 12 ? 0 : h < 17 ? 1 : 2;
     const text = ['Good morning', 'Good afternoon', 'Good evening'][part] + ', ' + name + ' Ji';
-    const n = st.greet === 6 ? [1, 2, 3, 4, 5, 7][Math.floor(Math.random() * 6)] : st.greet;
+    const n = st.greet === 6 ? any([1, 2, 3, 4, 5, 7, 8, 9, 10, 11]) : st.greet;
     document.querySelectorAll('.th-hi').forEach(x => x.remove());
     const d = document.createElement('div'); d.className = 'th-hi th-hi' + n;
-    d.textContent = n === 2 ? ['🌅', '☀️', '🌙'][part] + '\n' + text + '\nHave a great day' : n === 4 ? '🎉 ' + text + ' 🎉' : text;
+    d.textContent = n === 2 ? ['🌅', '☀️', '🌙'][part] + '\n' + text + '\nHave a great day' : n === 4 ? '🎉 ' + text + ' 🎉' : n === 9 ? '👋 ' + text + '\nHave a great day' : n === 11 ? ['🌅', '☀️', '🌙'][part] + ' ' + text : text;
     if (n === 5) {   // ek-ek akshar
       const all = Array.from(text); let i = 0; d.textContent = '';
       const t = setInterval(() => { d.textContent += all[i++]; if (i >= all.length) clearInterval(t); }, 60);
@@ -710,8 +744,8 @@ html.th-3d #thPop{box-shadow:0 3px 0 var(--border),0 22px 50px rgba(0,0,0,.4)}
 
   // har option ke icon (naam wali list ke kram me)
   const ICO = {
-    font: '📱 🅿️ 🟢 🤖 🎈 ⚡ 📰 🗜️ 🟠 ✍️ 🔵 🕉️', size: '🔹 🔷 🔶 🟦', anim: '🚫 ✅ 🎉 📮 🌊 🚀 🎲 👍',
-    card: '📱 🔵 🔲 🗜️ ↔️', snd: '🔇 🔊', vib: '📴 📳', greet: '🚫 💊 🪪 ➡️ 🥳 ⌨️ 🎲 ⬇️', say: '🤐 🗣️', dn: '🚫 🌗'
+    font: '📱 🅿️ 🟢 🤖 🎈 ⚡ 📰 🗜️ 🟠 ✍️ 🔵 🕉️', size: '🔹 🔷 🔶 🟦', anim: '🚫 ✅ 🎉 📮 🌊 🚀 🎲 👍 🏆 💖 🎆 🔄',
+    card: '📱 🔵 🔲 🗜️ ↔️ 🌟 📑 🖼️', snd: '🔇 🔊', vib: '📴 📳', greet: '🚫 💊 🪪 ➡️ 🥳 ⌨️ 🎲 ⬇️ 💡 💬 🔃 🚩', say: '🤐 🗣️', dn: '🚫 🌗'
   };
   const ico = (key, i) => ICO[key].split(' ')[i];
 
