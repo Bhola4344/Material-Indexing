@@ -4304,8 +4304,16 @@ function phEntry(sn) {
   const r = phRecs(sn);
   if (!r.length) return undefined;
   const net = r.reduce((a, p) => a + (p.phys - p.sys), 0);
-  const sys = r[r.length - 1].sys;
+  const it = itemMaster.find(i => String(i.sn) === String(sn));
+  const sys = it ? lvStockNum(it) : r[r.length - 1].sys;   // aaj ka stock
   return { sys, phys: Math.round((sys + net) * 1000) / 1000, remark: r[0].remark || '' };
+}
+// entry ka Short/Excess wahi, System = aaj ka stock
+function phView(p) {
+  const it = itemMaster.find(i => String(i.sn) === String(p.sn));
+  if (!it) return p;
+  const sys = lvStockNum(it);
+  return { ...p, sys, phys: Math.round((sys + p.phys - p.sys) * 1000) / 1000 };
 }
 function phKind(sn) { const p = phEntry(sn); return p && p.phys !== p.sys ? (p.phys < p.sys ? 's' : 'e') : ''; }
 function phDropItem(sn, ts) {
@@ -4376,7 +4384,7 @@ function openPhys(sn, id) {
   if (Date.now() - phClosedAt < 450) return;   // cross ke tap ka ghost click sheet dobara na khole
   const it = itemMaster.find(i => String(i.sn) === String(sn));
   if (!it) return;
-  const old = id ? physList.find(p => String(p.id) === String(id)) : null;   // id ho to us record ko edit, warna nayi record
+  const rec = id ? physList.find(p => String(p.id) === String(id)) : null, old = rec ? phView(rec) : null;   // id ho to us record ko edit, warna nayi record
   const base = lvStockNum(it);   // base = Sheet1 ka system stock
   PH.sn = it.sn; PH.id = old ? old.id : 0; PH.sys = old ? old.sys : base;
   const cur = old ? old.phys : base;
@@ -4521,7 +4529,7 @@ function phSearchClr() { physQ = ''; document.getElementById('phQ').value = ''; 
 function renderPhysList() {
   physSel.forEach(sn => { if (!physList.some(p => String(p.id) === sn)) physSel.delete(sn); });
   physSelUI();
-  const all = physList, sh = all.filter(p => p.phys < p.sys).length, ex = all.filter(p => p.phys > p.sys).length;
+  const all = physList.map(phView), sh = all.filter(p => p.phys < p.sys).length, ex = all.filter(p => p.phys > p.sys).length;
   document.getElementById('notifCountBadge').textContent = all.length;
   document.getElementById('notifSub').textContent = all.length ? 'Short / Excess to SAP' : 'No pending';
   saPaint('phys', 'setPhysFilter', [
@@ -4608,7 +4616,7 @@ function clrAllPhys() {
 function downloadPhys() {
   if (!physList.length) { showToast('No pending physical adjustments 🎉', 'green'); return; }
     const rows = [["SAP", "Description", "Location", "System Stock", "Physical Stock", "Difference", "Type", "Date", "Remark", "UOM"]];
-  physList.forEach(p => rows.push([p.sap, p.name, (p.loc === 'No Loc' ? '' : p.loc), p.sys, p.phys, p.phys - p.sys, p.phys < p.sys ? 'Short' : p.phys > p.sys ? 'Excess' : 'Match', phTime(p.ts), p.remark || '', uomFor(p.sap)]));
+  physList.map(phView).forEach(p => rows.push([p.sap, p.name, (p.loc === 'No Loc' ? '' : p.loc), p.sys, p.phys, p.phys - p.sys, p.phys < p.sys ? 'Short' : p.phys > p.sys ? 'Excess' : 'Match', phTime(p.ts), p.remark || '', uomFor(p.sap)]));
   const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
@@ -4662,7 +4670,7 @@ function physSelClear() {
 }
 
 function physCanvas() {
-  const L = physList.filter(p => physSel.has(String(p.id)));
+  const L = physList.filter(p => physSel.has(String(p.id))).map(phView);
   const dt = ts => {
     const d = new Date(ts), p = n => String(n).padStart(2, '0');
     return p(d.getDate()) + '-' + p(d.getMonth() + 1) + '-' + String(d.getFullYear()).slice(2);
