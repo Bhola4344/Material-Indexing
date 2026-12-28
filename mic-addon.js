@@ -1062,12 +1062,12 @@ const GATE = (() => {
     ['Location save', 'save, save kar, save karo, save location; wapas ke liye: undo'],
     ['Stock form me naam', 'Ranjeet, Abhishek, Pawan, Bhuwan, Rachit, Sompal, ya "issue to <naam>"'],
     ['Physical list me naam', 'Pawan Satwal, search Pawan, Pawan ko dhundo'],
-    ['Theme aur effect', 'change theme, midnight theme, change effect, snow effect, stop effect, close effect'],
+    ['Theme aur effect', 'change theme, midnight theme, lava theme, mint theme, galaxy theme, change effect, snow effect, stop effect, close effect'],
     ['Font', 'font change, poppins font, font bada karo, font size chota, font size normal'],
-    ['Save animation aur card', 'rocket animation, thumbs up animation, animation band, card style rounded, card compact'],
+    ['Save animation aur card', 'rocket animation, trophy animation, hearts animation, fireworks animation, flip animation, card style rounded, card glow, card stripe, card double line'],
     ['Sound aur vibration', 'sound band, sound chalu, vibration band, vibration chalu'],
-    ['Greeting aur din/raat', 'greeting band, bottom bar greeting, spoken greeting chalu, day night theme chalu, theme menu band'],
-    ['Music', 'music chalu, music band, agla gaana, pichla gaana, sitar bajao, tabla bajao, music auto, volume badhao, volume kam']
+    ['Greeting aur din/raat', 'greeting band, bottom bar greeting, neon greeting, chat greeting, flip greeting, banner greeting, spoken greeting chalu, day night theme chalu, theme menu band'],
+    ['Music', 'music chalu, music band, agla gaana, pichla gaana, sitar bajao, tabla bajao, veena bajao, jaltarang bajao, music auto, volume badhao, volume kam']
   ];
 
   function match(table, alts) {
@@ -1313,7 +1313,8 @@ const GATE = (() => {
     blizzard: 10, blizard: 10, blizad: 10, blizzad: 10, diya: 11, diye: 11, deeya: 11, dia: 11, deepak: 11,
     patakhe: 12, patake: 12, patakha: 12, pataka: 12, pathake: 12, fireworks: 12, firework: 12, aatishbazi: 12, atishbazi: 12, holi: 13, holy: 13, gulal: 13, gulaal: 13 };
   // theme ke naam ke aur roop
-  const TALT = { crystal: '(?:crystal|cristal|kristal|crystel|christal)', candy: '(?:candy|kandy|candi|kendi)', neon: '(?:neon|niyon|nion|neyon|new on)', maharaja: '(?:maharaja|maharaj|maharaaja|mahraja|maha raja)' };
+  const TALT = { crystal: '(?:crystal|cristal|kristal|crystel|christal)', candy: '(?:candy|kandy|candi|kendi)', neon: '(?:neon|niyon|nion|neyon|new on)', maharaja: '(?:maharaja|maharaj|maharaaja|mahraja|maha raja)',
+    lava: '(?:lava|laava|lawa)', mint: '(?:mint|meent)', galaxy: '(?:galaxy|gelexy|galexy|gailaxy)' };
 
   /* ══ theme-addon ki nayi setting bolkar: font, size, animation, card, sound, vibration, greeting, din/raat ══
      Poora vaakya samajh aaye tabhi chalta hai; ek bhi anjaan shabd ho to purane command / search waise hi. */
@@ -1347,6 +1348,11 @@ const GATE = (() => {
     ['v_rocket', 'rocket|roket|raket'], ['v_random', 'random|randam|रैंडम'],
     ['v_rounded', 'rounded|round|raund|gol|गोल'], ['v_sharp', 'sharp|shaarp|शार्प'], ['v_compact', 'compact|kompact|कॉम्पैक्ट'], ['v_spacious', 'spacious|spesious|spacius'],
     ['v_party', 'party|parti|पार्टी'], ['v_typing', 'typing|taiping|टाइपिंग'],
+    // naye animation, card aur greeting (v_flip3d, v_flip se pehle rahe)
+    ['v_trophy', 'trophy|trofi|ट्रॉफी'], ['v_hearts', 'hearts|heart|dil'], ['v_fireworks', 'fireworks|firework|patakhe|patake'],
+    ['v_flip3d', '3d flip|3 d flip|three d flip'], ['v_flip', 'flip|filip'],
+    ['v_glow', 'glow|glo'], ['v_stripe', 'side stripe|side strip|stripe|strip'], ['v_double', 'double line|double|dabal line|dabal'],
+    ['v_neon', 'neon sign|neon|niyon'], ['v_chat', 'chat bubble|chat babal|chat'], ['v_banner', 'top banner|banner|benar'],
     // faltu shabd
     ['', 'please|plz|zara|jara|bhai|karo|kar|kr|kardo|karde|do|de|dena|ko|ka|ki|wala|wali|set|apply|mode|the|करो|कर|दो|दे|को|का|की|वाला|वाली']
   ].map(([t, re]) => [t, new RegExp('(^| )(?:' + re + ')(?= |$)', 'g')]);
@@ -1355,9 +1361,9 @@ const GATE = (() => {
   const SET_K = {
     t_font: ['font', 'v_default v_poppins v_nunito v_roboto v_baloo v_quicksand v_merri v_oswald v_ubuntu v_kalam v_comfortaa v_hind'],
     t_size: ['size', 'v_small v_normal v_large v_xl'],
-    t_anim: ['anim', 'v_off v_tick v_confetti v_stamp v_ripple v_rocket v_random v_thumb'],
-    t_card: ['card', 'v_default v_rounded v_sharp v_compact v_spacious'],
-    t_greet: ['greet', 'v_off v_pill v_bigcard v_side v_party v_typing v_random v_bottom'],
+    t_anim: ['anim', 'v_off v_tick v_confetti v_stamp v_ripple v_rocket v_random v_thumb v_trophy v_hearts v_fireworks v_flip'],
+    t_card: ['card', 'v_default v_rounded v_sharp v_compact v_spacious v_glow v_stripe v_double'],
+    t_greet: ['greet', 'v_off v_pill v_bigcard v_side v_party v_typing v_random v_bottom v_neon v_chat v_flip3d v_banner'],
     t_snd: ['snd', 'v_off v_on'], t_vib: ['vib', 'v_off v_on'], t_say: ['say', 'v_off v_on'], t_dn: ['dn', 'v_off v_on']
   };
   const SET_NAME = { font: 'Font', size: 'Font size', anim: 'Save animation', card: 'Card style', greet: 'Greeting', snd: 'Button sound', vib: 'Vibration', say: 'Spoken greeting', dn: 'Auto day night' };
@@ -1383,6 +1389,8 @@ const GATE = (() => {
       return true;
     }
     if (t === 't_font' && /^v_(up|down|small|normal|large|xl)$/.test(v)) t = 't_size';   // "font bada karo"
+    if (t === 't_greet' && v === 'v_flip') v = 'v_flip3d';
+    if (t === 't_anim' && v === 'v_flip3d') v = 'v_flip';
     const [key, list] = SET_K[t], values = list.split(' ');
     const step = /^v_(next|prev|up|down)$/.test(v);
     if (step && (values.length === 2 || (/up|down/.test(v) && key !== 'size'))) return false;
@@ -1439,7 +1447,7 @@ const GATE = (() => {
     // theme
     if (any(either(CHG, TH))) { themeDo(p => 'Theme ' + nextOf(p, 'i')); return true; }
     if (any(either('(?:auto|oto)', TH))) { themeDo(p => (press(p, '[data-m="1"]') ? 'Theme auto' : '')); return true; }
-    const NAMES_T = 'ocean emerald sunset royal rose teal midnight gold coffee slate forest aurora lavender coral indigo wine crystal candy neon maharaja kaanch'.split(' ');
+    const NAMES_T = 'ocean emerald sunset royal rose teal midnight gold coffee slate forest aurora lavender coral indigo wine crystal candy neon maharaja kaanch lava mint galaxy'.split(' ');
     const k = NAMES_T.findIndex(n => anyName(either(TALT[n] || n, TH)));
     if (k >= 0) { themeDo(p => (press(p, '[data-i="' + k + '"]') ? 'Theme ' + NAMES_T[k] : '')); return true; }
     if (any(new RegExp('^(?:(?:open|show|dikhao) )?(?:theme|themes|theam|theem|effect|effects)(?: (?:kholo|open|dikhao|setting))?$'))) {
@@ -3596,7 +3604,7 @@ const GATE = (() => {
   }
 
   // music command (theme-addon.js ka); sikhaye hue command pehle
-  const musicCmd = alts => !!window.siMusicCmd && !cFind(alts) && alts.slice(0, 3).some(a => window.siMusicCmd(a));
+  const musicCmd = alts => !!window.siMusicCmd && !cFind(alts) && alts.slice(0, 3).some(a => window.siMusicCmd(a.replace(/jal tarang/i, 'jaltarang')));
 
   // ek search box par mic lagao; showList batata hai ki number wali list kahan dikhani hai
   function addMic(box, scan, showList, setup) {
