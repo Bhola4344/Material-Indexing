@@ -31,12 +31,45 @@ const SAVE_CMD = new RegExp('^(?:(?:ab|bhai|please|plz|ok|okay|haan|isko|ise|ye|
 const UNDO_CMD = /^(?:(?:ab|bhai|please|plz|ok|isko|ise|ye|yeh|save|location|physical|stock|last) )*(?:undo|un do|undoo|undu|andu|ando|and do|anddo|on do|unto|wapas|vapas|wapis|waapas|pehle jais[ae]|pahle jais[ae]|अंडू|अनडू|वापस)(?: ?(?:it|karo|kar|kr|car|kardo|karde|karen|do|de|dena|dijiye|lo|lao|le|aao|please|plz|करो|कर|दो))*$/;
 const DRAFT = [];   // form me bola hua, jo abhi save nahi hua: {alive, back}
 
+/* ══ apna confirmation popup (browser wale confirm() ki jagah) ══ */
+let uCfmClose = null;
+function uConfirm({ title, text = '', ok = 'Save karein', icon = '💾', danger = false }) {
+  if (uCfmClose) uCfmClose(false);
+  return new Promise(done => {
+    const d = document.createElement('div');
+    d.id = 'uCfm';
+    d.innerHTML = '<style>#uCfm{position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(15,10,40,.6);font-family:Inter,sans-serif}' +
+      '#uCfm .bx{box-sizing:border-box;width:100%;max-width:360px;max-height:100%;overflow:auto;padding:22px 20px 18px;border-radius:22px;text-align:center;background:var(--surface,#fff);color:var(--text,#111827);box-shadow:0 20px 60px rgba(0,0,0,.35);animation:uCfmIn .18s ease-out}' +
+      '#uCfm .ic{width:58px;height:58px;margin:0 auto 12px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:27px;background:rgba(99,102,241,.15)}' +
+      '#uCfm h3{margin:0;font-size:18px;line-height:1.35}#uCfm p{margin:8px 0 0;font-size:14px;line-height:1.5;opacity:.75;white-space:pre-line;overflow-wrap:anywhere}' +
+      '#uCfm .br{display:flex;gap:10px;margin-top:20px}#uCfm button{flex:1;min-height:46px;border-radius:14px;font:700 15px Inter,sans-serif;cursor:pointer;color:inherit;background:transparent;border:1px solid rgba(128,128,128,.35)}' +
+      '#uCfm .ok{border-color:transparent;color:#fff;background:linear-gradient(135deg,#4f46e5,#9333ea)}#uCfm.dg .ok{background:#dc2626}#uCfm.dg .ic{background:rgba(220,38,38,.14)}' +
+      '#uCfm button:focus-visible{outline:3px solid #a5b4fc;outline-offset:2px}@keyframes uCfmIn{from{opacity:0;transform:scale(.94)}}@media(prefers-reduced-motion:reduce){#uCfm .bx{animation:none}}</style>' +
+      '<div class="bx" role="alertdialog" aria-modal="true" aria-labelledby="uCfmT"><div class="ic" aria-hidden="true"></div><h3 id="uCfmT"></h3><p></p>' +
+      '<div class="br"><button type="button" class="no">Cancel</button><button type="button" class="ok"></button></div></div>';
+    if (danger) d.className = 'dg';
+    const q = x => d.querySelector(x);
+    q('.ic').textContent = icon; q('h3').textContent = title; q('p').textContent = text; q('.ok').textContent = ok;
+    const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(false); } };
+    const close = v => { uCfmClose = null; document.removeEventListener('keydown', key, true); d.remove(); done(v); };
+    uCfmClose = close;
+    d.addEventListener('click', e => {
+      e.stopPropagation();
+      if (e.target === q('.ok')) close(true);
+      else if (e.target === q('.no') || e.target === d) close(false);
+    });
+    document.addEventListener('keydown', key, true);
+    document.body.appendChild(d);
+    q(danger ? '.no' : '.ok').focus();
+  });
+}
+
 /* ══ SAFETY GATE: awaaz se hone wala har save / delete pehle "OK / Yes" maangega ══ */
 const GATE = (() => {
   const YES = /^(?:(?:ok|okay|okey|okk|o k|yes|yas|haan|han|ji|ओके|ओक|यस|हाँ|हां)(?: |$))+$/;
   const NO = /^(?:no|nahi|nahin|cancel|mat karo|rehne do|नहीं|कैंसल)$/;
   let wait = null, pass = false, lastVoice = 0, lastTouch = 0, cancelled = 0;
-  ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, e => { if (e.isTrusted) { lastTouch = Date.now(); wait = null; } }, true));
+  ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, e => { if (e.isTrusted && !e.target.closest?.('#uCfm')) { lastTouch = Date.now(); wait = null; } }, true));
   const byVoice = () => !pass && lastVoice > lastTouch;
   // jis item par poocha tha, haan bolte waqt wahi item hona chahiye
   const where = () => String(typeof currentItem !== 'undefined' && currentItem ? currentItem.sn : '') + '|' +
@@ -2664,11 +2697,7 @@ const GATE = (() => {
       if (GATE.waiting()) return setTimeout(next, 500);   // "yes" ka intezaar
       const x = steps[i], el = findStep(x);
       if (!el) return ++tries > 10 ? end('Step ' + (i + 1) + ' nahi mila, ruk gaya') : setTimeout(next, 400);
-      // admin me delete / disable / save jaisa button bina poochhe nahi dabega
-      if (x.w && !('v' in x)) {
-        const what = full(el) + ' ' + Array.from(el.attributes, a => a.value).join(' ');
-        if (/delete|remove|disable|enable|save|logout|hatao|🗑/i.test(what) && !confirm('"' + (full(el) || 'Ye button') + '" dabana hai?')) return end('Ruk gaya');
-      }
+      const tap = () => {
       try {
         if ('v' in x) { el.value = x.v; ['input', 'change'].forEach(n => el.dispatchEvent(new Event(n, { bubbles: true }))); }
         else if (x.d) el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
@@ -2676,6 +2705,17 @@ const GATE = (() => {
       } catch (e) { return end('Step ' + (i + 1) + ' nahi chala, ruk gaya'); }
       i++; tries = 0;
       setTimeout(next, 900);
+      };
+      // admin me delete / disable / save jaisa button bina poochhe nahi dabega
+      if (x.w && !('v' in x)) {
+        const what = full(el) + ' ' + Array.from(el.attributes, a => a.value).join(' ');
+        if (/delete|remove|disable|enable|save|logout|hatao|🗑/i.test(what)) {
+          const risky = /delete|remove|disable|logout|hatao|🗑/i.test(what);
+          return uConfirm({ title: 'Ye button dabayein?', text: full(el) || 'Ye button', ok: 'Haan, dabao', icon: risky ? '⚠️' : '💾', danger: risky })
+            .then(y => !y ? end('Ruk gaya') : el.isConnected ? tap() : end('Screen badal gayi, ruk gaya'));
+        }
+      }
+      tap();
     };
     next();
   }
@@ -2984,7 +3024,7 @@ const GATE = (() => {
       btn.textContent = '🔴 Sun raha hoon…';
       try { rec.start(); } catch (e) { rec = null; btn.textContent = '🎙 Bolke batao'; }
     }
-    function learnSave() {
+    async function learnSave() {
       const p = clean(body.querySelector('#lSaid').value), v = clean(body.querySelector('#lDo').value);
       if (!p || !cKey(p) || !v) return say('Dono box bharo');
       if (/^(?:ok|okay|okey|yes|no|nahi|cancel|stop|bas|mic band|help)$/.test(p) || LEARN_RE.test(p) || FORGET_RE.test(p)) return say('Ye shabd badal nahi sakte');
@@ -2992,7 +3032,7 @@ const GATE = (() => {
       const list = cList(), same = c => (!c.ctx || c.ctx === at) && c.phrases.some(q => cKey(q) === cKey(p));
       const old = list.find(same);
       if (old && !old.learned) return say('Ye phrase "' + old.name + '" command me pehle se hai');
-      if (!confirm('"' + p + '" bolne par "' + v + '" chale? (' + CTX[at] + ')')) return;
+      if (!await uConfirm({ title: 'Ye command save karein?', text: '"' + p + '" bolne par "' + v + '" chalega\nScreen: ' + CTX[at] })) return;
       const rest = list.filter(c => c !== old);
       rest.push({ id: Date.now(), name: p, phrases: cExpand([p], rest), acts: [{ t: 'say', v }], ctx: at, learned: true });
       if (cSave(rest)) { setLearn(true); voice('Seekh liya'); hush(); d.remove(); micBack(); }
@@ -3051,7 +3091,7 @@ const GATE = (() => {
       try { rec.start(); } catch (e) { rec = null; btn.textContent = '🎙 Bolke sikhao'; }
     }
 
-    function save() {
+    async function save() {
       const val = id => body.querySelector(id).value.trim();
       addPhrase(val('#cType'));
       if (!phrases.length) addPhrase(val('#cName'));   // sirf naam likha ho to wahi bolne wala shabd
@@ -3066,7 +3106,7 @@ const GATE = (() => {
       const clash = phrases.find(p => rest.some(c => c.phrases.some(q => cKey(q) === cKey(p))));
       if (clash) return say('"' + clash + '" dusre command me hai');
       const builtin = phrases.find(p => match(MAIN, [p]) || match(UI, [p]) || oldCommand([p]));
-      if (builtin && !confirm('"' + builtin + '" pehle se ek command hai. Aapka wala chale?')) return;
+      if (builtin && !await uConfirm({ title: 'Aapka wala command chalayein?', text: '"' + builtin + '" pehle se ek command hai.', ok: 'Mera wala', icon: '🔁' })) return;
       const prev = cList().find(c => c.id === editId) || {};
       const words = editId ? phrases : cExpand(phrases, rest);   // edit me jo chip hataye wo wapas nahi aayenge
       rest.push({ id: editId || Date.now(), name: val('#cName') || phrases[0], phrases: words, acts, ctx: prev.ctx || (acts.some(x => x.t === 'macro') ? recCtx || undefined : undefined), learned: prev.learned });
@@ -3086,7 +3126,7 @@ const GATE = (() => {
       else if (x === 'lsave') learnSave();
       else if (x === 'edit' && c) form(c);
       else if (x === 'test' && c) cRun(c);
-      else if (x === 'del' && c && confirm(c.name + ' delete karein?')) { cSave(cList().filter(k => k.id !== c.id)); home(); }
+      else if (x === 'del' && c) uConfirm({ title: 'Command delete karein?', text: c.name, ok: 'Delete karein', icon: '🗑', danger: true }).then(y => { if (y) { cSave(cList().filter(k => k.id !== c.id)); home(); } });
       else if (x === 'mic') teach(b);
       else if (x === 'add') { const i = body.querySelector('#cType'); addPhrase(i.value); i.value = ''; chips(); }
       else if (x === 'rm') { phrases.splice(+b.dataset.i, 1); chips(); }
