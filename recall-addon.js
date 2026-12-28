@@ -1512,7 +1512,7 @@ const QA_NEW_EN = [
     const o = bx.querySelector('.rc-bd'), sc = o ? o.scrollTop : 0, en = S.lang === 'en';
     const v = showSet ? { b: setHTML(), f: '<button class="rc-go" data-a="set">✅ Save &amp; back</button>' } : tab === 'drill' ? drillView() : tab === 'brain' ? brainView() : tab === 'iv' ? ivView() : tab === 'prac' ? pracView() : tab === 'ln' ? lnView() : tab === 'proc' ? procView() : newsView();
     bx.className = 'rc-bx' + (S.big ? ' big' : '');
-    bx.innerHTML = '<div class="rc-stripe"></div><div class="rc-h"><div class="rc-lg">🧠</div><div class="rc-tt"><b>STORE BRAIN</b><span>' + (showSet ? 'Settings' : SUB[tab]) + '</span></div>' +
+    bx.innerHTML = '<div class="rc-h"><div class="rc-lg">🧠</div><div class="rc-tt"><b>STORE BRAIN</b><span>' + (showSet ? 'Settings' : SUB[tab]) + '</span></div>' +
       `<button class="rc-i rc-lang" data-a="lang" data-x="${en ? 'hi' : 'en'}" aria-label="Language">${en ? 'HI' : 'EN'}</button><button class="rc-i${showSet ? ' on' : ''}" data-a="set" aria-label="Settings">⚙️</button><button class="rc-i" data-a="snz" aria-label="Close">✕</button></div>` +
       `<div class="rc-tabs" style="--i:${TABS.findIndex(t => t[0] === tab)}"><span class="rc-pill"></span>${TABS.map(t => `<button data-a="tab" data-x="${t[0]}" class="${t[0] === tab && !showSet ? 'on' : ''}"><i>${t[1]}</i>${t[2]}</button>`).join('')}</div>` +
       '<div class="rc-bd">' + v.b + '</div>' + (v.f ? '<div class="rc-ft">' + v.f + '</div>' : '');
