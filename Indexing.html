@@ -2072,7 +2072,6 @@ body.loading .upload-zone { opacity: 0.45; }
 .ph-act>div{display:flex;gap:6px}
 .ph-tm{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);font-weight:500;white-space:nowrap}
 .ph-tm svg{width:12px;height:12px}
-.ph-ask{font-size:12px;font-weight:600}
 .ph-b{height:30px;padding:0 11px;border-radius:8px;display:flex;align-items:center;gap:6px;font:700 12px 'Inter',sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s}
 .ph-b:active{transform:scale(.95)}
 .ph-b svg{width:12px;height:12px}
@@ -2080,8 +2079,7 @@ body.loading .upload-zone { opacity: 0.45; }
 .ph-b.no{background:var(--surface2);border:1.5px solid var(--border);color:var(--muted)}
 .ph-b.yes{background:var(--red);border:1.5px solid var(--red);color:#fff;box-shadow:0 4px 12px rgba(220,38,38,.28)}
 @media (max-width:700px){
-  .sa-nft .ph-clr .ph-b.no,.sa-nft .ph-clr .ph-b.yes{height:34px;min-width:54px;padding:0 14px;font-size:13px;justify-content:center}
-  .ph-clr .ph-ask{font-size:13px}
+  .sa-nft .ph-clr .ph-b{height:34px;min-width:54px;padding:0 14px;font-size:13px;justify-content:center}
   .bn-box.ph-cfl .bn-ib{height:34px;padding:0 14px;font-size:13px}
 }
 .ph-sbar{display:none;flex-shrink:0;padding:10px 12px;border-top:1px solid var(--border);background:var(--surface)}
@@ -2558,8 +2556,10 @@ body.loading .upload-zone { opacity: 0.45; }
 .im-bo:active{transform:scale(.98)}
 .im-bo:disabled{opacity:.5;cursor:not-allowed}
 .im-msg{font-size:12.5px;margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(5,150,105,.1);color:var(--green);font-weight:600}
-.im-cf{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;font-weight:600}
-.im-cf button{height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--border);background:var(--surface2);font:700 12px 'Inter',sans-serif;cursor:pointer}
+.im-cf{flex:1;display:flex;align-items:center;gap:8px;min-height:38px}
+.im-cf span{flex:1;min-width:0;font-size:13px;font-weight:700;line-height:1.3;color:var(--red)}
+.im-cf button{height:38px;min-width:64px;border-radius:12px;border:1.5px solid var(--border);background:var(--surface);font:700 13px 'Inter',sans-serif;cursor:pointer}
+.im-cf [data-a=yes]{background:var(--red);border-color:var(--red);color:#fff}
 .im-ls, .im-bd { scrollbar-width: none; -ms-overflow-style: none; }
 .im-ls::-webkit-scrollbar, .im-bd::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .im-t2 .im-q{margin-left:auto;padding:1px;gap:1px;border-radius:16px}
@@ -4547,8 +4547,7 @@ function renderPhysList() {
   const rows = show.length ? show.map(p => {
     const s = p.phys < p.sys, d = Math.abs(p.phys - p.sys);
     const clr = physAsk === p.id
-      ? `<span class="ph-ask">Clear?</span>
-         <button class="ph-b no" onclick="cancelClrPhys()">No</button>
+? `<button class="ph-b no" onclick="cancelClrPhys()">No</button>
          <button class="ph-b yes" onclick="clrPhys(${p.id})">Yes</button>`
       : `<button class="ph-b ok" onclick="askClrPhys(${p.id})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Clear</button>`;
     return `<div class="notif-row ph-row${physSel.has(String(p.id)) ? ' sel' : ''}" data-sn="${p.id}">
@@ -9951,8 +9950,9 @@ function imRender() {
   const all = act.length && act.every(r => IM.sel[r.id]);
   h += `<div class="im-tools">
      <div class="im-tr1">
-      <label class="im-sa"><input type="checkbox" id="imAll" ${all ? 'checked' : ''}><span>Select all</span></label>
-      <button type="button" class="im-lk" data-a="clr">🗑️ Clear list</button>
+      ${IM.cf ? `<div class="im-cf"><span>Clear the whole list?</span><button type="button" data-a="no">No</button><button type="button" data-a="yes">Yes</button></div>`
+      : `<label class="im-sa"><input type="checkbox" id="imAll" ${all ? 'checked' : ''}><span>Select all</span></label>
+      <button type="button" class="im-lk" data-a="clr">🗑️ Clear list</button>`}
     </div>
 <div class="im-srch${IM.q ? ' has' : ''}"><span>🔍</span><input id="imQ" type="text" placeholder="Search name, SAP, location" value="${lmEsc(IM.q || '')}" autocomplete="off" autocorrect="off" spellcheck="false"><button type="button" class="ph-sx" data-a="qx">✕</button></div>
   </div><div class="im-ls">`;
@@ -10000,11 +10000,6 @@ function imFoot() {
   if (!f) return;
   const si = document.getElementById('imSelInfo');
     if (si) { const s = imSel(); si.textContent = s.length + ' Sel · 🏷️' + Math.round(s.reduce((t, r) => t + (r.sq ?? r.qty), 0) * 1000) / 1000 + ' · ✓' + imQty(s); }
-  if (IM.cf) {
-    const t = IM.cf === 'discard' ? 'Discard this list? Nothing has been saved.' : 'Clear the whole list?';
-    f.innerHTML = `<div class="im-cf"><span>${t}</span><span style="display:flex;gap:6px"><button type="button" data-a="no">No</button><button type="button" data-a="yes" style="color:var(--red)">Yes</button></span></div>`;
-    return;
-  }
   const a = imSel(), n = a.length, b = IM.busy ? ' disabled' : '';
   f.innerHTML = `${IM.rem ? `<div class="im-info">Remark: ${lmEsc(IM.rem)}</div>` : ''}
     <div class="im-three"><button type="button" class="im-s" data-a="st"${b}>🏷️ Sticker</button><button type="button" class="im-h" data-a="sh"${b}>✓ Shift</button><button type="button" class="im-bo" data-a="bo"${b}>⚡ Stk + Shift</button></div>
@@ -10113,8 +10108,8 @@ imEl.addEventListener('click', e => {
     const sep = L[0].indexOf('\t') > -1 ? '\t' : ',';
     imGo(L.map(l => l.split(sep)));
   }
-  else if (a === 'clr') { IM.cf = 'clear'; imFoot(); }
-  else if (a === 'no') { IM.cf = ''; imFoot(); }
+  else if (a === 'clr') { IM.cf = 'clear'; imRender(); }
+  else if (a === 'no') { IM.cf = ''; imRender(); }
   else if (a === 'yes') {
     const d = IM.cf === 'discard';
     IM.cf = '';
