@@ -1626,8 +1626,8 @@ body.loading .header-stripe::before {
 .notif-row-body { display: flex; gap: 6px; align-items: center; justify-content: flex-start; }
 .notif-inline-input { flex: 3 1 0; background: var(--surface); border: 1.5px solid var(--border); border-radius: 8px; padding: 8px 10px; font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 600; text-transform: uppercase; color: var(--text); outline: none; transition: border-color 0.2s; min-width: 0; }
 .notif-inline-input:focus { border-color: var(--accent); background: var(--surface); }
-.notif-save-btn { flex: 1 1 0; min-width: 0; background: var(--accent); color: #fff; border: none; border-radius: 8px; height: 36px; display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 12px; font-weight: 700; cursor: pointer; transition: background 0.2s; -webkit-tap-highlight-color: transparent; padding: 0 6px; }
-.notif-save-btn.saved { background: var(--green); }
+.notif-save-btn { flex: 1 1 0; min-width: 0; background: var(--surface2); color: var(--green); border: 1px solid var(--green); box-sizing: border-box; border-radius: 8px; height: 36px; display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 12px; font-weight: 700; cursor: pointer; transition: background 0.2s; -webkit-tap-highlight-color: transparent; padding: 0 6px; }
+.notif-save-btn.saved { background: var(--green); color: #fff; }
 .notif-empty { padding: 34px 16px; text-align: center; color: var(--muted); font-size: 12.5px; }
 .notif-footer { padding: 10px 14px; border-top: 1px solid var(--border); font-size: 10.5px; color: var(--muted); text-align: center; background: var(--surface2); min-height: 50px; display: flex; align-items: center; justify-content: center; }
 #notifBackdrop { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.35); z-index: 490; }
@@ -1824,8 +1824,10 @@ body.loading .header-stripe::before {
 .bin-row-top{display:flex;align-items:center;justify-content:space-between;gap:8px;}
 .bin-loc{font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:700;}
 .bin-reason{font-size:10.5px;color:var(--muted);margin-top:2px;}
-.bin-done-btn{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:7px 12px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent;}
+.bin-done-btn{min-width:68px;height:30px;box-sizing:border-box;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:7px 12px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent;}
 .bin-done-btn:active{border-color:var(--green);color:var(--green);}
+.bin-done-btn.g{border-color:var(--green);color:var(--green)}
+.bin-done-btn.r{background:var(--red);border-color:var(--red);color:#fff}
 /* ─── Location Modal ─── */
 
 .lm-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:900;opacity:0;pointer-events:none;transition:opacity .2s;}
@@ -2051,8 +2053,6 @@ body.loading .upload-zone { opacity: 0.45; }
 .sa-ctf .form-input-reg{margin-bottom:8px}
 
 /* ─── Physical Adjust ─── */
-.sa-nft .ph-clr{display:flex;align-items:center;gap:6px;flex-shrink:0;margin-left:auto}
-.sa-nft .ph-b{height:26px;padding:0 10px;font-size:11.5px}
 .ph-rk{flex:1;min-width:0;font-size:11.5px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ph-act{gap:10px}
 .info-box.ds{--c:var(--red);--bc:#F5C6C6;background:rgba(220,38,38,.07)}
@@ -2072,16 +2072,6 @@ body.loading .upload-zone { opacity: 0.45; }
 .ph-act>div{display:flex;gap:6px}
 .ph-tm{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);font-weight:500;white-space:nowrap}
 .ph-tm svg{width:12px;height:12px}
-.ph-b{height:30px;padding:0 11px;border-radius:8px;display:flex;align-items:center;gap:6px;font:700 12px 'Inter',sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s}
-.ph-b:active{transform:scale(.95)}
-.ph-b svg{width:12px;height:12px}
-.ph-b.ok{background:var(--green);border:1.5px solid var(--green);color:#fff;box-shadow:0 4px 12px rgba(5,150,105,.28)}
-.ph-b.no{background:var(--surface2);border:1.5px solid var(--border);color:var(--muted)}
-.ph-b.yes{background:var(--red);border:1.5px solid var(--red);color:#fff;box-shadow:0 4px 12px rgba(220,38,38,.28)}
-@media (max-width:700px){
-  .sa-nft .ph-clr .ph-b{height:34px;min-width:54px;padding:0 14px;font-size:13px;justify-content:center}
-  .bn-box.ph-cfl .bn-ib{height:34px;padding:0 14px;font-size:13px}
-}
 .ph-sbar{display:none;flex-shrink:0;padding:10px 12px;border-top:1px solid var(--border);background:var(--surface)}
 .ph-sbar.on{display:block}
 .ph-sh{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:700;margin-bottom:8px}
@@ -4545,15 +4535,14 @@ function renderPhysList() {
   const list = document.getElementById('notifList');
   if (!all.length) { list.innerHTML = '<div class="notif-empty">✅ No pending adjustments</div>'; return; }
   const rows = show.length ? show.map(p => {
-    const s = p.phys < p.sys, d = Math.abs(p.phys - p.sys);
+    const s = p.phys < p.sys, d = Math.abs(p.phys - p.sys);   
     const clr = physAsk === p.id
-? `<button class="ph-b no" onclick="cancelClrPhys()">No</button>
-         <button class="ph-b yes" onclick="clrPhys(${p.id})">Yes</button>`
-      : `<button class="ph-b ok" onclick="askClrPhys(${p.id})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Clear</button>`;
+      ? `<button class="bin-done-btn" style="min-width:48px" onclick="cancelClrPhys()">No</button><button class="bin-done-btn r" style="min-width:48px" onclick="clrPhys(${p.id})">Yes</button>`
+      : `<button class="bin-done-btn g" onclick="askClrPhys(${p.id})">✓ Clear</button>`;
     return `<div class="notif-row ph-row${physSel.has(String(p.id)) ? ' sel' : ''}" data-sn="${p.id}">
       <div class="notif-row-top"><span class="ph-cb">✓</span><div class="notif-name">${lmEsc(p.name)}</div><div class="sa-cap ${s ? 'sh' : 'ex'} tap" onclick="openPhys(${p.sn},${p.id})"><span class="s">${s ? 'Short' : d ? 'Excess' : 'Match'}</span><span class="o"><b>${s ? '−' : d ? '+' : ''}${d}</b><em>✎</em></span></div></div>
       <div class="sa-nsap" style="margin-bottom:6px">${lmEsc(p.sap)} · 📍 ${lmEsc(p.loc)}</div>
-      <div class="sa-nft"><span>System <b>${p.sys}</b> → Physical <b>${p.phys}</b> ${lmEsc(uomFor(p.sap))}</span><span class="ph-clr">${clr}</span></div>
+      <div class="sa-nft"><span>System <b>${p.sys}</b> → Physical <b>${p.phys}</b> ${lmEsc(uomFor(p.sap))}</span><span class="ph-clr" style="display:flex;gap:10px;margin-left:auto;flex-shrink:0">${clr}</span></div>
       <div class="ph-act"><span class="ph-rk">${p.remark ? '💬 ' + lmEsc(p.remark) : ''}</span><span class="ph-tm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${phTime(p.ts)}</span></div>
     </div>`;
   }).join('') : '<div class="notif-empty">Kuch nahi mila</div>';
@@ -4564,6 +4553,7 @@ function renderPhysList() {
       <input id="phQ" placeholder="Search item, SAP, loc..." autocomplete="off" spellcheck="false" oninput="phSearch(this.value)">
       <button type="button" class="ph-sx" onclick="phSearchClr()">✕</button></div>
       <div class="bn-line bn-box ph-nl"><div class="bn-tx"><b id="phN"></b> pending</div><div class="bn-act">
+        <button type="button" class="bn-ib" onclick="downloadActiveNotifTab()" title="Download CSV" aria-label="Download CSV">${BN_I.dl}CSV</button>
         <button type="button" class="bn-ib ok" onclick="askClrAllPhys()" title="Clear all" aria-label="Clear all">${BN_I.ok}Clear All</button>
       </div></div>
       <div class="bn-line bn-box ph-cfl"><div class="bn-tx">Clear all <b id="phN2"></b>?</div><div class="bn-act">
