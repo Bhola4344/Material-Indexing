@@ -302,14 +302,15 @@ const GATE = (() => {
   }
 
   // 2) jo button function se nahi pakde jaate (Gate Pass, map editor, count send)
-  const BTN = '[data-a="d"],.gp-go,.gp-rs,#meSave,#ccSend';
+  const BTN = '.gp-rs,#meSave,#ccSend';
   document.addEventListener('click', e => {
     if (e.isTrusted || !byVoice()) return;
     const b = e.target.closest && e.target.closest(BTN);
     if (!b) return;
+    // Gate Pass reset: bina sawal; button pehle "Sure?" banta hai, isliye doosra click bhi yahin se
+    if (b.matches('.gp-rs')) return void setTimeout(() => { if (b.classList.contains('arm')) b.click(); }, 0);
     e.preventDefault(); e.stopImmediatePropagation();
-    const what = b.matches('[data-a="d"]') ? 'Item delete karun' : b.matches('.gp-rs') ? 'Gate Pass reset karun' :
-      b.matches('.gp-go') ? 'Gate Pass submit karun' : b.matches('#ccSend') ? 'Count bhej dun' : 'Map save karun';
+    const what = b.matches('#ccSend') ? 'Count bhej dun' : 'Map save karun';
     ask(what, () => { if (b.isConnected) b.click(); else voice('List badal gayi, dobara bolo'); });
   }, true);
 
@@ -1945,7 +1946,7 @@ const GATE = (() => {
     const el = scored[0].el, label = labelOf(el);
     if (/whatsapp|share/.test(label) || el.classList.contains('wa')) { point(el); return true; }
     // location / physical save: bina poochhe (undo milta hai)
-    if (RISKY.test(label) && !el.matches('#updateBtn,#phSv,.notif-save-btn')) return ask(name, () => el.click());
+    if (RISKY.test(label) && !el.matches('#updateBtn,#phSv,.notif-save-btn,.gp-d,.gp-go')) return ask(name, () => el.click());
     el.click();
     return true;
   }
@@ -4093,7 +4094,6 @@ const GATE = (() => {
     };
 
     function undo() {
-      if (GATE.byVoice()) return GATE.ask('Gate Pass undo karun', undo);
       const now = JSON.stringify(shot());
       let old = hist.pop();
       while (old && JSON.stringify(old) === now) old = hist.pop();
@@ -4132,7 +4132,6 @@ const GATE = (() => {
 
     // sabse aakhri add hatao; pehle se list me tha to sirf purani qty wapas
     function cancelLast() {
-      if (GATE.byVoice()) return GATE.ask('Aakhri item cancel karun', cancelLast);
       const stack = added.slice();
       while (stack.length) {
         const a = stack.pop();
@@ -4322,7 +4321,6 @@ const GATE = (() => {
     // form ke saare item hatao (From, To aur naam waise hi rehte hain)
     function clearAll() {
       const total = rows().length;
-      if (total && GATE.byVoice()) return GATE.ask('Gate Pass ke ' + total + ' item delete karun', clearAll);
       record();
       added = [];
       for (let n = total; n > 0 && rows().length; n--) rows()[0].el.querySelector('[data-a="d"]').click();
