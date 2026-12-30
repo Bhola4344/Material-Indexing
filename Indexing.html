@@ -1764,7 +1764,7 @@ body.loading .header-stripe::before {
   flex: 1; min-width: 0; background: none; border: none; outline: none;
   color: var(--text); font-family: 'Inter', sans-serif; font-size: 13px; padding: 0;
 }
-#notifSearchClear {
+#notifSearchClear, #zcX {
   background: var(--surface); border: 1px solid var(--border); border-radius: 50%;
   width: 20px; height: 20px; align-items: center; justify-content: center;
   cursor: pointer; font-size: 10px; color: var(--muted); flex-shrink: 0; padding: 0;
@@ -2218,7 +2218,7 @@ body.loading .upload-zone { opacity: 0.45; }
 .zc .sf-r2 button,#zcModal .sf-r2 button{padding:0 10px}
 .zc-view{background:var(--surface);border:1.5px solid var(--accent);color:var(--accent)}
 #zcModal{position:fixed;inset:0;z-index:9600;background:rgba(15,23,42,.35)}
-.zc-box{position:fixed;display:flex;flex-direction:column;overflow:hidden;border-radius:14px;background:var(--surface);color:var(--text);box-shadow:0 16px 44px rgba(15,23,42,.25)}
+.zc-box{position:fixed;display:flex;flex-direction:column;overflow:hidden;border-radius:14px 14px 0 0;padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box;background:var(--surface);color:var(--text);box-shadow:0 16px 44px rgba(15,23,42,.25)}
 .zc-ws{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:700 9.5px 'Inter',sans-serif;color:var(--muted);white-space:nowrap;cursor:pointer}
 .zc-bar{display:flex;flex-direction:column;gap:8px;padding:0 12px}
 .zc-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px;padding:10px 12px}
@@ -2258,6 +2258,8 @@ body.loading .upload-zone { opacity: 0.45; }
 .stx.q .zc-l>span{background:linear-gradient(rgba(37,99,235,.05),rgba(37,99,235,.05)),var(--surface)}
 .zc-l .zc-sel{background:transparent;border-color:#C5EBD9;border-radius:8px;color:var(--green);font-family:'JetBrains Mono',monospace}
 .zc-l .zc-sel option{background:var(--surface);color:var(--text)}
+html.th-dark .zc-l .zc-sel{border-color:rgba(16,185,129,.45)}
+.zc-sr{margin:0}
 /* view list aur Pending button: safed ki jagah halka rang */
 .zc .sf-r2 .zc-view{background:rgba(37,99,235,.08);border:1.5px solid rgba(37,99,235,.35)}
 #zcModal .zc-foot .mvf .gh{background:rgba(180,83,9,.1);border-color:rgba(180,83,9,.35);color:var(--amber)}
@@ -2267,10 +2269,21 @@ body.loading .upload-zone { opacity: 0.45; }
 .zc-tabs{display:flex;border-bottom:1px solid var(--border)}
 .zc-tabs button{flex:1;height:40px;border:0;border-bottom:3px solid transparent;background:none;color:var(--muted);font:700 12px 'Inter',sans-serif;cursor:pointer}
 .zc-tabs button.on{color:var(--accent);border-bottom-color:var(--accent)}
-.zc-find{width:100%;box-sizing:border-box;height:40px;padding:0 12px;border:1.5px solid var(--border);border-radius:12px;background:var(--surface2);color:var(--text);font:500 13px 'Inter',sans-serif;outline:none}
+.zc-find{flex:1;min-width:0;background:none;border:none;outline:none;color:var(--text);font:500 13px 'Inter',sans-serif;padding:0}
 .zc-q{text-align:center}
 .zc-q small{display:block;font:700 10px 'Inter',sans-serif;color:var(--muted)}
 .zc-it .notif-close{background:rgba(220,38,38,.1);border-color:transparent}
+.zc-it.v2{flex-direction:column;align-items:stretch;gap:0;padding:0;background:var(--surface)}
+.zc-it.v2.sel{background:rgba(37,99,235,.08)}
+.v2 .hd{display:flex;align-items:flex-start;gap:10px;padding:11px 12px}
+.v2 .sa-cap{height:22px}
+.v2 .ft{display:flex;border-top:1px dashed var(--border);border-radius:0 0 11px 11px;background:var(--surface2)}
+.v2 .ft button{display:flex;align-items:center;gap:7px;height:38px;border:0;background:none;cursor:pointer}
+.v2 .cp{flex:1;padding:0 12px;color:var(--accent);font:700 12px 'JetBrains Mono',monospace}
+.v2 .ft .rm{justify-content:center;width:52px;border-left:1px dashed var(--border);color:var(--red)}
+.v2 .cp:not(.ok)::after,.v2 .rm::after{content:'';width:15px;height:15px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}
+.v2 .cp{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2'%3E%3Crect x='9' y='9' width='12' height='12' rx='2'/%3E%3Cpath d='M5 15V5a2 2 0 0 1 2-2h10'/%3E%3C/svg%3E")}
+.v2 .rm{--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2'%3E%3Cpath d='M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'/%3E%3C/svg%3E")}
 #zcAsk{position:fixed;inset:0;z-index:9700;display:grid;place-items:center;padding:20px;background:rgba(15,23,42,.5)}
 .zc-dlg{width:100%;max-width:320px;box-sizing:border-box;padding:22px 18px 16px;border-radius:18px;background:var(--surface);color:var(--text);text-align:center;box-shadow:0 20px 50px rgba(15,23,42,.35);animation:zcPop .18s ease-out}
 .zc-dlg i{display:grid;place-items:center;width:52px;height:52px;margin:0 auto 10px;border-radius:50%;font-style:normal;font-size:24px;background:rgba(37,99,235,.1)}
@@ -12267,7 +12280,7 @@ async function zcApi(action, data) {
     const d = await (await fetch(LOGIN_API, { method: 'POST', body: JSON.stringify(Object.assign({ action, u: userName }, data)) })).json();
     if (d.status !== 'success') { showToast('ZCAP: not allowed or script not updated'); return false; }
     /* jo shift abhi server pe ja rahe hain, unhe purani list se wapas na aane dein */
-    zc.rows = d.rows.map(r => zc.pend.has(r.id) ? Object.assign({}, r, { st: zc.pend.get(r.id).to }) : r); zc.loaded = true;
+    zc.rows = d.rows.filter(r => !zc.pend.get(r.id)?.del || (action === 'zcapDel' && data.id === r.id)).map(r => zc.pend.get(r.id)?.to ? Object.assign({}, r, { st: zc.pend.get(r.id).to }) : r); zc.loaded = true;
     return true;
   } catch (e) { showToast('ZCAP: could not connect'); return false; }
   finally { zc.busy = false; zcList(); }
@@ -12288,7 +12301,7 @@ function zcPlace() {
   if (!box) return;
   const r = shell ? shell.getBoundingClientRect() : { top: 10, left: 0, width: document.documentElement.clientWidth };
   const top = Math.max(10, r.top), width = Math.min(r.width, 600);
-  Object.assign(box.style, { top: top + 'px', left: r.left + (r.width - width) / 2 + 'px', width: width + 'px', height: (innerHeight - top - 10) + 'px' });
+  Object.assign(box.style, { top: top + 'px', left: r.left + (r.width - width) / 2 + 'px', width: width + 'px', height: (innerHeight - top) + 'px' });
 }
 window.addEventListener('resize', zcPlace);
 function zcClose() { const e = document.getElementById('zcModal'); if (e) e.remove(); zcRefresh(); }
@@ -12305,7 +12318,7 @@ function zcOpen() {
       <div class="notif-title-block"><div class="notif-icon-badge">📋</div><div><div class="notif-title-text-v3">ZCAP List</div><div class="notif-sub-v3" id="zcSub"></div></div></div>
       <div style="display:flex;align-items:center;gap:8px"><label class="zc-ws">Status<button type="button" class="sa-sw" role="switch" aria-checked="false" aria-label="Status" onclick="zcStatus(this)"></button></label><button type="button" class="notif-close" onclick="zcClose()" aria-label="Close">✕</button></div>
     </div>
-    <div class="zc-bar">${zcSeg('view', ZC_VIEW)}<div class="zc-tabs" id="zcTabs"></div><input class="zc-find" placeholder="🔍 Search name or SAP" aria-label="Search" oninput="zc.find=this.value;zcList()"></div>
+    <div class="zc-bar">${zcSeg('view', ZC_VIEW)}<div class="zc-tabs" id="zcTabs"></div><div class="notif-search-wrap zc-sr"><span class="notif-search-icon">🔍</span><input class="zc-find" type="text" placeholder="Naam, SAP, date, remark…" aria-label="Search" autocomplete="off" spellcheck="false" oninput="zc.find=this.value;document.getElementById('zcX').style.display=this.value?'flex':'none';zcList()"><button type="button" id="zcX" aria-label="Clear" style="display:none" onclick="const i=this.previousElementSibling;i.value='';i.dispatchEvent(new Event('input'))">✕</button></div></div>
     <div class="zc-list" id="zcList"></div>
     <div class="sf-r2 zc-foot" id="zcFoot"></div></div>`;
   document.body.appendChild(m);
@@ -12332,9 +12345,50 @@ function zcOpen() {
   zcPlace(); zcList();
 }
 const zcIn = (r, v = zc.view) => v === 'A' || r.type === v;
+/* ZCAP search: naam, SAP, date, remark... kisi bhi order me, thodi spelling galti bhi chalegi */
+const ZC_MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const zcMonth = m => ZC_MON.indexOf(String(m).slice(0, 3)) + 1 || +m;
+/* 30-12-2026, 2026-12-30, 30/12, 30 Dec -> [din, mahina, saal] */
+function zcDate(s) {
+  const t = String(s).toLowerCase(), iso = t.match(/^(\d{4})-(\d\d?)-(\d\d?)/);
+  if (iso) return [+iso[3], +iso[2], +iso[1]];
+  const m = t.match(/^(\d\d?)[-\/. ]+(\d\d?|[a-z]{3,})(?:[-\/. ]+(\d{2,4}))?/);
+  return m ? [+m[1], zcMonth(m[2]), m[3] ? +m[3] % 100 + 2000 : 0] : null;
+}
+/* kitne akshar ka fark (ulta-pulta likhna = 1) */
+function zcDiff(a, b) {
+  const d = [...Array(a.length + 1)].map((_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+  }
+  return d[a.length][b.length];
+}
+function zcHit(r) {
+  let q = zc.find.trim().toLowerCase();
+  if (!q) return true;
+  const day = n => { const d = new Date(Date.now() - n * 864e5); return `${d.getDate()}-${d.getMonth() + 1}-${d.getFullYear()}`; };
+  q = q.replace(/\b(aaj|today)\b/g, day(0)).replace(/\b(kal|yesterday)\b/g, day(1))
+    .replace(/\b(\d\d?)\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*/g, (_, d, m) => `${d}-${zcMonth(m)}`);
+  const clean = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '');
+  const rd = zcDate(r.date);
+  const fields = [r.sap, r.name, r.rem, r.sloc, r.val || 'REF', r.uom, r.type === 'I' ? 'issue' : 'received', r.date, rd && ZC_MON[rd[1] - 1]];
+  const flat = fields.map(clean).join(' ');
+  const words = fields.join(' ').toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
+  return q.split(/\s+/).every(w => {
+    const qd = /^\d\d?[-\/.]\d\d?([-\/.]\d{2,4})?$/.test(w) && zcDate(w);
+    if (qd && rd && qd[0] === rd[0] && qd[1] === rd[1] && (!qd[2] || !rd[2] || qd[2] === rd[2])) return true;
+    const c = clean(w);
+    if (!c || flat.includes(c)) return !qd;
+    /* number (SAP, date) me andaza nahi, sirf shabdon me */
+    if (qd || c.length < 4 || /\d/.test(c)) return false;
+    const max = c.length > 6 ? 2 : 1;
+    return words.some(x => [-1, 0, 1].some(k => zcDiff(c, x.slice(0, c.length + k)) <= max));
+  });
+}
 function zcShown() {
-  const f = zc.find.trim().toLowerCase();
-  return zc.rows.filter(r => r.st === zc.tab && zcIn(r) && `${r.sap} ${r.name}`.toLowerCase().includes(f));
+  return zc.rows.filter(r => r.st === zc.tab && zcIn(r) && zcHit(r));
 }
 function zcList() {
   const list = document.getElementById('zcList');
@@ -12342,15 +12396,15 @@ function zcList() {
   const rows = zcShown(), foot = document.getElementById('zcFoot');
   zc.sel.forEach(id => { if (!rows.some(r => r.id === id)) zc.sel.delete(id); });
   const n = zc.sel.size;
-  document.getElementById('zcTabs').innerHTML = ZC_TAB.map(([v, t]) => `<button type="button" class="${zc.tab === v ? 'on' : ''}" onclick="zcSet('tab','${v}')">${t} ${zc.rows.filter(r => r.st === v && zcIn(r)).length}</button>`).join('');
+  document.getElementById('zcTabs').innerHTML = ZC_TAB.map(([v, t]) => `<button type="button" class="${zc.tab === v ? 'on' : ''}" onclick="zcSet('tab','${v}')">${t} ${zc.rows.filter(r => r.st === v && zcIn(r) && zcHit(r)).length}</button>`).join('');
   document.getElementById('zcSub').textContent = !zc.loaded ? 'Loading…' : n ? `${n} selected` : `${rows.length} shown`;
   list.classList.toggle('sm', n > 0);
   document.querySelectorAll('.zc-seg[data-k="view"] button').forEach(b => {
     const v = b.dataset.v;
-    b.innerHTML = `${ZC_VIEW.find(x => x[0] === v)[1]} <b>${zc.rows.filter(r => r.st === zc.tab && zcIn(r, v)).length}</b>`;
+    b.innerHTML = `${ZC_VIEW.find(x => x[0] === v)[1]} <b>${zc.rows.filter(r => r.st === zc.tab && zcIn(r, v) && zcHit(r)).length}</b>`;
   });
   list.innerHTML = rows.map(r => { const on = zc.sel.has(r.id), id = lmEsc(r.id);
-    return `<div class="zc-it${on ? ' sel' : ''}${zc.fresh.has(r.id) ? ' in' : ''}" data-id="${id}"><span class="ph-cb">✓</span><div class="zc-nm"><b>${lmEsc(r.name)}</b><small>${[r.sap, zc.view === 'A' && (r.type === 'I' ? '📤 Issue' : '📥 Received'), r.sloc, r.val || 'REF', r.date].filter(Boolean).map(lmEsc).join(' · ')}</small>${r.rem ? `<small>📝 ${lmEsc(r.rem)}</small>` : ''}</div><span class="zc-q">${r.qty}<small>${lmEsc(r.uom || '')}</small></span>${r.st === 'P' ? `<button type="button" class="notif-close" onclick="zcDel('${id}')" aria-label="Delete">🗑️</button>` : ''}</div>`; }).join('') || '<div class="zc-empty">📭<br>No items here</div>';
+    return `<div class="zc-it v2${on ? ' sel' : ''}${zc.fresh.has(r.id) ? ' in' : ''}" data-id="${id}"><span class="ph-cb">✓</span><div class="hd"><div class="zc-nm"><b>${lmEsc(r.name)}</b><small>${[r.sloc, r.val || 'REF', r.date].filter(Boolean).map(lmEsc).join(' · ')}</small>${r.rem ? `<small>📝 ${lmEsc(r.rem)}</small>` : ''}</div><div class="sa-cap ${r.type === 'I' ? 'sl' : 'fa'}"><span class="s">${r.type === 'I' ? 'Issue' : 'Received'}</span><span class="o"><b>${r.qty}</b> ${lmEsc(r.uom || '')}</span></div></div><div class="ft"><button type="button" class="cp" data-sap="${lmEsc(r.sap)}" onclick="zcCopy(this)">${lmEsc(r.sap)}</button>${r.st === 'P' ? `<button type="button" class="rm" onclick="zcDel('${id}')" aria-label="Delete"></button>` : ''}</div></div>`; }).join('') || '<div class="zc-empty">📭<br>No items here</div>';
   zc.fresh.clear();
   /* "All" button Physical wala hi style */
   const st = !n ? 0 : n === rows.length ? 2 : 1;
@@ -12365,6 +12419,17 @@ function zcList() {
 }
 /* select kiya ho to wahi, warna jo screen pe dikh rahe hain */
 function zcPick() { const a = zcShown(); return zc.sel.size ? a.filter(r => zc.sel.has(r.id)) : a; }
+async function zcCopy(b) {
+  const sap = b.dataset.sap;
+  try { await navigator.clipboard.writeText(sap); }
+  catch (e) {
+    const t = document.createElement('textarea'); t.value = sap; document.body.appendChild(t); t.select();
+    const ok = document.execCommand('copy'); t.remove();
+    if (!ok) return showToast('Copy nahi hua');
+  }
+  b.textContent = sap + ' ✓ Copied'; b.classList.add('ok');
+  clearTimeout(b.t); b.t = setTimeout(() => { b.textContent = sap; b.classList.remove('ok'); }, 1200);
+}
 function zcTog(id) { if (!zc.sel.delete(id)) zc.sel.add(id); zcList(); }
 function zcSelAll() {
   const ids = zcShown().map(r => r.id), full = ids.length && ids.every(id => zc.sel.has(id));
@@ -12475,8 +12540,23 @@ async function zcMail() {
 }
 async function zcDel(id) {
   const r = zc.rows.find(x => x.id === id);
-  if (!r || !await zcAsk('🗑️', 'Delete this entry?', `${r.name} · qty ${r.qty}`, 'Delete', true)) return;
-  if (await zcApi('zcapDel', { id })) showToast(zc.rows.some(x => x.id === id) ? 'Delete nahi hua, dobara try karein' : 'Deleted');
+  if (!r || zc.moving || !await zcAsk('🗑️', 'Delete this entry?', `${r.name} · qty ${r.qty}`, 'Delete', true)) return;
+  zc.moving = true;
+  slideOut([...document.querySelectorAll('#zcList .zc-it')].filter(e => e.dataset.id === id), () => {
+    zc.moving = false;
+    /* card turant hatao, server pe delete peeche hota rahega */
+    const job = { del: true };
+    zc.pend.set(id, job);
+    zc.rows = zc.rows.filter(x => x.id !== id); zcList(); zcRefresh();
+    zc.queue = zc.queue.then(async () => {
+      while (zc.busy) await new Promise(ok => setTimeout(ok, 150));
+      const ok = await zcApi('zcapDel', { id });
+      zc.pend.delete(id);
+      if (ok && !zc.rows.some(x => x.id === id)) return showToast('Deleted');
+      if (!ok) { zc.rows.push(r); zcList(); await zcApi('zcapList'); }
+      zcRefresh(); showToast('Delete nahi hua, dobara try karein');
+    });
+  });
 }
 </script>
 <script src="recall-addon.js"></script>   <!-- Quize -->
