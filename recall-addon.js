@@ -628,7 +628,7 @@ const QA_NEW_EN = [
 .rc-bx.big .rc-nm{font-size:18px}.rc-bx.big .rc-q{font-size:16px}.rc-bx.big .rc-box h4{font-size:17px;line-height:1.45}.rc-bx.big .rc-qh{font-size:15px}
 .rc-bx.big .rc-ans,.rc-bx.big .rc-ex,.rc-bx.big .rc-an,.rc-bx.big .rc-rs span{font-size:15px}.rc-bx.big .rc-op.col button{font-size:15px}
 .rc-bx.big .rc-nw b{font-size:15.5px}.rc-bx.big .rc-nw p,.rc-bx.big .rc-us,.rc-bx.big .rc-note,.rc-bx.big .rc-hn,.rc-bx.big .rc-r small{font-size:13.5px}.rc-bx.big .rc-r b{font-size:14.5px}
-@media(min-width:700px){#rcBk{align-items:center;padding:20px!important}.rc-bx{height:min(780px,100%);border-radius:16px;border-bottom:1px solid var(--border)}}
+
 @media(max-width:380px){.rc-r{flex-wrap:wrap}.rc-tabs button{font-size:10px}.rc-h{padding:12px 12px 8px}.rc-bd{padding:4px 12px 12px}.rc-ft{padding-left:12px;padding-right:12px}}
 .rc-mic{display:flex;gap:10px;align-items:center;margin-top:8px}.rc-mic button{height:44px;padding:0 16px;border-radius:12px;border:1.5px solid var(--accent);background:rgba(37,99,235,.07);color:var(--accent);font:700 13px 'Inter',sans-serif}.rc-mic button.on{background:var(--red);border-color:var(--red);color:#fff;animation:rcPulse 1.2s infinite}.rc-mic span{font-size:12px;color:var(--muted)}
 .rc-mine{margin-top:0;border-color:var(--border);background:var(--surface2)}.rc-mine small{color:var(--muted)}.rc-rate button.sug{border-color:var(--green);color:var(--green);background:rgba(5,150,105,.08)}
@@ -1526,7 +1526,8 @@ const QA_NEW_EN = [
   const vv = window.visualViewport;
   function fitVV() {
     const bk = $('rcBk'); if (!bk || !vv || !visible()) return;
-    bk.style.bottom = 'auto'; bk.style.top = vv.offsetTop + 'px'; bk.style.height = vv.height + 'px';
+    const kb = window.innerHeight - vv.height > 150; // sirf keyboard khulne par chhota karo
+    bk.style.bottom = kb ? 'auto' : ''; bk.style.top = kb ? vv.offsetTop + 'px' : ''; bk.style.height = kb ? vv.height + 'px' : '';
   }
   if (vv) { vv.addEventListener('resize', fitVV); vv.addEventListener('scroll', fitVV); }
   const hide = fromPop => {
