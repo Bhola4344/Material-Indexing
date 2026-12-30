@@ -321,7 +321,9 @@ const GATE = (() => {
     '#micBtn{position:absolute;right:40px;top:50%;transform:translateY(-50%);width:30px;height:30px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--accent);display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .15s,color .15s}' +
     '#micBtn:active{transform:translateY(-50%) scale(.9)}#micBtn.live{color:var(--red)}#micBtn svg{width:19px;height:19px}' +
     '#searchWrap #clearSearch{right:74px}#searchWrap #searchBox{padding-right:74px}#searchWrap #searchBox:not(:placeholder-shown){padding-right:104px}#searchWrap #searchBox::placeholder{font-size:15px}' +
-    '#gpOv .gp-sr button.gp-mic{right:42px;width:30px;padding:0}#gpOv .gp-sr button.gp-mic.live{color:var(--red)}#gpOv .gp-sr input{padding-right:80px}';
+    '#gpOv .gp-sr button.gp-mic{right:42px;width:30px;padding:0}#gpOv .gp-sr button.gp-mic.live{color:var(--red)}#gpOv .gp-sr input{padding-right:80px}' +
+    '#zcMic{flex-shrink:0;width:30px;height:30px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--accent);display:flex;align-items:center;justify-content:center;cursor:pointer}' +
+    '#zcMic:active{transform:scale(.9)}#zcMic.live{color:var(--red)}#zcMic svg{width:19px;height:19px}';
   document.head.appendChild(style);
 
   const MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
@@ -1062,12 +1064,12 @@ const GATE = (() => {
     ['Location save', 'save, save kar, save karo, save location; wapas ke liye: undo'],
     ['Stock form me naam', 'Ranjeet, Abhishek, Pawan, Bhuwan, Rachit, Sompal, ya "issue to <naam>"'],
     ['Physical list me naam', 'Pawan Satwal, search Pawan, Pawan ko dhundo'],
-    ['Theme aur effect', 'change theme, midnight theme, lava theme, mint theme, galaxy theme, change effect, snow effect, stop effect, close effect'],
+    ['Theme aur effect', 'change theme, midnight theme, change effect, snow effect, stop effect, close effect'],
     ['Font', 'font change, poppins font, font bada karo, font size chota, font size normal'],
-    ['Save animation aur card', 'rocket animation, trophy animation, hearts animation, fireworks animation, flip animation, card style rounded, card glow, card stripe, card double line'],
+    ['Save animation aur card', 'rocket animation, thumbs up animation, animation band, card style rounded, card compact'],
     ['Sound aur vibration', 'sound band, sound chalu, vibration band, vibration chalu'],
-    ['Greeting aur din/raat', 'greeting band, bottom bar greeting, neon greeting, chat greeting, flip greeting, banner greeting, spoken greeting chalu, day night theme chalu, theme menu band'],
-    ['Music', 'music chalu, music band, agla gaana, pichla gaana, sitar bajao, tabla bajao, veena bajao, jaltarang bajao, music auto, volume badhao, volume kam']
+    ['Greeting aur din/raat', 'greeting band, bottom bar greeting, spoken greeting chalu, day night theme chalu, theme menu band'],
+    ['Music', 'music chalu, music band, agla gaana, pichla gaana, sitar bajao, tabla bajao, music auto, volume badhao, volume kam']
   ];
 
   function match(table, alts) {
@@ -1313,8 +1315,7 @@ const GATE = (() => {
     blizzard: 10, blizard: 10, blizad: 10, blizzad: 10, diya: 11, diye: 11, deeya: 11, dia: 11, deepak: 11,
     patakhe: 12, patake: 12, patakha: 12, pataka: 12, pathake: 12, fireworks: 12, firework: 12, aatishbazi: 12, atishbazi: 12, holi: 13, holy: 13, gulal: 13, gulaal: 13 };
   // theme ke naam ke aur roop
-  const TALT = { crystal: '(?:crystal|cristal|kristal|crystel|christal)', candy: '(?:candy|kandy|candi|kendi)', neon: '(?:neon|niyon|nion|neyon|new on)', maharaja: '(?:maharaja|maharaj|maharaaja|mahraja|maha raja)',
-    lava: '(?:lava|laava|lawa)', mint: '(?:mint|meent)', galaxy: '(?:galaxy|gelexy|galexy|gailaxy)' };
+  const TALT = { crystal: '(?:crystal|cristal|kristal|crystel|christal)', candy: '(?:candy|kandy|candi|kendi)', neon: '(?:neon|niyon|nion|neyon|new on)', maharaja: '(?:maharaja|maharaj|maharaaja|mahraja|maha raja)' };
 
   /* ══ theme-addon ki nayi setting bolkar: font, size, animation, card, sound, vibration, greeting, din/raat ══
      Poora vaakya samajh aaye tabhi chalta hai; ek bhi anjaan shabd ho to purane command / search waise hi. */
@@ -1348,11 +1349,6 @@ const GATE = (() => {
     ['v_rocket', 'rocket|roket|raket'], ['v_random', 'random|randam|रैंडम'],
     ['v_rounded', 'rounded|round|raund|gol|गोल'], ['v_sharp', 'sharp|shaarp|शार्प'], ['v_compact', 'compact|kompact|कॉम्पैक्ट'], ['v_spacious', 'spacious|spesious|spacius'],
     ['v_party', 'party|parti|पार्टी'], ['v_typing', 'typing|taiping|टाइपिंग'],
-    // naye animation, card aur greeting (v_flip3d, v_flip se pehle rahe)
-    ['v_trophy', 'trophy|trofi|ट्रॉफी'], ['v_hearts', 'hearts|heart|dil'], ['v_fireworks', 'fireworks|firework|patakhe|patake'],
-    ['v_flip3d', '3d flip|3 d flip|three d flip'], ['v_flip', 'flip|filip'],
-    ['v_glow', 'glow|glo'], ['v_stripe', 'side stripe|side strip|stripe|strip'], ['v_double', 'double line|double|dabal line|dabal'],
-    ['v_neon', 'neon sign|neon|niyon'], ['v_chat', 'chat bubble|chat babal|chat'], ['v_banner', 'top banner|banner|benar'],
     // faltu shabd
     ['', 'please|plz|zara|jara|bhai|karo|kar|kr|kardo|karde|do|de|dena|ko|ka|ki|wala|wali|set|apply|mode|the|करो|कर|दो|दे|को|का|की|वाला|वाली']
   ].map(([t, re]) => [t, new RegExp('(^| )(?:' + re + ')(?= |$)', 'g')]);
@@ -1361,9 +1357,9 @@ const GATE = (() => {
   const SET_K = {
     t_font: ['font', 'v_default v_poppins v_nunito v_roboto v_baloo v_quicksand v_merri v_oswald v_ubuntu v_kalam v_comfortaa v_hind'],
     t_size: ['size', 'v_small v_normal v_large v_xl'],
-    t_anim: ['anim', 'v_off v_tick v_confetti v_stamp v_ripple v_rocket v_random v_thumb v_trophy v_hearts v_fireworks v_flip'],
-    t_card: ['card', 'v_default v_rounded v_sharp v_compact v_spacious v_glow v_stripe v_double'],
-    t_greet: ['greet', 'v_off v_pill v_bigcard v_side v_party v_typing v_random v_bottom v_neon v_chat v_flip3d v_banner'],
+    t_anim: ['anim', 'v_off v_tick v_confetti v_stamp v_ripple v_rocket v_random v_thumb'],
+    t_card: ['card', 'v_default v_rounded v_sharp v_compact v_spacious'],
+    t_greet: ['greet', 'v_off v_pill v_bigcard v_side v_party v_typing v_random v_bottom'],
     t_snd: ['snd', 'v_off v_on'], t_vib: ['vib', 'v_off v_on'], t_say: ['say', 'v_off v_on'], t_dn: ['dn', 'v_off v_on']
   };
   const SET_NAME = { font: 'Font', size: 'Font size', anim: 'Save animation', card: 'Card style', greet: 'Greeting', snd: 'Button sound', vib: 'Vibration', say: 'Spoken greeting', dn: 'Auto day night' };
@@ -1389,8 +1385,6 @@ const GATE = (() => {
       return true;
     }
     if (t === 't_font' && /^v_(up|down|small|normal|large|xl)$/.test(v)) t = 't_size';   // "font bada karo"
-    if (t === 't_greet' && v === 'v_flip') v = 'v_flip3d';
-    if (t === 't_anim' && v === 'v_flip3d') v = 'v_flip';
     const [key, list] = SET_K[t], values = list.split(' ');
     const step = /^v_(next|prev|up|down)$/.test(v);
     if (step && (values.length === 2 || (/up|down/.test(v) && key !== 'size'))) return false;
@@ -1447,7 +1441,7 @@ const GATE = (() => {
     // theme
     if (any(either(CHG, TH))) { themeDo(p => 'Theme ' + nextOf(p, 'i')); return true; }
     if (any(either('(?:auto|oto)', TH))) { themeDo(p => (press(p, '[data-m="1"]') ? 'Theme auto' : '')); return true; }
-    const NAMES_T = 'ocean emerald sunset royal rose teal midnight gold coffee slate forest aurora lavender coral indigo wine crystal candy neon maharaja kaanch lava mint galaxy'.split(' ');
+    const NAMES_T = 'ocean emerald sunset royal rose teal midnight gold coffee slate forest aurora lavender coral indigo wine crystal candy neon maharaja kaanch'.split(' ');
     const k = NAMES_T.findIndex(n => anyName(either(TALT[n] || n, TH)));
     if (k >= 0) { themeDo(p => (press(p, '[data-i="' + k + '"]') ? 'Theme ' + NAMES_T[k] : '')); return true; }
     if (any(new RegExp('^(?:(?:open|show|dikhao) )?(?:theme|themes|theam|theem|effect|effects)(?: (?:kholo|open|dikhao|setting))?$'))) {
@@ -1919,6 +1913,8 @@ const GATE = (() => {
   const seen = el => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
   // sabse upar wali khuli screen
   function topLayer() {
+    if ($id('zcAsk')) return $id('zcAsk');
+    if ($id('zcModal')) return $id('zcModal');
     if (isOpen('phSheet')) return $id('phSheet');
     const pr = $id('prmList');
     if (seen(pr)) return pr.parentElement;
@@ -2553,8 +2549,8 @@ const GATE = (() => {
   const setLearn = on => { try { localStorage.setItem(LOFF, on ? '0' : '1'); } catch (e) { say('Setting save nahi hui'); } };
   const LEARN_RE = /^(?:(?:ab|ye|yeh|isko|ise|esko|naya|new|mic|command) )*(?:s(?:i|ee|hi|hee)(?:k|kh|c|ch|q)(?:h)?(?:o|oo|ao|na|lo|le|lena)?|सीखो|सीख|सिखो|सिख|l(?:e|ea|a|u|i)rn(?:ing)?)(?: ?(?:lo|le|lena|ja|jao|karo|mode|mod|more|mood|on|chalu|kholo|ले|लो|जाओ|मोड))*$/;
   const FORGET_RE = /^(?:(?:ye|yeh|isko|ise) )?(?:bhool|bhul|bool|bul) (?:jao|ja|jaao|jav)$|^forget (?:it|this|last)$/;
-  const ctxNow = () => isOpen('phSheet') ? 'form' : isOpen('gpOv', 'show') ? 'gate' : isOpen('mpBack') ? 'map' : isOpen('notifPanel') ? 'notif' : 'main';
-  const CTX = { form: 'Stock form', gate: 'Gate Pass', map: 'Map', notif: 'Notification', main: 'Main screen' };
+  const ctxNow = () => isOpen('phSheet') ? 'form' : isOpen('gpOv', 'show') ? 'gate' : isOpen('mpBack') ? 'map' : document.getElementById('zcModal') ? 'zcap' : isOpen('notifPanel') ? 'notif' : 'main';
+  const CTX = { zcap: 'ZCAP List', form: 'Stock form', gate: 'Gate Pass', map: 'Map', notif: 'Notification', main: 'Main screen' };
   let lastSaid = null;
 
   /* ══ record: "sikho" → haath se kaam karo → "itna hi / yaad rakhna" → command form ══ */
@@ -2651,7 +2647,7 @@ const GATE = (() => {
     return 'body>' + parts.join('>');
   }
   function record(e) {
-    if (!recSteps || !e.isTrusted || !e.target.closest || e.target.closest('#micBtn,.gp-mic,#micHelp,#micRec')) return;
+    if (!recSteps || !e.isTrusted || !e.target.closest || e.target.closest('#micBtn,#zcMic,#zcAsk,.gp-mic,#micHelp,#micRec')) return;
     let el = e.target;
     if (el.type === 'file') return;
     const field = el.matches('textarea,select,input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit])');
@@ -3604,7 +3600,166 @@ const GATE = (() => {
   }
 
   // music command (theme-addon.js ka); sikhaye hue command pehle
-  const musicCmd = alts => !!window.siMusicCmd && !cFind(alts) && alts.slice(0, 3).some(a => window.siMusicCmd(a.replace(/jal tarang/i, 'jaltarang')));
+  /* ══ ZCAP Upload tab + ZCAP List ke voice command (sikhaye hue command ko pehle mauka) ══ */
+  const ZN = { ek: 1, one: 1, do: 2, two: 2, teen: 3, three: 3, char: 4, chaar: 4, four: 4, paanch: 5, panch: 5, five: 5, chhe: 6, che: 6, six: 6, saat: 7, seven: 7, aath: 8, eight: 8, nau: 9, nine: 9, das: 10, ten: 10 };
+  const zNum = w => (w in ZN ? ZN[w] : +w);
+  const ZNUM = '(\\d{1,4}|' + Object.keys(ZN).join('|') + ')';
+  const ZV = '(?: (?:karo|kar|kardo|kar do|do|de|de do))?';
+  const ZGO = '(?: (?:pe|par|pr|me|mein))?(?: (?:jao|chalo|dikhao|dikha do|dikha|kholo|lagao|karo))?';
+  const zText = t => clean(t).replace(/\b(?:z ?cap|zed ?cap|jet ?cap|z ?cab|zee ?cap|j ?cap)\b/g, 'zcap').replace(/\b(?:please|zara|jara)\b ?/g, '').trim();
+  const zRe = s => new RegExp('^(?:' + s + ')$');
+  const zPaneOn = () => ctxNow() === 'main' && !!document.querySelector('#stx.open [data-ox="zcap"]:not([hidden])');
+  function zPane() {
+    const x = document.getElementById('stx');
+    if (!x) { say('Pehle item search karo'); return false; }
+    if (!x.classList.contains('open')) stkTog();
+    return true;
+  }
+  function zFind(v) {
+    const box = document.querySelector('#zcModal .zc-find');
+    if (!box) return;
+    box.value = v; box.dispatchEvent(new Event('input', { bubbles: true }));
+    say(v ? 'ZCAP search: ' + v + ' (' + zcShown().length + ')' : 'Search saaf');
+  }
+  /* number bola ho to wo card, warna select kiya hua ya akela card */
+  function zRow(n) {
+    const rows = zcShown();
+    const r = n ? rows[zNum(n) - 1] : zc.sel.size === 1 ? rows.find(x => zc.sel.has(x.id)) : rows.length === 1 ? rows[0] : null;
+    if (!r) say(n ? 'Us number par koi item nahi' : 'Kaunsa item? Jaise "2 number delete" bolo');
+    return r;
+  }
+  function zOne(t) {
+    let m;
+    const modal = !!document.getElementById('zcModal'), pane = !modal && zPaneOn(), on = modal || pane;
+    const is = s => (m = t.match(zRe(s)));
+    if (is('(?:others?|adars?)(?: section)?' + ZGO)) { if (modal) zcClose(); zPane(); return true; }
+    if (is('zcap(?: upload| section| tab)?' + ZGO)) { if (modal) zcClose(); if (zPane()) oxSet('zcap'); return true; }
+    if (is('zcap(?: upload)?(?: pending)? list' + ZGO) || (pane && is('(?:pending )?list' + ZGO))) { zcOpen(); return true; }
+    if (is('zcap(?: list)?(?: me| mein)? (?:search|dhundo|dhundho) (.+)') || is('zcap(?: list)?(?: me| mein)? (.+) (?:search|dhundo|dhundho)' + ZV)) { if (!modal) zcOpen(); zFind(m[1]); return true; }
+    if (!on) return false;
+    if (is('(received|receive|recieve|recive|rece|issue|issued|all)(?: (?:pe|par|me|mein))?(?: (?:jao|chalo|dikhao|karo|lagao|wala|wale))?')) {
+      const v = m[1][0] === 'i' ? 'I' : m[1] === 'all' ? 'A' : 'R';
+      if (modal) zcSet('view', v); else if (v !== 'A') zcSet('type', v);
+      return true;
+    }
+    if (is('(pending|mailed|uploaded)(?: (?:list|tab|wala|wale))?(?: (?:pe|par|me|mein))?(?: (?:jao|chalo|dikhao|dikha do|kholo))?')) {
+      if (!modal) zcOpen();
+      zcSet('tab', { p: 'P', m: 'M', u: 'U' }[m[1][0]]);
+      return true;
+    }
+    if (pane) {
+      if (is('(?:tag|shift|tag shift)' + ZGO)) { oxSet('tag'); return true; }
+      if (is('(?:qty|quantity) ' + ZNUM + '(?: set)?' + ZV) || is(ZNUM + ' (?:set|qty|quantity)' + ZV)) { zc.qty = zNum(m[1]) || 1; zcRefresh(); say('Qty ' + zc.qty); return true; }
+      if (is('(?:plus|badhao|qty badhao)')) { zcStep(1); return true; }
+      if (is('(?:minus|ghatao|qty kam karo)')) { zcStep(-1); return true; }
+      if (is('(?:add(?: (?:to|in|into|2))?(?: zcap)?(?: list)?|list (?:me|mein) (?:add|dalo|daalo|jodo))' + ZV)) { zcAdd(); return true; }
+      if (is('(?:location|loc) ?n? ?(?:0 ?){0,3}([147])(?: set)?' + ZV)) { zc.sloc = 'N00' + m[1]; zcRefresh(); say('Location ' + zc.sloc); return true; }
+      if (is('(?:val|value|wal|wall)(?: type)? (ref|new|spl|special|def|defective)' + ZV)) { zc.val = { special: 'SPL', defective: 'DEF' }[m[1]] || m[1].toUpperCase(); zcRefresh(); say('Val type ' + zc.val); return true; }
+      if (is('remark (.+)')) { zc.rem = m[1].toUpperCase().slice(0, 40); zcRefresh(); return true; }
+      return false;
+    }
+    /* yahan se sirf ZCAP List khuli ho tab */
+    if (is('(?:(?:zcap )?(?:list )?(?:band|close)' + ZV + '|wapas(?: jao)?|back)')) { zcClose(); return true; }
+    if (is('(?:search )?(?:clear|saaf|hatao|hata do)' + ZV) && (t.startsWith('search') || !t.startsWith('hata'))) { zFind(''); return true; }
+    if (is('(?:sab|all|saare|sare) (?:select|tick|chuno)' + ZV)) { zcShown().forEach(r => zc.sel.add(r.id)); zcList(); return true; }
+    if (is('(?:sab )?(?:unselect|untick)' + ZV + '|select hatao')) { zc.sel.clear(); zcList(); return true; }
+    const nth = '(?:(?:number )?' + ZNUM + '(?: number)?(?: (?:wala|wale|wali))? )?';
+    if (is(nth + '(?:select|tick|chuno)' + ZV)) { const r = zRow(m[1]); if (r) zcTog(r.id); return true; }
+    if (is(nth + '(?:delete|remove|hatao)' + ZV) || is('(?:delete|remove) (?:number )?' + ZNUM + ZV)) {
+      const r = zRow(m[1]);
+      if (r && r.st !== 'P') say('Delete sirf Pending me hota hai');
+      else if (r) zcDel(r.id);
+      return true;
+    }
+    if (is(nth + 'copy' + ZV) || is('(?:sap )?copy (?:number )?' + ZNUM + ZV)) {
+      const r = zRow(m[1]);
+      if (r) [...document.querySelectorAll('#zcList .zc-it')].find(e => e.dataset.id === r.id)?.querySelector('.cp')?.click();
+      return true;
+    }
+    if (is('(?:mail|email)(?: (?:bhejo|bhej do))?' + ZV)) { if (zc.tab === 'P') zcMail(); else say('Mail Pending tab se hota hai'); return true; }
+    if (is('upload' + ZV)) { if (zc.tab === 'M') zcMove('U'); else say('Upload Mailed tab se hota hai'); return true; }
+    if (is('pending (?:karo|kar do|me dalo|me daalo|me bhejo|me move karo)')) { if (zc.tab === 'M') zcMove('P'); else say('Ye Mailed tab se hota hai'); return true; }
+    if (is('(?:move|shift)' + ZV)) { if (zc.tab === 'P') zcMail(); else if (zc.tab === 'M') zcMove('U'); else say('Uploaded ke aage move nahi hota'); return true; }
+    if (is('(?:excel|download)(?: download)?' + ZV)) { zcDownload(); return true; }
+    if (is('status(?: (on|off|chalu|band))?' + ZV)) {
+      const b = document.querySelector('#zcModal .zc-ws button');
+      if (!m[1] || /^(?:on|chalu)$/.test(m[1]) !== zc.withStatus) b.click();
+      return true;
+    }
+    if (is('(?:search|dhundo|dhundho|find|khojo|date) (.+?)' + ZV) || is('(.+?) (?:search|dhundo|dhundho|find|khojo|dikhao)' + ZV)) {
+      zFind(m[1].replace(/^date /, '').replace(/ (?:wala|wale|ka|ki)$/, '').replace(/^(\d\d?) (\d\d?)$/, '$1-$2'));
+      return true;
+    }
+    return false;
+  }
+  function zcTalk(alts) {
+    if (typeof zc === 'undefined' || $id('micHelp')) return false;
+    /* "mic band kar": list me search na bane, mic band ho */
+    if ($id('zcModal') && MICOFF.test(clean(alts[0]))) { stopMain(); say('Mic band'); return true; }
+    const list = alts.slice(0, 5).map(zText);
+    /* "delete / move" ke baad haan ya nahi */
+    const ask = $id('zcAsk');
+    if (ask) {
+      if (/^(?:yes|haan|ha|han|ok|okay|confirm|kar do|haan karo|delete karo|move karo)$/.test(list[0])) {
+        const b = ask.querySelector('.yes');
+        /* share sheet sirf ungli ke tap se khulti hai */
+        if (navigator.share && b.textContent.trim() === 'Mail') point(b); else b.click();
+      } else if (/^(?:no|nahi|nahin|na|cancel|rehne do|mat karo)$/.test(list[0])) ask.querySelector('.no').click();
+      else say('"haan" ya "nahi" bolo');
+      return true;
+    }
+    const modal = !!$id('zcModal'), mine = cFind(alts);
+    if (mine && (modal || zPaneOn())) { if (!taught) { cRun(mine); return true; } }
+    if (mine) return false;
+    if (list.some(zOne)) return true;
+    if (!modal || match(MAIN, alts) || match(UI, alts) || STOP.test(list[0])) return false;
+    zFind(list[0]);   // list khuli ho to jo bole wahi list me search, peeche wale main search me nahi
+    return true;
+  }
+  let zcOwn = false;   // ZCAP ke button se chalu hua mic, list band hote hi band
+  const micLive = () => !!$id('micBtn')?.classList.contains('live');
+  window.zcMic = () => {
+    if (micLive()) { zcOwn = false; return stopMain(); }
+    if (!SR) return toast('Is browser me voice search nahi chalta, Chrome me kholo');
+    zcOwn = true;
+    stopMain.start();
+  };
+  // gate pass jaisa: search box chhua ya usme type kiya to mic band
+  ['pointerdown', 'keydown', 'input'].forEach(ev => document.addEventListener(ev, e => {
+    if (e.isTrusted && !recSteps && e.target.matches?.('#zcModal .zc-find')) stopMain();
+  }, true));
+  // "Sun raha hoon" aur bole ja rahe shabd ZCAP search box me bhi dikhen
+  function zcPaint() {
+    const inp = document.querySelector('#zcModal .zc-find');
+    if (!inp) {
+      if (zcOwn) { zcOwn = false; stopMain(); }
+      return;
+    }
+    let btn = $id('zcMic');
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'zcMic';
+      btn.setAttribute('aria-label', 'Speak to search');
+      btn.innerHTML = MIC;
+      btn.addEventListener('click', window.zcMic);
+      inp.parentNode.appendChild(btn);
+    }
+    btn.classList.toggle('live', micLive());
+    if (!inp.dataset.hint) inp.dataset.hint = inp.placeholder;
+    const main = $id('searchBox');
+    const text = micLive() && main ? main.placeholder : inp.dataset.hint;
+    if (inp.placeholder !== text) inp.placeholder = text;
+  }
+  const zcWatch = new MutationObserver(zcPaint);
+  zcWatch.observe(document.body, { childList: true });
+  [['micBtn', 'class'], ['searchBox', 'placeholder']].forEach(([id, a]) => {
+    const el = $id(id);
+    if (el) zcWatch.observe(el, { attributes: true, attributeFilter: [a] });
+  });
+  zcPaint();
+
+  const musicCmd = alts => !!window.siMusicCmd && !cFind(alts) && alts.slice(0, 3).some(a => window.siMusicCmd(a));
 
   // ek search box par mic lagao; showList batata hai ki number wali list kahan dikhani hai
   function addMic(box, scan, showList, setup) {
@@ -3650,6 +3805,7 @@ const GATE = (() => {
       if (GATE.hear(alts)) return;
       if (learnHear(alts, stop)) return;
       if (musicCmd(alts)) return;
+      if (zcTalk(alts)) return;
       if (quickSave(alts)) return;
       if (locTalk(alts)) return;
       if (binTalk(alts)) return;
