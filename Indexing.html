@@ -12313,7 +12313,7 @@ async function zcAdd() {
   if (zc.key !== key) { zc.key = key; zc.cid = Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
   showToast('Saving…');
   if (!await zcApi('zcapAdd', Object.assign({ id: zc.cid }, data))) return;
-  zc.key = ''; zc.qty = 1; zc.rem = ''; zcRefresh(); showToast('Saved to ZCAP list');
+  zc.key = ''; zc.qty = 1; zc.rem = ''; zcRefresh(); showToast('Saved to ZCAP list', 'green');
 }
 /* same place and size as the notification panel */
 function zcPlace() {
@@ -12579,6 +12579,7 @@ async function zcMail() {
     finally { zc.sending = false; }
   }
   zc.tab = 'P'; zcMove('M', rows);
+  if (on.checked) showToast('Mail sent, list updated', 'green');
 }
 async function zcDel(id) {
   const r = zc.rows.find(x => x.id === id);
