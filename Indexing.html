@@ -6891,6 +6891,7 @@ function toggleUF() {
 locRemember(loc);
   btn.disabled = true;
   btn.textContent = '⏳ Saving...';
+  const snap = locSnap([currentItem], loc, [loc, oldLoc]);
   currentItem.location = loc;
   pendingUpdates[sn] = { location: loc, ts: Date.now() };
   addBinPending(loc, 'Item added here');
@@ -6907,9 +6908,10 @@ locRemember(loc);
   }
   showToast("Saved! Syncing…", "green");
 
-  fetch(`${API}?action=update&sn=${sn}&location=${encodeURIComponent(loc)}&update_by=${encodeURIComponent(userName)}`)
+  const sent = fetch(`${API}?action=update&sn=${sn}&location=${encodeURIComponent(loc)}&update_by=${encodeURIComponent(userName)}`)
     .then(() => {showToast("Server sync done ✓", "green");})
     .catch(() => showToast("Server sync failed", "red"));
+  if (String(oldLoc || '').trim().toUpperCase() !== loc) locUndo('Location ' + loc, snap, sent);
 
       setTimeout(() => {if (btn) {btn.disabled = false; btn.textContent = 'Updated ✓';} }, 600);
     }
@@ -8798,6 +8800,8 @@ function build() {
     if (!guard('phys')) return;
     const ts = Date.now(), d = dr[lmLoc] || {};
     let saved = 0;
+    const undo = [];
+    const recs = sn => phRecs(sn).map(p => ({ ...p }));
     rowsOf().forEach(it => {
       if (d[it.sn] === undefined) return;
       const b = baseOf(it), val = +d[it.sn];
@@ -8805,6 +8809,7 @@ function build() {
       const had = phEntry(it.sn);
       if (val === b.sys) {
         if (!had) return;
+        undo.push({ sn: it.sn, old: recs(it.sn), id: null });
         phDropItem(it.sn, ts);
         saved++;
         return;
@@ -8812,6 +8817,7 @@ function build() {
       const sap = String(it.sap).trim();
       const id = ts + saved;
       const item = { id, sn: it.sn, sap, name: it.name, loc: it.location || 'No Loc', sys: b.sys, phys: val, ts, remark: had ? (had.remark || '') : '' };
+      undo.push({ sn: it.sn, old: recs(it.sn), id });
       phDropItem(it.sn, ts);
       physList.unshift(item);
       physOps[id] = { type: 'set', ts, item };
@@ -8824,6 +8830,7 @@ function build() {
     closeLocModal();
     dot();
     showToast(saved ? 'Saved ✓ ' + saved + ' item(s) sent to Physical tab' : 'No differences found', saved ? 'green' : 'amber');
+    if (undo.length) ccUndo(undo);
   }
 
   function positionLocModal() {
@@ -9581,12 +9588,15 @@ function lcDo(gi) {
   if (!guard('loc')) return;
   const { fin, todo } = lcTodo(gi);
   if (!fin || !todo.length) return;
+  const snap = locSnap(todo, fin, [fin, ...lcCur[gi].vars.map(v => v[0])]);
   todo.forEach(it => {
     const sn = it.sn;
     it.location = fin;
     pendingUpdates[sn] = { location: fin, ts: Date.now() + 600000 };
     lcQ = lcQ.then(() => {
-      if (pendingUpdates[sn]) pendingUpdates[sn].ts = Date.now();
+      const pend = pendingUpdates[sn];
+      if (pend && pend.location !== fin) return;   // undo ya naya badlav aa gaya
+      if (pend) pend.ts = Date.now();
       return fetch(`${API}?action=update&sn=${sn}&location=${encodeURIComponent(fin)}&update_by=${encodeURIComponent(userName)}`).catch(() => {});
     });
   });
@@ -9606,6 +9616,7 @@ function lcDo(gi) {
   if (currentItem && !skE('updateLocation')) renderItem();
   showToast(todo.length + ' items moved to ' + fin + ' · syncing', 'green');
   lcRender(); lcBadge();
+  locUndo('Merged ' + todo.length + ' → ' + fin, snap);
 }
 
 document.body.insertAdjacentHTML('beforeend',
@@ -9718,12 +9729,15 @@ function mvDo() {
   if (!from || !to || from === to || !todo.length) return;
   const all = todo.length === total;
   let failed = 0;
+  const snap = locSnap(todo, to, [from, to]);
   todo.forEach(it => {
     const sn = it.sn;
     it.location = to;
     pendingUpdates[sn] = { location: to, ts: Date.now() + 600000 };
     lcQ = lcQ.then(() => {
-      if (pendingUpdates[sn]) pendingUpdates[sn].ts = Date.now();
+      const pend = pendingUpdates[sn];
+      if (pend && pend.location !== to) return;   // undo ya naya badlav aa gaya
+      if (pend) pend.ts = Date.now();
       return fetch(`${API}?action=update&sn=${sn}&location=${encodeURIComponent(to)}&update_by=${encodeURIComponent(userName)}`).catch(() => { failed++; });
     });
   });
@@ -9745,6 +9759,7 @@ function mvDo() {
   mvReset();
   if (!all) mvFrom = from;
   lcRender(); lcBadge();
+  locUndo('Moved ' + todo.length + ' → ' + to, snap);
 }
 
 const _cs2 = window.closeScanner;
@@ -11330,7 +11345,8 @@ wrapUndo('clrPhys', 'phys', id => { const p = physList.find(x => String(x.id) ==
 wrapUndo('clrAllPhys', 'phys', () => { if (!physList.length) return null; const s = physList.slice(); return ['Cleared all ' + s.length, () => phRestore(s)]; });
 
 // ── Bins ──
-wrapUndo('markBinDone', 'binprint', loc => { const p = binPending.find(x => x.loc === loc); return p && ['Bin ' + loc, () => binRestore([{ ...p }])]; }, 700);
+let binBatch = false;   // Print All ke time har bin ka alag chip nahi
+wrapUndo('markBinDone', 'binprint', loc => { if (binBatch) return null; const p = binPending.find(x => x.loc === loc); return p && ['Bin ' + loc, () => binRestore([{ ...p }])]; }, 700);
 wrapUndo('clearPrintedBins', 'binprint', () => { const s = binPending.filter(p => p.printed).map(p => ({ ...p })); return s.length && ['Cleared ' + s.length + ' bins', () => binRestore(s)]; }, 700);
 
 // ── Sticker ──
@@ -11347,6 +11363,89 @@ wrapUndo('removeAlertLevels', 'alert', () => {
   const sap = String(currentItem.sap).trim(), lv = levelsMap[sap];
   return lv && ['Alert removed', () => { pushLevels(sap, { ...lv, ts: Date.now() }); afterLevelsChange(); }];
 });
+
+// ── Print All ke baad "Printed ho gaya": saare bins ka ek hi Undo ──
+const _bpMarkDone = window.bpMarkDone;
+window.bpMarkDone = function () {
+  const locs = bpAllMode ? bpAllLocs.slice() : [bpLoc];
+  const snap = can('binprint') ? binPending.filter(p => locs.includes(p.loc)).map(p => ({ ...p })) : [];
+  binBatch = true;
+  try { _bpMarkDone.apply(this, arguments); } finally { binBatch = false; }
+  if (snap.length) setTimeout(() => undoChip(snap.length === 1 ? 'Bin ' + snap[0].loc : 'Cleared ' + snap.length + ' bins', () => binRestore(snap)), 700);
+};
+
+// ── Location badlav (Update / Move / Merge) ──
+// badalne se PEHLE: purani location aur bin list ki haalat yaad rakho
+function locSnap(items, to, binLocs) {
+  const locs = [...new Set(binLocs.map(l => String(l || '').trim().toUpperCase()).filter(Boolean))];
+  return {
+    to,
+    rows: items.map(i => ({ sn: i.sn, old: String(i.location || '') })),
+    bins: locs.map(loc => { const p = binPending.find(x => x.loc === loc); return { loc, prev: p ? { ...p } : null }; })
+  };
+}
+// badalne ke BAAD: Undo chip. after = pehli server call, undo uske baad hi jayega
+function locUndo(label, s, after) {
+  const up = v => String(v || '').trim().toUpperCase();
+  const stamp = loc => { const p = binPending.find(x => x.loc === loc); return p ? Number(p.ts) : 0; };
+  s.bins.forEach(b => b.after = stamp(b.loc));
+  undoChip(label, () => {
+    // jis item ki location iske baad phir badal gayi, use mat chhedo
+    const rows = s.rows.filter(r => {
+      const it = itemMaster.find(i => i.sn === r.sn);
+      return it && up(pendingUpdates[r.sn] ? pendingUpdates[r.sn].location : it.location) === up(s.to);
+    });
+    if (!rows.length) throw new Error('changed');
+    rows.forEach(r => {
+      itemMaster.find(i => i.sn === r.sn).location = r.old;
+      if (currentItem && currentItem.sn === r.sn) currentItem.location = r.old;
+      pendingUpdates[r.sn] = { location: r.old, ts: Date.now() + 600000 };
+      lcQ = lcQ.then(() => after).then(() => {
+        const pend = pendingUpdates[r.sn];
+        if (pend && pend.location !== r.old) return;
+        if (pend) pend.ts = Date.now();
+        return fetch(`${API}?action=update&sn=${r.sn}&location=${encodeURIComponent(r.old)}&update_by=${encodeURIComponent(userName)}`)
+          .catch(() => showToast('Undo server sync failed', 'red'));
+      });
+    });
+    s.bins.forEach(b => {
+      if (stamp(b.loc) !== b.after) return;   // bin list baad me badli ja chuki hai
+      if (b.prev) binRestore([b.prev]);
+      else if (b.after) {
+        binOps[b.loc] = { type: 'remove', ts: Date.now() };
+        binSend({ action: 'removeBin', loc: b.loc });
+        binPending = binPending.filter(p => p.loc !== b.loc);
+        saveBinPendingStorage();
+      }
+    });
+    lcCacheSig = '';
+    logAct('i_loc', 'Location undo', s.to + ' · ' + rows.length + ' items');
+    renderStats(); renderTabBadges(); lcBadge();
+    if (notifOpen) renderActiveNotifTab();
+    if (skE('lcBack').classList.contains('open')) lcRender();
+    if (currentItem && !addItemMode && rows.some(r => r.sn === currentItem.sn)) { renderItem(); renderAI(); }
+  });
+}
+
+// ── Cycle count save ──
+function ccUndo(list) {
+  undoChip('Cycle count (' + list.length + ')', () => {
+    const ts = Date.now(), back = [];
+    let done = 0;
+    list.forEach(u => {
+      if (u.id !== null) {
+        if (!physList.some(p => String(p.id) === String(u.id))) return;   // naya record pehle hi hata diya gaya
+        physOps[u.id] = { type: 'remove', ts };
+        binSend({ action: 'removePhys', id: u.id });
+        physList = physList.filter(p => String(p.id) !== String(u.id));
+      } else if (phRecs(u.sn).length) return;
+      back.push(...u.old);
+      done++;
+    });
+    if (!done) throw new Error('changed');
+    phRestore(back);
+  });
+}
 
 renderStats();
 if (currentItem && !addItemMode) renderItem();
@@ -12313,7 +12412,7 @@ async function zcAdd() {
   if (zc.key !== key) { zc.key = key; zc.cid = Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
   showToast('Saving…');
   if (!await zcApi('zcapAdd', Object.assign({ id: zc.cid }, data))) return;
-  zc.key = ''; zc.qty = 1; zc.rem = ''; zcRefresh(); showToast('Saved to ZCAP list', 'green');
+  zc.key = ''; zc.qty = 1; zc.rem = ''; zcRefresh(); showToast('Saved to ZCAP list');
 }
 /* same place and size as the notification panel */
 function zcPlace() {
@@ -12483,6 +12582,7 @@ async function zcMove(to, list) {
     const put = st => zc.rows.forEach(r => { if (ids.includes(r.id)) r.st = st; });
     ids.forEach(id => { zc.pend.set(id, job); zc.fresh.add(id); });
     put(to); zcSet('tab', to); zcRefresh();
+    if (to === 'U') undoChip(ids.length + ' → Uploaded', () => zcUnupload(ids));
     zc.queue = zc.queue.then(async () => {
       while (zc.busy) await new Promise(ok => setTimeout(ok, 150));
       const ok = await zcApi('zcapStatus', { ids, from: names[from], to: names[to] });
@@ -12579,26 +12679,67 @@ async function zcMail() {
     finally { zc.sending = false; }
   }
   zc.tab = 'P'; zcMove('M', rows);
-  if (on.checked) showToast('Mail sent, list updated', 'green');
 }
+/* delete server pe tab jata hai jab Undo ka time nikal jaye */
+const zcWait = new Set();
 async function zcDel(id) {
   const r = zc.rows.find(x => x.id === id);
   if (!r || zc.moving || !await zcAsk('🗑️', 'Delete this entry?', `${r.name} · qty ${r.qty}`, 'Delete', true)) return;
   zc.moving = true;
   slideOut([...document.querySelectorAll('#zcList .zc-it')].filter(e => e.dataset.id === id), () => {
     zc.moving = false;
-    /* card turant hatao, server pe delete peeche hota rahega */
-    const job = { del: true };
+    /* card turant hatao */
+    const job = { del: true, id }, at = zc.rows.findIndex(x => x.id === id), row = zc.rows[at] || r;
     zc.pend.set(id, job);
     zc.rows = zc.rows.filter(x => x.id !== id); zcList(); zcRefresh();
-    zc.queue = zc.queue.then(async () => {
-      while (zc.busy) await new Promise(ok => setTimeout(ok, 150));
-      const ok = await zcApi('zcapDel', { id });
+    const send = () => {
+      if (!zcWait.delete(job)) return;
+      clearTimeout(job.t);
+      zc.queue = zc.queue.then(async () => {
+        while (zc.busy) await new Promise(ok => setTimeout(ok, 150));
+        const ok = await zcApi('zcapDel', { id });
+        zc.pend.delete(id);
+        if (ok && !zc.rows.some(x => x.id === id)) return showToast('Deleted');
+        if (!ok) { zc.rows.push(row); zcList(); await zcApi('zcapList'); }
+        zcRefresh(); showToast('Delete nahi hua, dobara try karein');
+      });
+    };
+    zcWait.add(job);
+    job.t = setTimeout(send, UNDO_MS + 600);
+    undoChip(String(row.name).slice(0, 22), () => {
+      if (!zcWait.delete(job)) throw new Error('sent');
+      clearTimeout(job.t);
       zc.pend.delete(id);
-      if (ok && !zc.rows.some(x => x.id === id)) return showToast('Deleted');
-      if (!ok) { zc.rows.push(r); zcList(); await zcApi('zcapList'); }
-      zcRefresh(); showToast('Delete nahi hua, dobara try karein');
+      if (!zc.rows.some(x => x.id === id)) zc.rows.splice(at < 0 ? zc.rows.length : Math.min(at, zc.rows.length), 0, row);
+      zc.fresh.add(id);
+      zcList(); zcRefresh();
     });
+  });
+}
+/* 10 sec se pehle page band / logout ho to delete abhi bhej do */
+window.addEventListener('pagehide', () => {
+  zcWait.forEach(job => {
+    clearTimeout(job.t);
+    fetch(LOGIN_API, { method: 'POST', keepalive: true, body: JSON.stringify({ action: 'zcapDel', u: userName, id: job.id }) }).catch(() => {});
+  });
+  zcWait.clear();
+});
+/* Uploaded se wapas Mailed */
+function zcUnupload(ids) {
+  const back = zc.rows.filter(r => ids.includes(r.id) && r.st === 'U').map(r => r.id);
+  if (!back.length) throw new Error('changed');
+  const job = { to: 'M' };
+  const put = st => zc.rows.forEach(r => { if (back.includes(r.id)) r.st = st; });
+  back.forEach(id => { zc.pend.set(id, job); zc.fresh.add(id); });
+  put('M'); zcSet('tab', 'M'); zcRefresh();
+  zc.queue = zc.queue.then(async () => {
+    while (zc.busy) await new Promise(ok => setTimeout(ok, 150));
+    const ok = await zcApi('zcapStatus', { ids: back, from: 'Uploaded', to: 'Mailed' });
+    back.forEach(id => { if (zc.pend.get(id) === job) zc.pend.delete(id); });
+    if (ok) return;
+    put('U'); zcSet('tab', 'U'); zcRefresh();
+    showToast('Undo save nahi hua, dobara try karein');
+    await zcApi('zcapList'); zcRefresh();
   });
 }
 </script>
