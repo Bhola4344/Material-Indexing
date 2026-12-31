@@ -129,7 +129,7 @@ const GATE = (() => {
   const up = v => String(v || '').trim().toUpperCase();
   const itemBy = sn => itemMaster.find(i => String(i.sn) === String(sn));
 
-  function remember(label, restore) {
+  function remember(label, restore, chip = true) {
     const rec = { at: Date.now(), done: false };
     rec.run = () => {
       if (rec.done) return false;
@@ -140,7 +140,7 @@ const GATE = (() => {
     };
     saves.push(rec);
     if (saves.length > 20) saves.shift();
-    if (typeof undoChip === 'function') undoChip(label, () => { if (!rec.run()) throw new Error('changed'); });
+    if (chip && typeof undoChip === 'function') undoChip(label, () => { if (!rec.run()) throw new Error('changed'); });
   }
 
   // nayi location ke liye jo bin list me juda, use bhi wapas lo
@@ -174,7 +174,7 @@ const GATE = (() => {
     const real = window[name];
     if (typeof real !== 'function') return;
     window[name] = function (...args) {
-      if (!byVoice()) return real.apply(this, args);
+      // haath se ho ya bolkar, har location save ka undo
       const { it, inp, row } = LOC[name](...args);
       const loc = up(inp && inp.value);
       if (!it || !loc) return real.apply(this, args);
@@ -203,16 +203,15 @@ const GATE = (() => {
         if (row) { row.loc = old; imSave(); imRender(); }
         refresh(sn);
         return true;
-      });
+      }, name !== 'updateLocation');   // item card ka Undo button app khud dikhata hai
       return out;
     };
   });
 
   const realPhys = window.savePhys;
   if (typeof realPhys === 'function') window.savePhys = function (...args) {
-    if (!byVoice()) return realPhys.apply(this, args);
     const sheetBtn = document.getElementById('phSv');
-    if (sheetBtn && sheetBtn.disabled) return say('Koi difference nahi, save karne ki zarurat nahi');
+    if (byVoice() && sheetBtn && sheetBtn.disabled) return say('Koi difference nahi, save karne ki zarurat nahi');
     const before = physList.slice(), sn = PH.sn;
     const out = realPhys.apply(this, args);
     const added = physList.find(p => !before.includes(p));
