@@ -90,7 +90,7 @@ const GATE = (() => {
 
   // true = baat jawab thi, aage mat bhejo
   function hear(alts) {
-    lastVoice = Date.now();
+    lastVoice = window.voHeardAt = Date.now();
     if (!wait) return saveOrUndo(alts) || dlPick(alts);
     const w = wait, t = norm(alts[0]);
     wait = null;
@@ -849,13 +849,13 @@ const GATE = (() => {
     else if (isOpen('bpBack')) closeBinPrint();
     else if (isOpen('lcBack')) closeLocClean();
     else if (isOpen('mpBack')) closeMap();
-    else if (isOpen('notifPanel')) closeNotif();
+    else if (isOpen('notifPanel')) window.voBall('#notifPanel .notif-close', () => closeNotif());
     else if (typeof addItemMode !== 'undefined' && addItemMode) cancelAddItem();
     else return false;
     return true;
   }
   function tab(name, sub) {
-    if (!isOpen('notifPanel')) toggleNotif();
+    if (!isOpen('notifPanel')) window.voBall('#bellBtn', () => toggleNotif());
     if (name) switchNotifTab(name);
     if (sub) stkTab(sub);
     undoStack.push(() => closeNotif());
@@ -1001,6 +1001,12 @@ const GATE = (() => {
 
   const UI = [   // ye Gate Pass me bhi chalte hain
     ['Command list', 'command dikhao|command|command list|command open|open command|dikhao command|help|help dikhao|kya bol sakta hu|kya bol sakte hai|kya kya bol sakte hai|kaise bolu|madad|command batao', () => showHelp()],
+    ['Ball dayen', 'ball right corner|go right corner|right corner|ball right|move right', () => window.voMove(['ball right'])],
+    ['Ball bayen', 'ball left corner|go left corner|left corner|ball left|move left', () => window.voMove(['ball left'])],
+    ['Ball neeche', 'ball bottom corner|bottom corner|ball niche|move down', () => window.voMove(['ball bottom'])],
+    ['Ball upar', 'ball top corner|top corner|ball upar|move up', () => window.voMove(['ball top'])],
+    ['Ball beech me', 'ball center|ball beech me|move center', () => window.voMove(['ball center'])],
+    ['Ball hatao', 'move|ball move|yahan se hato|move from here|ball hato', () => window.voMove(['ball move'])],
     ['Screen band', 'band|close|back|go back|piche|peeche|piche jao|popup band|list band|close command|band command|band karo|bahar aao|wapas jao|ise band karo|isko band karo', () => closeTop()]
   ];
   const MAIN = [
@@ -2003,7 +2009,7 @@ const GATE = (() => {
     let m = t.match(/^(?:remark|note)\s+(?:me\s+)?(?:likho\s+|likh do\s+)?(.+)$/);
     if (m) { $id('phRem').value = m[1]; say('Remark: ' + m[1]); return true; }
     if (/^(?:save|save karo|save kar do|save kardo)$/.test(t)) { savePhys(); return true; }
-    if (/^(?:band karo|close|cancel|band kar do)$/.test(t)) { closePhys(); return true; }
+    if (/^(?:band karo|close|cancel|band kar do)$/.test(t)) { window.voBall('#phSheet .ph-x', () => closePhys()); return true; }
     if (/^(?:zero|zero karo)$/.test(t)) { phSet(0); return true; }
     if (/^(?:match|match karo|system jitna)$/.test(t)) { phSet(PH.sys); return true; }
     const u = toNums(t).replace(/\bminus\s*/g, '-').replace(/\bplus\s*/g, '+')
@@ -2334,6 +2340,7 @@ const GATE = (() => {
     try {
       const mine = !taught && !gpShown() && !$id('micHelp') && (cFind(alts) || famFind(alts));
       if (mine) { cRun(mine); return true; }
+      if (!$id('micHelp') && window.voMove && window.voMove(alts)) return true;
       if (!$id('micHelp') && (brainCmd(alts) || adminCmd(alts))) return true;
       if (downloadCmd(alts)) return true;
       alts = alts.map(a => a.replace(DLRE, 'download'));   // "open dowlod" bhi chale
@@ -2995,9 +3002,9 @@ const GATE = (() => {
       };
     }
 
-    const TRY = { form: ['match', 'zero', 'save', 'close'], gate: ['close gate pass', 'undo'], map: ['band karo'],
+    const TRY = { form: ['match', 'zero', 'save', 'close'], gate: ['ball right corner', 'ball left corner', 'close gate pass', 'undo'], map: ['band karo'],
       notif: ['next tab', 'sab tick', 'band karo'],
-      main: ['stock batao', 'location batao', 'stock form kholo', 'photo', 'map', 'open notification', 'open gate pass', 'scanner kholo'] };
+      main: ['ball right corner', 'ball left corner', 'ball bottom corner', 'ball move', 'stock batao', 'location batao', 'stock form kholo', 'photo', 'map', 'open notification', 'open gate pass', 'scanner kholo'] };
     let at = 'main';
     function learnForm(l) {
       hush();
@@ -3581,11 +3588,11 @@ const GATE = (() => {
   function quickSave(alts) {
     if (!alts.some(a => SAVE_CMD.test(clean(a))) || /^(?:isko|ise) save$/.test(clean(alts[0])) || $id('micHelp') || cFind(alts)) return false;
     if (gpShown()) return false;
-    if (isOpen('phSheet')) { DRAFT.length = 0; savePhys(); return true; }
+    if (isOpen('phSheet')) { DRAFT.length = 0; window.voBall('#phSv', () => savePhys()); return true; }
     const box = $id('updateLocation');
     if (!box || !shown(box) || isOpen('notifPanel') || /Updated/.test($id('updateBtn')?.textContent || '')) return false;
     if (!box.value.trim()) say('Pehle location bolo');
-    else { DRAFT.length = 0; updateLocation(); }
+    else { DRAFT.length = 0; window.voBall('#updateBtn', () => updateLocation()); }
     return true;
   }
 
@@ -3748,7 +3755,7 @@ const GATE = (() => {
     btn.classList.toggle('live', micLive());
     if (!inp.dataset.hint) inp.dataset.hint = inp.placeholder;
     const main = $id('searchBox');
-    const text = micLive() && main ? main.placeholder : inp.dataset.hint;
+    const text = micLive() && main && !main.placeholder.startsWith('Search SAP') ? main.placeholder : inp.dataset.hint;
     if (inp.placeholder !== text) inp.placeholder = text;
   }
   const zcWatch = new MutationObserver(zcPaint);
@@ -3759,7 +3766,8 @@ const GATE = (() => {
   });
   zcPaint();
 
-  const musicCmd = alts => !!window.siMusicCmd && !cFind(alts) && alts.slice(0, 3).some(a => window.siMusicCmd(a));
+  // pehle ball ka dance, phir music ke command (sikhaye hue command sabse upar)
+  const musicCmd = alts => !cFind(alts) && (!!window.voDance?.(alts) || (!!window.siMusicCmd && alts.slice(0, 3).some(a => window.siMusicCmd(a))));
 
   // ek search box par mic lagao; showList batata hai ki number wali list kahan dikhani hai
   function addMic(box, scan, showList, setup) {
@@ -3803,6 +3811,8 @@ const GATE = (() => {
     function heard(alts) {
       activeRun = heard;
       if (GATE.hear(alts)) return;
+      const fm = window.voFollow && window.voFollow(alts);
+      if (fm) { voice(fm); return; }
       if (learnHear(alts, stop)) return;
       if (musicCmd(alts)) return;
       if (zcTalk(alts)) return;
@@ -3906,7 +3916,7 @@ const GATE = (() => {
       rec.onend = () => {
         rec = null;
         if (!live) return;
-        box.placeholder = 'Sun raha hoon…';
+        box.placeholder = hint;
         again = setTimeout(listen, 250);
       };
       try { rec.start(); } catch (e) {
@@ -3924,7 +3934,7 @@ const GATE = (() => {
       micFail = 0;
       locked = false;       // mic dabane ke baad pehli search bina "naya" ke
       btn.classList.add('live');
-      box.placeholder = 'Sun raha hoon…';
+      box.placeholder = hint;
       arm();
       listen();
     }
@@ -4590,7 +4600,7 @@ const GATE = (() => {
         if (!res.isFinal) { Q.placeholder = res[0].transcript; return; }
         quiet = 0;
         netErr = 0;
-        Q.placeholder = 'Sun raha hoon…';
+        Q.placeholder = hint;
         const alts = Array.from(res, x => x.transcript.trim()).filter(Boolean);
         // apni hi awaaz mat suno, par haan / nahi ka jawab le lo
         if (window.speechSynthesis && speechSynthesis.speaking) { if (!GATE.answering(alts)) return; speechSynthesis.cancel(); }
@@ -4613,7 +4623,7 @@ const GATE = (() => {
       Q.blur();
       on = true; quiet = 0; netErr = 0;
       btn.classList.add('live');
-      Q.placeholder = 'Sun raha hoon…';
+      Q.placeholder = hint;
       listen();
     }
     btn.addEventListener('click', () => {
@@ -4656,4 +4666,303 @@ const GATE = (() => {
     new MutationObserver(sync).observe(gp, { attributes: true, attributeFilter: ['class'] });
     sync();
   }
+})();
+/* ═══ VOICE ORB: mic chalu ho to ball dikhe, bolne par react kare ═══ */
+(function () {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return;
+  const css = document.createElement('style');
+  css.textContent = `
+#voOrb,#voDrop{position:fixed;display:none;z-index:2147483000}
+#voOrb{width:104px;height:104px;border-radius:50%;touch-action:none;cursor:grab;filter:drop-shadow(0 0 18px #26a9ff88);scale:var(--s,1);transition:scale .15s}
+#voOrb:before,#voOrb:after{content:"";position:absolute;inset:-12px;border:2px solid #258dff55;border-radius:50%;animation:voP 2s infinite}
+#voOrb:after{inset:-22px;animation-delay:.7s;opacity:.6}
+#voOrb i{position:absolute;inset:7px;border-radius:50%;overflow:hidden;border:2px solid #91dcff99;background:radial-gradient(circle at 50% 55%,#e8ffff 0 3%,transparent 14%),radial-gradient(ellipse at 62% 28%,#fa4b9d 0 18%,transparent 48%),radial-gradient(ellipse at 28% 70%,#1c9bff 0 20%,transparent 55%),radial-gradient(ellipse at 80% 75%,#4affc2 0 12%,transparent 48%),#162d68;box-shadow:inset 0 0 15px #d6faffaa,0 0 20px #299dff66}
+#voOrb i:before,#voOrb i:after{content:"";position:absolute;width:120%;height:45%;left:-10%;top:28%;border-radius:50%;border:8px solid #8df4ff99;transform:rotate(-28deg);filter:blur(2px);animation:voW 2.8s ease-in-out infinite}
+#voOrb i:after{border-color:#ff83d5aa;transform:rotate(55deg);animation-delay:-1.2s}
+#voOrb.talk{filter:drop-shadow(0 0 30px #ff6fcf)}
+#voOrb.talk:before,#voOrb.talk:after{animation-duration:.6s;border-color:#ff83d5aa}
+#voOrb.talk i:before,#voOrb.talk i:after{animation-duration:.55s}
+#voOrb b{position:absolute;inset:-3px;border-radius:50%;background:conic-gradient(#4affc2,#258dff,#a56bff,#fa4b9d,#4affc2);-webkit-mask:radial-gradient(farthest-side,#0000 calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,#0000 calc(100% - 4px),#000 calc(100% - 3px));animation:voR 3s linear infinite}
+#voOrb.talk b{animation-duration:.8s}
+#voOrb.in{opacity:.55;scale:.7}
+#voDrop{left:50%;translate:-50% 0;bottom:calc(28px + env(safe-area-inset-bottom));width:64px;height:64px;border-radius:50%;align-items:center;justify-content:center;color:#fff;background:linear-gradient(135deg,#7c5cff,#ec4899);border:2px solid #ffffffcc;box-shadow:0 0 0 7px #a56bff33,0 8px 26px #ec489966;transition:scale .18s,background .18s;animation:voIn .22s ease-out}
+#voDrop.hot{background:linear-gradient(135deg,#ff8a3d,#ef3b5d);border-color:#fff;scale:1.25;box-shadow:0 0 0 10px #e5484d33,0 8px 28px #0007}
+#voOrb.dance{animation:var(--dn,voDance) var(--dt,.9s) ease-in-out infinite}
+#voOrb.dance i{animation:voR 1.1s linear infinite}
+.vo-note{position:fixed;z-index:2147482999;pointer-events:none;font-size:26px;animation:voNote 1.2s ease-out forwards}
+@keyframes voDance{0%,100%{translate:0 0;rotate:-18deg}25%{translate:0 -22px;rotate:0deg}50%{translate:0 0;rotate:18deg}75%{translate:0 -22px;rotate:0deg}}
+@keyframes voSway{0%,100%{translate:-16px 0;rotate:-28deg}50%{translate:16px 0;rotate:28deg}}
+@keyframes voSpin{from{rotate:0deg}to{rotate:360deg}}
+@keyframes voShake{0%,100%{translate:0 0;rotate:0deg}20%{translate:-12px -8px;rotate:-14deg}40%{translate:11px 6px;rotate:12deg}60%{translate:-9px 9px;rotate:-9deg}80%{translate:12px -7px;rotate:14deg}}
+@keyframes voPulse{0%,100%{transform:scale(.85)}50%{transform:scale(1.3)}}
+@keyframes voFlip{0%{transform:perspective(500px) rotateY(0)}100%{transform:perspective(500px) rotateY(360deg)}}
+@keyframes voNote{to{opacity:0;translate:0 -70px;rotate:25deg}}
+#voOrb.go{transition:left .5s cubic-bezier(.3,1.2,.5,1),top .5s cubic-bezier(.3,1.2,.5,1),scale .15s}
+@keyframes voR{to{rotate:360deg}}
+@keyframes voIn{from{opacity:0;transform:translateY(40px)}}
+@keyframes voP{0%,100%{transform:scale(.95);opacity:.4}50%{transform:scale(1.08);opacity:1}}
+@keyframes voW{0%,100%{translate:-8px 4px;rotate:-8deg}50%{translate:8px -5px;rotate:9deg}}`;
+  document.head.appendChild(css);
+  const make = (id, html) => { const d = document.createElement('div'); d.id = id; d.innerHTML = html; document.body.appendChild(d); return d; };
+  const orb = make('voOrb', '<b></b><i></i>'), drop = make('voDrop', '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>');
+  const liveBtn = () => document.querySelector('.gp-mic.live') || document.querySelector('#zcMic.live') || document.querySelector('#micBtn.live');
+  let x = null, y = null, drag = null, calm = 0;
+
+  function place() {
+    const px = Math.max(4, Math.min(innerWidth - 108, x ?? innerWidth - 126));
+    const py = Math.max(8, Math.min(innerHeight - 140, y ?? innerHeight - 320));
+    orb.style.left = px + 'px'; orb.style.top = py + 'px';
+  }
+  function sync() {
+    const on = !!liveBtn();
+    if (on === (orb.style.display === 'block')) return;
+    orb.style.display = on ? 'block' : 'none';
+    drop.style.display = 'none';
+    drag = null;
+    if (on) place(); else { stopDance(); rest(); }
+  }
+  function rest() { clearTimeout(calm); orb.classList.remove('talk'); orb.style.setProperty('--s', 1); }
+  function react(size) {
+    orb.classList.add('talk');
+    orb.style.setProperty('--s', size);
+    clearTimeout(calm);
+    calm = setTimeout(rest, 1200);
+  }
+
+  /* ── bolkar ball hatana (spelling thodi idhar-udhar chalegi) ── */
+  const DIR = { r: /^(right|rite|raight|wright|rait|daye|dayen|daayen|dahine|dahini)$/, l: /^(left|lept|lift|laft|baye|bayen|baayen|bayi)$/,
+    b: /^(bottom|botom|bottam|buttom|down|niche|neeche|nichay|niche)$/, t: /^(top|tap|upar|uper|oopar|up)$/, c: /^(center|centre|senter|middle|midle|beech|bich|bichme)$/ };
+  const KEY = /^(ball|boll|bol|baal|orb|gend|corner|korner|cornar|conner|kona|kone|move|muv|moov|mov|shift|sift|hato|hatja|hat|go)$/;
+  const FILL = /^(to|the|a|ja|jao|jaa|chalo|chal|karo|kar|do|de|ko|ka|ki|ke|me|mein|par|pe|side|sid|taraf|yahan|yaha|yha|idhar|se|here|from|current|location|lokeshan|dusri|doosri|dusre|another|other|jagah|jaga|please|plz|wala)$/;
+  let spot = 0;
+  /* ── ball follow: bole hue command wale button par ball jaakar kaam kare (default band) ── */
+  let follow = false, back = 0;
+  const FOLLOW = /^(?:(?:ok|okay|bhai|please|plz|ab|अब|भाई) )*(?:(?:ball|boll|bol|bal|baal|bool|gend|बॉल|बाल|बोल|गेंद) (?:(?:kaa?m|काम)(?: ?(?:karo|karoo|kar|kr|kro|kardo|krdo|kijiye|do|करो|कर|दो|कीजिए))?(?: (?:pe|par) lago)?|(?:follow|folow|folo|falo|phalo|fallow|फॉलो|फालो|फोलो) (?:on|aan|chalu|chaalu|chaloo|shuru|ऑन|चालू|शुरू)(?: ?(?:karo|karoo|kar|kr|kro|kardo|krdo|kijiye|do|करो|कर|दो|कीजिए))?)|(?:follow|folow|folo|falo|phalo|fallow|फॉलो|फालो|फोलो) (?:on|aan|chalu|chaalu|chaloo|shuru|ऑन|चालू|शुरू)(?: ?(?:karo|karoo|kar|kr|kro|kardo|krdo|kijiye|do|करो|कर|दो|कीजिए))?)$/;
+  const UNFOLLOW = /^(?:(?:ok|okay|bhai|please|plz|ab|अब|भाई) )*(?:(?:ball|boll|bol|bal|baal|bool|gend|बॉल|बाल|बोल|गेंद) (?:aa?raa?m|आराम)(?: ?(?:karo|karoo|kar|kr|kro|kardo|krdo|kijiye|do|करो|कर|दो|कीजिए))?|(?:(?:ball|boll|bol|bal|baal|bool|gend|बॉल|बाल|बोल|गेंद) )?(?:follow|folow|folo|falo|phalo|fallow|फॉलो|फालो|फोलो) (?:off|of|band|bandh|ऑफ|बंद|बन्द)(?: ?(?:karo|karoo|kar|kr|kro|kardo|krdo|kijiye|do|करो|कर|दो|कीजिए))?)$/;
+  window.voFollow = alts => {
+    const list = alts.slice(0, 3).map(a => a.toLowerCase().replace(/[.?!,।]+/g, ' ').replace(/\s+/g, ' ').trim());
+    const on = list.some(t => FOLLOW.test(t));
+    if (!on && !list.some(t => UNFOLLOW.test(t))) return false;
+    follow = on;
+    return on ? 'Ball ab kaam karegi' : 'Ball aaram karegi';
+  };
+  function fly(el) {
+    if (!follow || !el || orb.style.display !== 'block') return false;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return false;
+    orb.style.transition = 'left .4s ease, top .4s ease';
+    orb.style.zIndex = 2147483646;
+    orb.style.pointerEvents = 'none';
+    orb.style.left = (r.left + r.width / 2 - orb.offsetWidth / 2) + 'px';
+    orb.style.top = (r.top + r.height / 2 - orb.offsetHeight / 2) + 'px';
+    react(1.25);
+    clearTimeout(back);
+    back = setTimeout(() => {
+      orb.style.zIndex = orb.style.pointerEvents = '';
+      place();
+      back = setTimeout(() => { orb.style.transition = ''; }, 450);
+    }, 1100);
+    return true;
+  }
+  window.voBall = (sel, fn) => { if (fly(document.querySelector(sel))) setTimeout(fn, 420); else fn(); };
+  // code se hone wale click (awaaz ke 8 sec ke andar) par bhi ball wahan jaye; haath ke tap par nahi
+  window.addEventListener('click', e => {
+    if (!e.isTrusted && Date.now() - (window.voHeardAt || 0) < 8000 && e.target.closest) fly(e.target.closest('button,[role="button"],.chip'));
+  }, true);
+  window.voMove = alts => {
+    if (orb.style.display !== 'block') return false;
+    for (const a of alts.slice(0, 3)) {
+      const words = a.toLowerCase().replace(/[^a-z ]+/g, ' ').split(' ').filter(Boolean);
+      if (!words.some(w => KEY.test(w))) continue;
+      const dirs = [];
+      let other = false;
+      words.forEach(w => {
+        const d = Object.keys(DIR).find(k => DIR[k].test(w));
+        if (d) dirs.push(d); else if (!KEY.test(w) && !FILL.test(w)) other = true;
+      });
+      if (other || (!dirs.length && !words.some(w => /^(move|muv|moov|mov|shift|sift|hato|hatja|hat)$/.test(w)))) continue;
+      const L = 4, R = 9999, T = 70, B = 9999;
+      if (!dirs.length) [x, y] = [[L, T], [R, T], [L, B], [R, B]][spot++ % 4];
+      else if (dirs.includes('c')) { x = innerWidth / 2 - 52; y = innerHeight / 2 - 52; }
+      else {
+        if (dirs.includes('r')) x = R;
+        if (dirs.includes('l')) x = L;
+        if (dirs.includes('t')) y = T;
+        if (dirs.includes('b')) y = B;
+      }
+      orb.classList.add('go');
+      place();
+      setTimeout(() => orb.classList.remove('go'), 550);
+      return true;
+    }
+    return false;
+  };
+
+  /* ── dance: ball poori screen par naache ── */
+  const words_ = x => new Set(x.split(' '));
+  const D_DANCE = words_('dance dans danse dense daans daance dence dhans dains dens dancing dansing dancer dances naach naache naacho naachna nach nache nacho nachna nachle naachle nachiye naachiye thumka thumke thumaka डांस डान्स डाँस डैंस डेंस डान्श डांसिंग नाच नाचो नाचे नाचना नाचिए नाचिये नाचले ठुमका ठुमके');
+  const D_MUSIC = words_('music musik gaana gana gaane gane song songs sangeet dhun म्यूजिक म्यूज़िक म्युजिक म्युज़िक गाना गाने गीत सॉन्ग सांग संगीत धुन');
+  const D_STOP = words_('band bandh stop off roko rok rokdo ruk ruko rukja rukjao mat bas बंद बन्द स्टॉप स्टाप ऑफ रोक रोको रुक रुको रुकजा रुकजाओ मत बस');
+  const D_FILL = words_('mic mik mike maik myk my ball bal baal boll bol bowl orb gend kar karo karu kr kro car kare karen karein karke karkar kardo krdo karde karna kariye kijiye do de dena dikha dikhao dikhaao dikhaiye dikhado ja jao jaa ho hoja hojao lagao laga lagake lagaake lagakar lagado ab abhi bhai yaar please plz pls zara jara thoda to too a an the me mein par pe wala wali with vith on an and end aur or ke ki ko saath sath sat chalu chaalu shuru suru start chalao chalaao chalake chalaake chalakar chala chalado bajao bajaao bajake bajaake bajakar baja bajado play माइक मइक बॉल बाल बोल गेंद कर करो करें करके करना करिए कीजिए दो दे देना दिखा दिखाओ दिखाइए जा जाओ हो लगाओ लगा लगाकर अब अभी भाई यार प्लीज प्लीज़ जरा ज़रा थोड़ा तो में पर पे वाला वाली विद ऑन एंड और के की को साथ चालू शुरू स्टार्ट चलाओ चलाकर चला बजाओ बजाकर बजा प्ले');
+  // mic ke galat / alag spelling → wahi shabd jo music wali file samajhti hai
+  const D_SAME = {};
+  [['music', 'myujik myuzik myusic muzik muzic mujik musick musiq musics मयूजिक म्युजिक म्युज़िक'], ['gaana', 'gaanaa ganaa gano गीत'], ['song', 'sonng सॉन्ग सांग'],
+    ['chalu', 'chaalu chaloo'], ['bajao', 'bajaao bajaw'], ['chalao', 'chalaao chalaw'], ['band', 'bandh bnd bund बन्द'],
+    ['badlo', 'badlao badaldo badaldena badal बदल बदलें बदलिए बदलदो'], ['change', 'chenj chainj cheng chanj चेंज'], ['next', 'nekst nex नेक्स्ट'],
+    ['volume', 'volum valume volyum walyum वोल्यूम वाल्यूम'], ['badhao', 'badao badhaao barhao']
+  ].forEach(([to, list]) => list.split(' ').forEach(w => { D_SAME[w] = to; }));
+  const clean_ = a => a.toLowerCase().replace(/[.?!,।'’"-]/g, ' ').replace(/(dance|डांस)(?=kar|कर)/g, '$1 ').replace(/(mic|ball)(?=dance)/g, '$1 ').split(/\s+/).filter(Boolean);
+  let raf = 0, myMusic = false;
+  function musicOff() {
+    try { return (JSON.parse(localStorage.getItem('siTheme')) || {}).mu; } catch (e) { return undefined; }
+  }
+  /* ── har music ka apna dance: [raasta, chaal, raftaar, taal (sec), nishaan] ── */
+  const sin = Math.sin, cos = Math.cos, tri = t => Math.abs((t / Math.PI) % 2 - 1) * 2 - 1;
+  const PATH = {   // jawab -1 se 1 ke beech: [daaye-baaye, upar-neeche]
+    free: t => [sin(t * 1.7), sin(t * 2.3 + 1)],
+    circle: t => [cos(t * 1.5), sin(t * 1.5)],
+    eight: t => [sin(t * 1.2), sin(t * 2.4)],
+    bounce: t => [tri(t * .9), 1 - 2 * Math.abs(sin(t * 2.6))],
+    zigzag: t => [tri(t * 2.6), tri(t * .55)],
+    wave: t => [tri(t * .8), sin(t * 4) * .45]
+  };
+  const D_STYLE = [
+    ['circle', 'voSway', .5, 2.4, '🕉️ ✨'],    // Shanti
+    ['eight', 'voSway', .8, 1.6, '🪈 🎵'],     // Bansuri
+    ['wave', 'voDance', .7, 1.3, '🎹 🎶'],     // Piano
+    ['zigzag', 'voDance', .9, .7, '🎶 ✨'],    // Santoor
+    ['wave', 'voSway', .6, 1.4, '🎧 🎵'],      // Lofi
+    ['bounce', 'voShake', .8, .8, '🌧️ 💧'],    // Baarish
+    ['eight', 'voSpin', 1.1, 1.1, '🪕 ✨'],    // Sitar
+    ['circle', 'voFlip', .8, 1.8, '🎼 🎵'],    // Harp
+    ['free', 'voPulse', .6, 1.6, '🔔 ✨'],     // Ghanti
+    ['bounce', 'voSway', .7, 1.2, '🧸 🎈'],    // Jhula
+    ['bounce', 'voShake', 1.5, .44, '🥁 💥'],  // Tabla
+    ['eight', 'voPulse', .6, 2, '🌙 ⭐'],      // Yaman
+    ['circle', 'voPulse', .5, 2.4, '🌅 ✨'],   // Bhairav
+    ['zigzag', 'voFlip', 1.2, .5, '🪵 💃'],    // Marimba
+    ['wave', 'voSway', .4, 3, '🌊 🐚'],        // Samundar
+    ['free', 'voShake', 1.3, .6, '🐦 🪶'],     // Chidiya
+    ['circle', 'voSpin', .7, 1.6, '🪷 ✨'],    // Veena
+    ['free', 'voFlip', 1, 1, '💧 🎶']          // Jaltarang
+  ];
+  const D_PLAIN = ['free', 'voDance', 1, .9, '🎵 🎶 ✨ 💃 🕺'];
+  // abhi kaunsa music chal raha hai (-1 = band)
+  function trackNow() {
+    const mu = musicOff(), d = new Date();
+    if (mu === 'auto') return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) % D_STYLE.length;
+    return D_STYLE[mu] ? +mu : -1;
+  }
+  function startDance(withMusic) {
+    if (withMusic && window.siMusicCmd && trackNow() < 0) { window.siMusicCmd('music chalu'); myMusic = true; }
+    if (raf) return;
+    let track = null, style = D_PLAIN, from = null, t0 = 0, noteAt = 0, seen = 0;
+    drag = null; drop.style.display = 'none';
+    orb.classList.remove('go', 'in');
+    orb.classList.add('dance');
+    const step = now => {
+      // music badla to dance bhi badle
+      if (now - seen > 250) {
+        seen = now;
+        const k = trackNow();
+        if (k !== track) {
+          track = k; style = D_STYLE[k] || D_PLAIN;
+          from = orb.getBoundingClientRect(); t0 = now;
+          orb.style.setProperty('--dn', style[1]);
+          orb.style.setProperty('--dt', style[3] + 's');
+        }
+      }
+      const ms = Math.max(0, now - t0), k = Math.min(1, ms / 700);   // 0.7 sec me purani jagah se naye raaste par
+      const [ux, uy] = PATH[style[0]](ms / 1000 * style[2]);
+      const tx = 4 + Math.max(0, innerWidth - 112) * (.5 + .5 * ux);
+      const ty = 30 + Math.max(0, innerHeight - 142) * (.5 + .5 * uy);
+      const px = from.left + (tx - from.left) * k, py = from.top + (ty - from.top) * k;
+      orb.style.left = px + 'px'; orb.style.top = py + 'px';
+      if (now - noteAt > 220) {
+        noteAt = now;
+        const marks = style[4].split(' '), n = document.createElement('span');
+        n.className = 'vo-note';
+        n.textContent = marks[Math.floor(Math.random() * marks.length)];
+        n.style.left = px + 35 + 'px'; n.style.top = py + 35 + 'px';
+        document.body.appendChild(n);
+        setTimeout(() => n.remove(), 1200);
+      }
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+  }
+  function stopDance() {
+    if (raf) {
+      cancelAnimationFrame(raf); raf = 0;
+      orb.classList.remove('dance');
+      place();
+    }
+    // music dance ne chalaya tha to band bhi wahi kare
+    if (myMusic) { myMusic = false; window.siMusicCmd?.('music band'); }
+  }
+  window.voDance = alts => {
+    if (orb.style.display !== 'block') return false;
+    for (const a of alts.slice(0, 5)) {
+      const said = clean_(a), words = said.map(w => D_SAME[w] || w);
+      if (!words.length) continue;
+      const dance = words.some(w => D_DANCE.has(w)), music = words.some(w => D_MUSIC.has(w)), halt = words.some(w => D_STOP.has(w));
+      // koi anjaan shabd ho to dance command nahi (item search na ruke)
+      if (words.every(w => D_DANCE.has(w) || D_MUSIC.has(w) || D_STOP.has(w) || D_FILL.has(w))) {
+        if (halt && (dance || (raf && !music))) {
+          stopDance();
+          if (music) window.siMusicCmd?.('music band');
+          return true;
+        }
+        if (dance && !halt) { startDance(music); return true; }
+      }
+      // music command alag spelling me bola ho to seedha karke bhejo
+      if (words.join(' ') !== said.join(' ') && window.siMusicCmd?.(words.join(' '))) return true;
+    }
+    return false;
+  };
+
+  /* har recognition se awaaz ke events suno (purane handlers ko chhede bina) */
+  const start = SR.prototype.start;
+  SR.prototype.start = function () {
+    if (!this.voHooked) {
+      this.voHooked = true;
+      this.addEventListener('speechstart', () => react(1.1));
+      this.addEventListener('result', () => react(1.08 + Math.random() * .16));
+    }
+    return start.apply(this, arguments);
+  };
+
+  const near = e => { const r = drop.getBoundingClientRect(); return !!r.width && Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) < 80; };
+  orb.addEventListener('pointerdown', e => {
+    e.preventDefault(); e.stopPropagation();
+    if (raf) return stopDance();   // naachti ball par tap: ruk jaye
+    const r = orb.getBoundingClientRect();
+    drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, sx: e.clientX, sy: e.clientY, moved: false };
+    orb.setPointerCapture(e.pointerId);
+  });
+  orb.addEventListener('pointermove', e => {
+    if (!drag) return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 7) return;
+    drag.moved = true;
+    x = e.clientX - drag.dx; y = e.clientY - drag.dy; place();
+    drop.style.display = 'flex';
+    const hot = near(e);
+    drop.classList.toggle('hot', hot);
+    orb.classList.toggle('in', hot);
+  });
+  function end(e) {
+    if (!drag) return;
+    const close = drag.moved && e.type === 'pointerup' && near(e);
+    drag = null;
+    drop.style.display = 'none';
+    drop.classList.remove('hot');
+    orb.classList.remove('in');
+    if (close) { const b = liveBtn(); if (b) b.click(); x = y = null; sync(); }
+  }
+  orb.addEventListener('pointerup', end);
+  orb.addEventListener('pointercancel', end);
+  orb.addEventListener('click', e => e.stopPropagation());
+  addEventListener('resize', () => { if (orb.style.display === 'block' && !raf) place(); });
+  setInterval(sync, 250);
 })();
