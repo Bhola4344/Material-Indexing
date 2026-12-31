@@ -707,9 +707,39 @@ html.th-c7 :is(.item-card,.info-box,.form-card,.lg-card,.notif-row,.gp-it,.card,
   if (typeof realToast === 'function') window.showToast = function (msg, color, ...rest) {
     const out = realToast.call(this, msg, color, ...rest);
     if (color === 'red') feel('err');
-    else if (color === 'green' && /save|add ho|updated/i.test(msg)) saved();
+    else if (msg === 'Saved to ZCAP list' || (color === 'green' && /save|add ho|updated|shifted|moved to|UOM:/i.test(msg))) saved();
     return out;
   };
+
+  /* baaki save wali jagah: jahan hara toast nahi aata */
+  const after = (name, fn) => {
+    const real = window[name];
+    if (typeof real === 'function') window[name] = function (...args) { return fn.call(this, real, args); };
+  };
+  // ZCAP: Mail popup se Mailed, aur Uploaded me shift (Cancel par nahi)
+  after('zcMove', async function (real, args) {
+    const busy = zc.moving, out = await real.apply(this, args);
+    if (!busy && zc.moving) saved();
+    return out;
+  });
+  // Ledger aur stock upload safal, Print ke baad "Printed ho gaya"
+  ['lgFinishSuccess', 'stockFinishSuccess', 'bpMarkDone'].forEach(name => after(name, function (real, args) {
+    const out = real.apply(this, args); saved(); return out;
+  }));
+  // Bin done (ek row nikalti hai; "clear printed" list bhejta hai, us par nahi)
+  after('slideOut', function (real, args) {
+    if (!Array.isArray(args[0]) && String(args[0]?.id).startsWith('brow-')) saved();
+    return real.apply(this, args);
+  });
+  // Stock alert save / on-off (haath se ya mic ke "OK" ke baad)
+  after('pushLevels', function (real, args) {
+    const out = real.apply(this, args); saved(); return out;
+  });
+  // Received list se sticker / shift
+  after('logAct', function (real, args) {
+    if (/^Import /.test(args[1])) saved();
+    return real.apply(this, args);
+  });
 
   /* greeting: app khulne par ek baar, 5 style */
   const HIS = ['Off', 'Top pill', 'Big card', 'Side slide', 'Party', 'Typing', 'Random', 'Bottom bar', 'Neon sign', 'Chat bubble', '3D flip', 'Top banner'];
