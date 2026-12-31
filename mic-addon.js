@@ -4710,8 +4710,8 @@ const GATE = (() => {
   let x = null, y = null, drag = null, calm = 0;
 
   function place() {
-    const px = Math.max(4, Math.min(innerWidth - 108, x ?? innerWidth - 126));
-    const py = Math.max(8, Math.min(innerHeight - 140, y ?? innerHeight - 320));
+    const px = Math.max(4, Math.min(innerWidth - (orb.offsetWidth || 104) - 4, x ?? innerWidth - (orb.offsetWidth || 104) - 22));
+    const py = Math.max(8, Math.min(innerHeight - (orb.offsetHeight || 104) - 36, y ?? innerHeight - 320));
     orb.style.left = px + 'px'; orb.style.top = py + 'px';
   }
   function sync() {
