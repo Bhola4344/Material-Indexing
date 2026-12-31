@@ -790,6 +790,29 @@ html.th-c7 :is(.item-card,.info-box,.form-card,.lg-card,.notif-row,.gp-it,.card,
       two(['🗣️ Spoken greeting', 'say'], ['🌗 Auto day / night', 'dn']);
   }
 
+  /* ── mic ball ke design: [naam, size px, rang, andar ka CSS] ── */
+  const BALLS = [
+    ['Default', 84, 'linear-gradient(135deg,#4affc2,#258dff,#a56bff,#fa4b9d)', ''],
+    ['Sona', 96, 'radial-gradient(circle at 35% 30%,#fff7c2,#fbbf24 45%,#b45309)', 'box-shadow:0 0 22px #fbbf24aa'],
+    ['Neon', 72, 'radial-gradient(circle,#020617 52%,#22d3ee 62%,#020617 72%,#f0abfc 86%,#020617)', 'box-shadow:0 0 18px #22d3ee'],
+    ['Galaxy', 104, 'radial-gradient(circle at 25% 35%,#fff 0 2%,transparent 4%),radial-gradient(circle at 70% 65%,#fff 0 2%,transparent 4%),radial-gradient(circle at 65% 25%,#fff 0 1%,transparent 3%),radial-gradient(circle at 40% 40%,#7c3aed,#1e1b4b 60%,#020617)', 'box-shadow:0 0 24px #7c3aed99'],
+    ['Football', 90, 'radial-gradient(circle,#111 0 17%,transparent 18%),radial-gradient(circle at 50% 0,#111 0 15%,transparent 16%),radial-gradient(circle at 98% 36%,#111 0 15%,transparent 16%),radial-gradient(circle at 80% 92%,#111 0 15%,transparent 16%),radial-gradient(circle at 20% 92%,#111 0 15%,transparent 16%),radial-gradient(circle at 2% 36%,#111 0 15%,transparent 16%),#f8fafc', 'box-shadow:inset -8px -10px 18px #0006'],
+    ['Aag', 92, 'radial-gradient(circle at 50% 75%,#fff7ae 0 12%,#fbbf24 28%,#f97316 48%,#dc2626 70%,#450a0a)', 'box-shadow:0 -6px 26px #f97316cc'],
+    ['Dharti', 96, 'radial-gradient(ellipse at 30% 35%,#22c55e 0 18%,transparent 20%),radial-gradient(ellipse at 68% 60%,#16a34a 0 22%,transparent 24%),radial-gradient(ellipse at 70% 18%,#4ade80 0 10%,transparent 12%),radial-gradient(circle at 35% 30%,#7dd3fc,#0369a1 60%,#082f49)', 'box-shadow:inset -10px -10px 20px #0008,0 0 16px #38bdf8aa'],
+    ['Crystal', 88, 'conic-gradient(from 30deg,#e0f2fe,#a5b4fc,#f0abfc,#fef9c3,#a7f3d0,#e0f2fe)', 'box-shadow:inset 0 0 18px #fff,0 0 22px #c4b5fdcc']
+  ];
+  const ballCss = document.createElement('style');
+  ballCss.textContent = BALLS.map(([, px, bg, css], n) => {
+    const o = `html[data-ball="${n}"] #voOrb`;
+    // Default ka design wahi, sirf size chhota; baaki me purani lehrein band
+    return `${o}{width:calc(${px}px * var(--bsz,1));height:calc(${px}px * var(--bsz,1))}` + (n ? `${o} i{background:${bg};border:0;${css}}${o} i:before,${o} i:after,${o} b{display:none}` : '');
+  }).join('');
+  document.head.appendChild(ballCss);
+  const ballMenu = () => `<div class="th-h">🔮 Mic Ball</div><div class="th-grid">${BALLS.map(([name, , bg], n) =>
+    `<button type="button" class="th-sw${(st.ball || 0) === n ? ' on' : ''}" data-ball="${n}" aria-pressed="${(st.ball || 0) === n}"><span style="display:block;width:30px;height:30px;margin:0 auto 4px;border-radius:50%;background:${bg.replace(/"/g, '&quot;')}"></span>${name}</button>`).join('')}</div>
+    <div class="th-h">↔️ Ball size: <b class="th-bn">${st.bsize || 100}%</b></div>
+    <input type="range" class="th-bsize" style="width:100%" min="60" max="160" step="10" value="${st.bsize || 100}" aria-label="Ball size">`;
+
   function apply() {
     extras();
     const i = current(), t = T[i], dark = !!t[1], root = document.documentElement;
@@ -811,6 +834,8 @@ html.th-c7 :is(.item-card,.info-box,.form-card,.lg-card,.notif-row,.gp-it,.card,
     const m = document.querySelector('meta[name="theme-color"]');
     if (m) m.content = t[6];
     shown = i;
+    root.dataset.ball = BALLS[st.ball] ? st.ball : 0;
+    root.style.setProperty('--bsz', (st.bsize || 100) / 100);
     runFx();
     runMu();
   }
@@ -827,7 +852,7 @@ html.th-c7 :is(.item-card,.info-box,.form-card,.lg-card,.notif-row,.gp-it,.card,
       <div class="th-grid">${[['off', '🔇', 'Off'], ['auto', '🔄', 'Auto']].concat(MU.map((n, k) => [k, MUI[k], n])).map(f => `<button type="button" class="th-sw${st.mu === f[0] ? ' on' : ''}" data-mu="${f[0]}" aria-pressed="${st.mu === f[0]}">${f[1]}<br>${f[2]}</button>`).join('')}</div>
       <input type="range" class="th-vol" min="0" max="1" step="0.05" value="${st.vol}" aria-label="Music volume">
       ${st.mu === 'auto' ? `<p class="th-note">Today’s music: <b>${MU[muNow()]}</b> · Tomorrow: <b>${MU[(muNow() + 1) % MU.length]}</b></p>` : ''}
-      <p class="th-note">${st.auto ? `Today: <b>${T[i][0]}</b> · Tomorrow: <b>${T[(i + 1) % T.length][0]}</b>` : 'Your chosen theme stays.'}</p>` + extraMenu();
+      <p class="th-note">${st.auto ? `Today: <b>${T[i][0]}</b> · Tomorrow: <b>${T[(i + 1) % T.length][0]}</b>` : 'Your chosen theme stays.'}</p>` + ballMenu() + extraMenu();
     pop.querySelector('.th-name').value = st.gname || '';
   }
 
@@ -891,6 +916,7 @@ html.th-c7 :is(.item-card,.info-box,.form-card,.lg-card,.notif-row,.gp-it,.card,
     }
     else if (b.dataset.fx !== undefined) st.fx = /^\d+$/.test(b.dataset.fx) ? +b.dataset.fx : b.dataset.fx;
     else if (b.dataset.mu !== undefined) { tapped = true; st.mu = /^\d+$/.test(b.dataset.mu) ? +b.dataset.mu : b.dataset.mu; }
+    else if (b.dataset.ball !== undefined) st.ball = +b.dataset.ball;
     else if (b.dataset.i !== undefined) Object.assign(st, { auto: false, pick: +b.dataset.i, dn: 0 });
     else {
       const auto = b.dataset.m === '1';
@@ -906,6 +932,12 @@ html.th-c7 :is(.item-card,.info-box,.form-card,.lg-card,.notif-row,.gp-it,.card,
 
   pop.addEventListener('input', e => {
     if (e.target.classList.contains('th-name')) { st.gname = e.target.value; save(); return; }
+    if (e.target.classList.contains('th-bsize')) {
+      st.bsize = +e.target.value;
+      pop.querySelector('.th-bn').textContent = st.bsize + '%';
+      document.documentElement.style.setProperty('--bsz', st.bsize / 100);
+      save(); return;
+    }
     if (!e.target.classList.contains('th-vol')) return;
     st.vol = +e.target.value;
     if (out) out.gain.value = level();
