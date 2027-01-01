@@ -504,6 +504,9 @@ const GATE = (() => {
 
   // say = sirf screen par; speak = bolkar bhi (sirf pooche hue sawaal ka jawab)
   const say = m => { if (typeof showToast === 'function') showToast(m, 'blue'); };
+  // mic aakhri baar kab bol raha tha: uske 1 sec baad tak ki awaaz apni goonj maani jayegi
+  let talkedAt = 0;
+  setInterval(() => { if (window.speechSynthesis && speechSynthesis.speaking) talkedAt = Date.now(); }, 150);
   const voice = m => {
     say(m);
     if (!window.speechSynthesis) return;
@@ -3903,7 +3906,7 @@ const GATE = (() => {
         if (!res.isFinal) { box.placeholder = res[0].transcript; return; }
         const alts = Array.from(res, x => x.transcript.trim()).filter(Boolean);
         // apni hi awaaz mat suno, par haan / nahi ka jawab le lo
-        if (window.speechSynthesis && speechSynthesis.speaking) { if (!GATE.answering(alts)) return; speechSynthesis.cancel(); }
+        if (window.speechSynthesis && (speechSynthesis.speaking || Date.now() - talkedAt < 1000)) { if (!GATE.answering(alts)) return; speechSynthesis.cancel(); }
         if (alts.length) heard(alts);
       };
       rec.onerror = ev => {
@@ -4603,7 +4606,7 @@ const GATE = (() => {
         Q.placeholder = hint;
         const alts = Array.from(res, x => x.transcript.trim()).filter(Boolean);
         // apni hi awaaz mat suno, par haan / nahi ka jawab le lo
-        if (window.speechSynthesis && speechSynthesis.speaking) { if (!GATE.answering(alts)) return; speechSynthesis.cancel(); }
+        if (window.speechSynthesis && (speechSynthesis.speaking || Date.now() - talkedAt < 1000)) { if (!GATE.answering(alts)) return; speechSynthesis.cancel(); }
         if (alts.length) handle(alts);
       };
       rec.onerror = ev => {
@@ -4748,7 +4751,7 @@ const GATE = (() => {
     return on ? 'Ball ab kaam karegi' : 'Ball aaram karegi';
   };
   function fly(el) {
-    if (!follow || !el || orb.style.display !== 'block') return false;
+    if (!follow || !el || orb.style.display !== 'block' || document.documentElement.dataset.orb === '0') return false;
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height) return false;
     orb.style.transition = 'left .4s ease, top .4s ease';
