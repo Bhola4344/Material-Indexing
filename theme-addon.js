@@ -810,11 +810,12 @@ html.th-c7 :is(.item-card,.info-box,.form-card,.lg-card,.notif-row,.gp-it,.card,
     ['Panda', 96, face(`<g fill='#111827'><circle cx='20' cy='22' r='16'/><circle cx='80' cy='22' r='16'/></g><circle cx='50' cy='55' r='40' fill='#f9fafb'/><g fill='#111827'><ellipse cx='34' cy='50' rx='13' ry='15'/><ellipse cx='66' cy='50' rx='13' ry='15'/><ellipse cx='50' cy='69' rx='7' ry='5'/></g>${eyes(50, '#000')}<g fill='none' stroke='#fff'><circle cx='36' cy='50' r='7'/><circle cx='64' cy='50' r='7'/></g><path stroke='#111827' stroke-width='3' fill='none' d='M40 78q10 9 20 0'/>`), '']
   );
   const dots = '<g fill=\'#fff\'><circle cx=\'22\' cy=\'30\' r=\'1.6\'/><circle cx=\'78\' cy=\'24\' r=\'2\'/><circle cx=\'82\' cy=\'70\' r=\'1.4\'/><circle cx=\'26\' cy=\'76\' r=\'2\'/><circle cx=\'52\' cy=\'12\' r=\'1.2\'/></g>';
+  const LIVE = BALLS.length;        // yahan se 4 live ball (canvas, awaaz par react)
   BALLS.push(
-    ['Spiral', 100, face(`<defs><radialGradient id='g'><stop offset='0' stop-color='#fff'/><stop offset='.18' stop-color='#f0abfc'/><stop offset='.55' stop-color='#4c1d95'/><stop offset='1' stop-color='#020617'/></radialGradient></defs><circle cx='50' cy='50' r='49' fill='url(#g)'/><g fill='none' stroke-linecap='round'><path stroke='#a5f3fc' stroke-width='5' d='M50 50c10-12 30 2 18 20S26 82 18 56 34 12 66 14'/><path stroke='#f9a8d4' stroke-width='3' d='M50 50c-10 12-30-2-18-20s42-12 50 14-16 44-48 42'/></g>${dots}`), 'filter:drop-shadow(0 0 10px #a855f7)'],
-    ['Sitara', 104, face(`<defs><linearGradient id='g' x2='0' y2='1'><stop stop-color='#fff7ae'/><stop offset='1' stop-color='#f59e0b'/></linearGradient></defs><path fill='url(#g)' stroke='#fff' stroke-width='2' stroke-linejoin='round' d='M50 3l13 30 33 3-25 22 8 33-29-17-29 17 8-33L4 36l33-3z'/>`), 'filter:drop-shadow(0 0 10px #facc15)'],
-    ['Chand', 96, face(`<defs><linearGradient id='g' x2='1' y2='1'><stop stop-color='#fff'/><stop offset='1' stop-color='#fcd34d'/></linearGradient></defs><path fill='url(#g)' d='M62 4A47 47 0 1 0 96 68 38 38 0 0 1 62 4z'/><g fill='#eab30866'><circle cx='24' cy='48' r='7'/><circle cx='40' cy='76' r='5'/><circle cx='30' cy='28' r='4'/></g><path fill='#fff' d='M76 24l4 10 10 4-10 4-4 10-4-10-10-4 10-4z'/>`), 'filter:drop-shadow(0 0 12px #fde68a)'],
-    ['Shani', 108, face(`<defs><linearGradient id='g' x2='0' y2='1'><stop stop-color='#fed7aa'/><stop offset='.5' stop-color='#ea580c'/><stop offset='1' stop-color='#7c2d12'/></linearGradient></defs><g transform='rotate(-20 50 50)' fill='none' stroke='#fde68a' stroke-width='5'><path d='M2 50a48 15 0 0 1 96 0'/><circle cx='50' cy='50' r='29' fill='url(#g)' stroke='none'/><path d='M98 50a48 15 0 0 1-96 0'/></g>${dots}`), 'filter:drop-shadow(0 0 10px #fb923c)']
+    ['Aurora', 96, 'conic-gradient(#4affc2,#258dff,#b56bff,#ff5fa8,#4affc2)', ''],
+    ['Jugnu', 96, 'radial-gradient(circle,#fbffd0 12%,#dcff66 22%,#14321f 70%)', ''],
+    ['Surya tara', 96, 'radial-gradient(circle,#fff0a8 30%,#ffb938 55%,#b45309)', ''],
+    ['Paani boond', 96, 'radial-gradient(circle at 35% 30%,#fff,#8ffff0 30%,#0d7f99)', '']
   );
   const ballCss = document.createElement('style');
   ballCss.textContent = BALLS.map(([, px, bg, css], n) => {
@@ -823,6 +824,60 @@ html.th-c7 :is(.item-card,.info-box,.form-card,.lg-card,.notif-row,.gp-it,.card,
     return `${o}{width:calc(${px}px * var(--bsz,1));height:calc(${px}px * var(--bsz,1))}` + (n ? `${o} i{background:${bg};border:0;${css}}${o} i:before,${o} i:after,${o} b{display:none}` : '');
   }).join('') + 'html[data-orb="0"] #voOrb{visibility:hidden;pointer-events:none}';
   document.head.appendChild(ballCss);
+  /* ── live ball: sirf chuna hua design banta hai ── */
+  const liveCss = document.createElement('style');
+  liveCss.textContent = [0, 1, 2, 3].map(k => {
+    const o = `html[data-ball="${LIVE + k}"] #voOrb`;
+    return `${o}{filter:none}${o}:before,${o}:after,${o} i,${o} b{display:none}${o} canvas{display:block}`;
+  }).join('') + '#voOrb canvas{display:none;position:absolute;left:-50%;top:-50%;width:200%;height:200%;pointer-events:none}';
+  document.head.appendChild(liveCss);
+  (() => {
+    const TAU = Math.PI * 2, cv = document.createElement('canvas');
+    cv.width = cv.height = 360;
+    const g = cv.getContext('2d');
+    let level = 0;
+    const dot = (x, y, r, c, blur) => { g.shadowColor = g.fillStyle = c; g.shadowBlur = blur; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); };
+    const shape = (r, f) => { g.beginPath(); for (let i = 0; i <= 120; i++) { const a = i / 120 * TAU, q = r * f(a); g.lineTo(180 + Math.cos(a) * q, 180 + Math.sin(a) * q); } g.closePath(); };
+    const DRAW = [
+      (t, l) => ['#4affc2', '#258dff', '#b56bff', '#ff5fa8'].forEach((c, i) => {
+        shape(66 + i * 5 + l * 30, a => 1 + Math.sin(a * (3 + i) + t * (2 + i)) * (.04 + l * .2));
+        g.strokeStyle = g.shadowColor = c; g.shadowBlur = 22; g.lineWidth = 6; g.stroke();
+      }),
+      (t, l) => {
+        for (let i = 0; i < 40; i++) {
+          const a = i * 2.4 + t * (.3 + (i % 5) * .12), r = 12 + (i * 37 % 60) + l * 80 * Math.abs(Math.sin(i + t * 3));
+          dot(180 + Math.cos(a) * r, 180 + Math.sin(a * 1.3) * r, 3 + (i % 4) + l * 3, '#dcff66', 18);
+        }
+        dot(180, 180, 20 + l * 22, '#fbffd0', 50);
+      },
+      (t, l) => {
+        g.lineWidth = 7; g.lineCap = 'round';
+        for (let i = 0; i < 24; i++) {
+          const a = i / 24 * TAU + t * .4, r = 76 + l * 85 * Math.abs(Math.sin(i * 1.7 + t * 6)) + (i % 2) * 14;
+          g.strokeStyle = g.shadowColor = '#ffb938'; g.shadowBlur = 16; g.beginPath();
+          g.moveTo(180 + Math.cos(a) * 54, 180 + Math.sin(a) * 54); g.lineTo(180 + Math.cos(a) * r, 180 + Math.sin(a) * r); g.stroke();
+        }
+        dot(180, 180, 50 + l * 18, '#fff0a8', 45);
+      },
+      (t, l) => {
+        shape(80 + l * 26, a => 1 + Math.sin(a * 3 + t * 3) * (.05 + l * .14) + Math.sin(a * 5 - t * 4) * (.03 + l * .1));
+        const f = g.createRadialGradient(150, 148, 4, 180, 180, 115);
+        f.addColorStop(0, '#fff'); f.addColorStop(.25, '#8ffff0'); f.addColorStop(1, '#0d7f99');
+        g.fillStyle = f; g.shadowColor = '#55f0d0'; g.shadowBlur = 35; g.fill();
+      }
+    ];
+    function frame(ms) {
+      const k = +document.documentElement.dataset.ball - LIVE, orb = document.getElementById('voOrb');
+      if (!DRAW[k] || !orb || !orb.offsetWidth) return setTimeout(() => requestAnimationFrame(frame), 500);
+      if (cv.parentNode !== orb) orb.appendChild(cv);
+      const t = ms / 1000;
+      const want = orb.classList.contains('talk') ? .6 + .4 * Math.abs(Math.sin(t * 9) * Math.sin(t * 4.3)) : 0;
+      level += (want - level) * .2;
+      g.clearRect(0, 0, 360, 360); g.save(); DRAW[k](t, level); g.restore();
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  })();
   const ballMenu = () => `<div class="th-h" style="display:flex;justify-content:space-between;align-items:center">🔮 Mic Ball<button type="button" data-orbt="1" role="switch" aria-checked="${!!st.orb}" aria-label="Ball dikhao" style="width:36px;height:20px;padding:2px;border:0;border-radius:10px;background:${st.orb ? '#22c55e' : '#64748b'}"><span style="display:block;width:16px;height:16px;border-radius:50%;background:#fff;margin-left:${st.orb ? 16 : 0}px"></span></button></div><div class="th-grid">${BALLS.map(([name, , bg], n) =>
     `<button type="button" class="th-sw${(st.ball || 0) === n ? ' on' : ''}" data-ball="${n}" aria-pressed="${(st.ball || 0) === n}"><span style="display:block;width:30px;height:30px;margin:0 auto 4px;border-radius:50%;background:${bg.replace(/"/g, '&quot;')}"></span>${name}</button>`).join('')}</div>
     <div class="th-h">↔️ Ball size: <b class="th-bn">${st.bsize || 100}%</b></div>
