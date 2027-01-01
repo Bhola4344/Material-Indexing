@@ -1078,6 +1078,8 @@ const GATE = (() => {
     ['Save animation aur card', 'rocket animation, thumbs up animation, animation band, card style rounded, card compact'],
     ['Sound aur vibration', 'sound band, sound chalu, vibration band, vibration chalu'],
     ['Greeting aur din/raat', 'greeting band, bottom bar greeting, spoken greeting chalu, day night theme chalu, theme menu band'],
+    ['Mic ball ka size', 'increase your size, decrease size, size badhao, size ghatao, apna size badhao; phir sirf: more, aur, aur jada, kam'],
+    ['Mic kya sun sakta hai', 'mic kya kya sun sakta hai, tum kya sun sakte ho, what can you hear'],
     ['Music', 'music chalu, music band, agla gaana, pichla gaana, sitar bajao, tabla bajao, music auto, volume badhao, volume kam']
   ];
 
@@ -2946,6 +2948,21 @@ const GATE = (() => {
     c.acts.forEach((x, i) => setTimeout(() => { try { cDo(x); } catch (e) { say(c.name + ' yahan nahi chala'); } }, i * 900));
   }
 
+  // "mic kya kya sun sakta hai" jaise sawaal: command ki list kholo
+  const HEAR_Q = new RegExp('^(?:(?:ok|okay|bhai|please|plz|acha|accha|ye|yeh|to|ab) )*(?:' +
+    '(?:(?:mic|mik|mike|maik|tum|tu|aap|ap|ball) )?(?:kya(?: kya)?|kia(?: kia)?) (?:(?:mic|mik|mike|maik|tum|aap) )?(?:sun|soon|sunn|samajh|samaj|samjh|smajh|kar) ?(?:sakta|sakte|sakti|skta|skte|shakta|sakataa?|leta|lete)(?: (?:hai|he|h|ho|hain|hu|hun))?' +
+    '|(?:(?:mic|mik|mike|maik|tum|aap) )?kya(?: kya)? (?:sunta|sunte|sunti|samajhta|samajhte)(?: (?:hai|he|ho|hain))?' +
+    '|what (?:all )?(?:can|do) (?:you|u|the mic|mic|mike) (?:hear|listen(?: to)?|do|understand)' +
+    '|what (?:all )?(?:you|u|mic|mike) can (?:hear|listen(?: to)?|do|understand)' +
+    '|(?:mic|mik|mike|maik) (?:ke |ki |ka )?(?:(?:sare|saare|all) )?(?:command|commands|comand)(?: (?:list|dikhao|batao))*' +
+    '|(?:माइक |तुम |आप )?क्या(?: क्या)? (?:सुन|समझ|कर) (?:सकता|सकते|सकती)(?: (?:है|हो|हैं))?' +
+    ')$');
+  function hearAsk(alts) {
+    if (cFind(alts) || !alts.slice(0, 3).some(a => HEAR_Q.test(clean(a).replace(/।/g, '').trim()))) return false;
+    showHelp();
+    return true;
+  }
+
   function showHelp(learn) {
     if ($id('micHelp')) return;
     const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -3770,7 +3787,7 @@ const GATE = (() => {
   zcPaint();
 
   // pehle ball ka dance, phir music ke command (sikhaye hue command sabse upar)
-  const musicCmd = alts => !cFind(alts) && (!!window.voDance?.(alts) || (!!window.siMusicCmd && alts.slice(0, 3).some(a => window.siMusicCmd(a))));
+  const musicCmd = alts => !cFind(alts) && (!!window.voSize?.(alts) || !!window.voDance?.(alts) || (!!window.siMusicCmd && alts.slice(0, 3).some(a => window.siMusicCmd(a))));
 
   // ek search box par mic lagao; showList batata hai ki number wali list kahan dikhani hai
   function addMic(box, scan, showList, setup) {
@@ -3817,6 +3834,7 @@ const GATE = (() => {
       const fm = window.voFollow && window.voFollow(alts);
       if (fm) { voice(fm); return; }
       if (learnHear(alts, stop)) return;
+      if (hearAsk(alts)) return;
       if (musicCmd(alts)) return;
       if (zcTalk(alts)) return;
       if (quickSave(alts)) return;
@@ -4483,6 +4501,7 @@ const GATE = (() => {
       if (learnHear(alts, stop)) return;
       const mine = !taught && cFind(alts);
       if (mine) { activeRun = handle; return cRun(mine); }
+      if (hearAsk(alts)) return;
       if (musicCmd(alts)) return;
       if (formMode(alts)) return;
       if (codePick(alts, true)) return;
@@ -4922,6 +4941,57 @@ const GATE = (() => {
       // music command alag spelling me bola ho to seedha karke bhejo
       if (words.join(' ') !== said.join(' ') && window.siMusicCmd?.(words.join(' '))) return true;
     }
+    return false;
+  };
+
+  /* ── ball ka size bolkar: "size badhao / ghatao", phir sirf "aur", "more", "kam" ── */
+  const noNukta = t => t.normalize('NFD').replace(/\u093c/g, '');
+  const sizeSet = x => new Set(noNukta(x).split(' '));
+  const Z_SIZE = sizeSet('size sizes siz saiz sais syze sise sieze seize cize sij saaij akar aakar साइज साईज सइज साइस आकार');
+  const Z_BALL = sizeSet('ball boll bol bal baal bool orb gend बॉल बाल बोल गेंद');
+  const Z_UP = sizeSet('increase increased increasing increse incrase incrase inkrease encrease badhao badhaao badhav badhado badha badhaiye badhayen badhaye badhana badao badaao badado vadhao bdhao barhao barao bada bara badi big bigger large larger इंक्रीज बढाओ बढा बढाइए बढाएं बढाना बडा बडी');
+  const Z_DOWN = sizeSet('decrease decreased decreasing decrese decrase descrease descrase descrese discrease dicrease degrease reduce ghatao ghataao ghatado ghata ghataiye ghatayen ghataye ghatana ghtao gatao gataao gata kam chota chhota chhoti choti small smaller डिक्रीज घटाओ घटा घटाइए घटाएं घटाना कम छोटा छोटी');
+  const Z_MORE = sizeSet('more mor moar aur or orr our jada jyada zyada ziada jyaada jaada और जादा ज्यादा');
+  const Z_FILL = sizeSet('your yor ur you my apna apni apne aapna the a ko ka ki ke mic mik mike maik karo kar karu kr kro kardo krdo karde de do dena dijiye dijie kijiye please plz pls bhai yaar zara jara thoda thora thodasa little bit ab abhi अपना अपनी अपने योर का की के को करो कर दो दे दीजिए कीजिए थोडा माइक भाई');
+  const Z_LITTLE = sizeSet('thoda thora thodasa little bit थोडा');
+  const Z_WAIT = 30000;   // itni der tak sirf "aur" / "kam" bhi size hi badlega
+  let sizeDir = 0, sizeTill = 0;
+  function setSize(dir, step) {
+    let st = {};
+    try { st = JSON.parse(localStorage.getItem('siTheme')) || {}; } catch (e) {}
+    const old = st.bsize || 100;
+    const now = Math.max(60, Math.min(160, old + dir * step));   // Theme menu ke slider wali hi seema
+    const say = m => { if (typeof showToast === 'function') showToast(m, 'blue'); };
+    if (now === old) return say(dir > 0 ? 'Ball sabse badi hai (' + old + '%)' : 'Ball sabse chhoti hai (' + old + '%)');
+    st.bsize = now;
+    const value = JSON.stringify(st);
+    try { localStorage.setItem('siTheme', value); } catch (e) {}
+    // theme file ko batao taaki wo turant lagaye aur baad me purana size wapas na likhe
+    window.dispatchEvent(new StorageEvent('storage', { key: 'siTheme', newValue: value }));
+    document.documentElement.style.setProperty('--bsz', now / 100);
+    if (orb.style.display === 'block' && !raf) place();
+    say('Ball size ' + now + '%');
+  }
+  window.voSize = alts => {
+    const follow = Date.now() < sizeTill;
+    for (let i = 0; i < Math.min(alts.length, 5); i++) {
+      const words = noNukta(alts[i].toLowerCase()).replace(/[.?!,।'’"-]/g, ' ').replace(/\b(in|de|des|dis) crease\b/g, (m, a) => (a === 'in' ? 'increase' : 'decrease')).split(/\s+/).filter(Boolean);
+      const size = words.some(w => Z_SIZE.has(w)), ball = words.some(w => Z_BALL.has(w));
+      // "up / down" sirf "size" ke saath, warna "ball up" ball ko hilata hai
+      const up = words.some(w => Z_UP.has(w) || (size && w === 'up')), down = words.some(w => Z_DOWN.has(w) || (size && w === 'down'));
+      const more = words.some(w => Z_MORE.has(w));
+      // ek bhi anjaan shabd ho to ye size ka command nahi
+      if (!words.every(w => Z_SIZE.has(w) || Z_BALL.has(w) || Z_UP.has(w) || Z_DOWN.has(w) || Z_MORE.has(w) || Z_FILL.has(w) || (size && (w === 'up' || w === 'down')))) continue;
+      let dir = 0;
+      if (size || ball) dir = down ? -1 : up ? 1 : more ? (follow ? sizeDir : 1) : 0;
+      else if (follow && i < 2) dir = down ? -1 : up ? 1 : more ? sizeDir : 0;
+      if (!dir) continue;
+      sizeDir = dir;
+      sizeTill = Date.now() + Z_WAIT;
+      setSize(dir, words.some(w => Z_LITTLE.has(w)) ? 10 : 20);
+      return true;
+    }
+    sizeTill = 0;   // beech me koi aur baat boli to "aur" phir purana kaam karega
     return false;
   };
 
