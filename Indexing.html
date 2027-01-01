@@ -9043,7 +9043,7 @@ function stkSend(p) {
   binSend(p).finally(() => stkBusy--);
 }
 function stkPut(q) {
-  q.ts = Date.now();
+  q.ts = q.ts || Date.now();
   stkSend({ action: 'setSticker', sap: q.sap, qty: q.qty, rem: q.rem, printed: q.printed ? '1' : '0', by: userName, ts: q.ts });
 }
 function stkUI() {
