@@ -801,14 +801,29 @@ html.th-c7 :is(.item-card,.info-box,.form-card,.lg-card,.notif-row,.gp-it,.card,
     ['Dharti', 96, 'radial-gradient(ellipse at 30% 35%,#22c55e 0 18%,transparent 20%),radial-gradient(ellipse at 68% 60%,#16a34a 0 22%,transparent 24%),radial-gradient(ellipse at 70% 18%,#4ade80 0 10%,transparent 12%),radial-gradient(circle at 35% 30%,#7dd3fc,#0369a1 60%,#082f49)', 'box-shadow:inset -10px -10px 20px #0008,0 0 16px #38bdf8aa'],
     ['Crystal', 88, 'conic-gradient(from 30deg,#e0f2fe,#a5b4fc,#f0abfc,#fef9c3,#a7f3d0,#e0f2fe)', 'box-shadow:inset 0 0 18px #fff,0 0 22px #c4b5fdcc']
   ];
+  const face = g => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'>${g}</svg>`)}") center/contain no-repeat`;
+  const eyes = (y, c = '#1f2937') => `<g fill='${c}'><circle cx='36' cy='${y}' r='6'/><circle cx='64' cy='${y}' r='6'/></g><g fill='#fff'><circle cx='38' cy='${y - 2}' r='2'/><circle cx='66' cy='${y - 2}' r='2'/></g>`;
+  BALLS.push(
+    ['Billi', 96, face(`<path fill='#f59e0b' d='M12 45L14 4L42 22zM88 45L86 4L58 22z'/><path fill='#fda4af' d='M19 30L19 14L33 23zM81 30L81 14L67 23z'/><circle cx='50' cy='57' r='40' fill='#fbbf24'/>${eyes(50)}<path fill='#fb7185' d='M44 63h12l-6 7z'/><path stroke='#78350f' stroke-width='2' fill='none' d='M50 70q-6 9-12 2M50 70q6 9 12 2M30 66L6 61M30 72L8 76M70 66l24-5M70 72l22 4'/>`), ''],
+    ['Doggy', 96, face(`<circle cx='50' cy='52' r='40' fill='#d6a26e'/><path fill='#7c4a21' d='M20 16C-2 20 0 66 14 70S30 40 32 20zM80 16c22 4 20 50 6 54S70 40 68 20z'/><ellipse cx='50' cy='70' rx='23' ry='18' fill='#fef3c7'/>${eyes(46)}<ellipse cx='50' cy='62' rx='9' ry='6' fill='#1f2937'/><path fill='#fb7185' d='M43 76h14q0 16-7 16t-7-16z'/>`), ''],
+    ['Insaan', 96, face(`<circle cx='13' cy='56' r='8' fill='#f2b78f'/><circle cx='87' cy='56' r='8' fill='#f2b78f'/><circle cx='50' cy='54' r='39' fill='#fcc9a0'/><path fill='#2b1a12' d='M11 50C8 14 36 4 56 8c24 2 36 20 33 42C80 36 74 30 68 24 52 36 30 38 18 34z'/>${eyes(54)}<path stroke='#9f1239' stroke-width='4' stroke-linecap='round' fill='none' d='M36 72q14 12 28 0'/>`), ''],
+    ['Panda', 96, face(`<g fill='#111827'><circle cx='20' cy='22' r='16'/><circle cx='80' cy='22' r='16'/></g><circle cx='50' cy='55' r='40' fill='#f9fafb'/><g fill='#111827'><ellipse cx='34' cy='50' rx='13' ry='15'/><ellipse cx='66' cy='50' rx='13' ry='15'/><ellipse cx='50' cy='69' rx='7' ry='5'/></g>${eyes(50, '#000')}<g fill='none' stroke='#fff'><circle cx='36' cy='50' r='7'/><circle cx='64' cy='50' r='7'/></g><path stroke='#111827' stroke-width='3' fill='none' d='M40 78q10 9 20 0'/>`), '']
+  );
+  const dots = '<g fill=\'#fff\'><circle cx=\'22\' cy=\'30\' r=\'1.6\'/><circle cx=\'78\' cy=\'24\' r=\'2\'/><circle cx=\'82\' cy=\'70\' r=\'1.4\'/><circle cx=\'26\' cy=\'76\' r=\'2\'/><circle cx=\'52\' cy=\'12\' r=\'1.2\'/></g>';
+  BALLS.push(
+    ['Spiral', 100, face(`<defs><radialGradient id='g'><stop offset='0' stop-color='#fff'/><stop offset='.18' stop-color='#f0abfc'/><stop offset='.55' stop-color='#4c1d95'/><stop offset='1' stop-color='#020617'/></radialGradient></defs><circle cx='50' cy='50' r='49' fill='url(#g)'/><g fill='none' stroke-linecap='round'><path stroke='#a5f3fc' stroke-width='5' d='M50 50c10-12 30 2 18 20S26 82 18 56 34 12 66 14'/><path stroke='#f9a8d4' stroke-width='3' d='M50 50c-10 12-30-2-18-20s42-12 50 14-16 44-48 42'/></g>${dots}`), 'filter:drop-shadow(0 0 10px #a855f7)'],
+    ['Sitara', 104, face(`<defs><linearGradient id='g' x2='0' y2='1'><stop stop-color='#fff7ae'/><stop offset='1' stop-color='#f59e0b'/></linearGradient></defs><path fill='url(#g)' stroke='#fff' stroke-width='2' stroke-linejoin='round' d='M50 3l13 30 33 3-25 22 8 33-29-17-29 17 8-33L4 36l33-3z'/>`), 'filter:drop-shadow(0 0 10px #facc15)'],
+    ['Chand', 96, face(`<defs><linearGradient id='g' x2='1' y2='1'><stop stop-color='#fff'/><stop offset='1' stop-color='#fcd34d'/></linearGradient></defs><path fill='url(#g)' d='M62 4A47 47 0 1 0 96 68 38 38 0 0 1 62 4z'/><g fill='#eab30866'><circle cx='24' cy='48' r='7'/><circle cx='40' cy='76' r='5'/><circle cx='30' cy='28' r='4'/></g><path fill='#fff' d='M76 24l4 10 10 4-10 4-4 10-4-10-10-4 10-4z'/>`), 'filter:drop-shadow(0 0 12px #fde68a)'],
+    ['Shani', 108, face(`<defs><linearGradient id='g' x2='0' y2='1'><stop stop-color='#fed7aa'/><stop offset='.5' stop-color='#ea580c'/><stop offset='1' stop-color='#7c2d12'/></linearGradient></defs><g transform='rotate(-20 50 50)' fill='none' stroke='#fde68a' stroke-width='5'><path d='M2 50a48 15 0 0 1 96 0'/><circle cx='50' cy='50' r='29' fill='url(#g)' stroke='none'/><path d='M98 50a48 15 0 0 1-96 0'/></g>${dots}`), 'filter:drop-shadow(0 0 10px #fb923c)']
+  );
   const ballCss = document.createElement('style');
   ballCss.textContent = BALLS.map(([, px, bg, css], n) => {
     const o = `html[data-ball="${n}"] #voOrb`;
     // Default ka design wahi, sirf size chhota; baaki me purani lehrein band
     return `${o}{width:calc(${px}px * var(--bsz,1));height:calc(${px}px * var(--bsz,1))}` + (n ? `${o} i{background:${bg};border:0;${css}}${o} i:before,${o} i:after,${o} b{display:none}` : '');
-  }).join('');
+  }).join('') + 'html[data-orb="0"] #voOrb{visibility:hidden;pointer-events:none}';
   document.head.appendChild(ballCss);
-  const ballMenu = () => `<div class="th-h">🔮 Mic Ball</div><div class="th-grid">${BALLS.map(([name, , bg], n) =>
+  const ballMenu = () => `<div class="th-h" style="display:flex;justify-content:space-between;align-items:center">🔮 Mic Ball<button type="button" data-orbt="1" role="switch" aria-checked="${!!st.orb}" aria-label="Ball dikhao" style="width:36px;height:20px;padding:2px;border:0;border-radius:10px;background:${st.orb ? '#22c55e' : '#64748b'}"><span style="display:block;width:16px;height:16px;border-radius:50%;background:#fff;margin-left:${st.orb ? 16 : 0}px"></span></button></div><div class="th-grid">${BALLS.map(([name, , bg], n) =>
     `<button type="button" class="th-sw${(st.ball || 0) === n ? ' on' : ''}" data-ball="${n}" aria-pressed="${(st.ball || 0) === n}"><span style="display:block;width:30px;height:30px;margin:0 auto 4px;border-radius:50%;background:${bg.replace(/"/g, '&quot;')}"></span>${name}</button>`).join('')}</div>
     <div class="th-h">↔️ Ball size: <b class="th-bn">${st.bsize || 100}%</b></div>
     <input type="range" class="th-bsize" style="width:100%" min="60" max="160" step="10" value="${st.bsize || 100}" aria-label="Ball size">`;
@@ -834,6 +849,7 @@ html.th-c7 :is(.item-card,.info-box,.form-card,.lg-card,.notif-row,.gp-it,.card,
     const m = document.querySelector('meta[name="theme-color"]');
     if (m) m.content = t[6];
     shown = i;
+    root.dataset.orb = st.orb ? 1 : 0;
     root.dataset.ball = BALLS[st.ball] ? st.ball : 0;
     root.style.setProperty('--bsz', (st.bsize || 100) / 100);
     runFx();
@@ -916,6 +932,7 @@ html.th-c7 :is(.item-card,.info-box,.form-card,.lg-card,.notif-row,.gp-it,.card,
     }
     else if (b.dataset.fx !== undefined) st.fx = /^\d+$/.test(b.dataset.fx) ? +b.dataset.fx : b.dataset.fx;
     else if (b.dataset.mu !== undefined) { tapped = true; st.mu = /^\d+$/.test(b.dataset.mu) ? +b.dataset.mu : b.dataset.mu; }
+    else if (b.dataset.orbt !== undefined) st.orb = st.orb ? 0 : 1;
     else if (b.dataset.ball !== undefined) st.ball = +b.dataset.ball;
     else if (b.dataset.i !== undefined) Object.assign(st, { auto: false, pick: +b.dataset.i, dn: 0 });
     else {
