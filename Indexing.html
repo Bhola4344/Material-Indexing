@@ -2222,6 +2222,8 @@ body.loading .upload-zone { opacity: 0.45; }
 .zc-ws{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:700 9.5px 'Inter',sans-serif;color:var(--muted);white-space:nowrap;cursor:pointer}
 .zc-bar{display:flex;flex-direction:column;gap:8px;padding:0 12px}
 .zc-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px;padding:10px 12px}
+.zc-list{scrollbar-width:none}
+.zc-list::-webkit-scrollbar{display:none}
 .zc-it{flex-shrink:0;display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface2)}
 .zc-nm{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px;line-height:1.35}
 .zc-nm small{display:block;margin-top:3px;font-size:11px;color:var(--muted)}
@@ -3022,6 +3024,7 @@ html.th-c7 #zcModal .zc-it{border:4px double var(--accent)}
 }
 #gpOv .gp-cl.up{font-size:15px}
 #gpOv .gp-cl.up.has{border-color:rgba(5,150,105,.5);background:rgba(5,150,105,.08)}
+@media (hover:hover){#gpOv .gp-cl.up{position:relative}#gpOv .gp-cl.up:hover::after{content:attr(data-hint);position:absolute;top:calc(100% + 6px);right:0;z-index:20;width:max-content;white-space:pre;text-align:left;font-size:10px;line-height:1.45;font-weight:500;padding:6px 9px;border-radius:7px;background:#1c2333;color:#fff;pointer-events:none}}
 #gpOv .gp-md{position:relative}
 #gpOv .gp-pill{position:absolute;top:3px;bottom:3px;left:0;width:0;border-radius:9px;background:var(--accent);box-shadow:0 2px 8px rgba(37,99,235,.28);pointer-events:none;transition:transform .36s cubic-bezier(.34,1.3,.64,1),width .36s cubic-bezier(.34,1.3,.64,1)}
 #gpOv .gp-md button{position:relative;z-index:1;transition:color .25s}
@@ -11626,12 +11629,14 @@ const UB=$('#gpUp'),UF=$('#gpUpF');
 const gu=s=>GU[s]||GU[padSAP(String(s))];
 const uomOf=s=>(gu(s)&&gu(s)[0])||'';
 const valOf=s=>(gu(s)&&gu(s)[1])||'';
+/* [Material Group, MG Descr, Pur Group, PG Descr] */
+window.gpGrp=s=>{const v=gu(String(s).trim())||[];return [2,3,4,5].map(i=>v[i]||'')};
 const refreshUom=()=>{
   if(currentItem&&!addItemMode&&!document.getElementById('updateLocation')&&!document.getElementById('alMin'))renderItem();
   if(notifOpen)renderActiveNotifTab();
   if(locModalOpen)renderLocModal();
 };
-const paintU=()=>{const n=Object.keys(GU).length;UB.classList.toggle('has',n>0);UB.title=n?n+' items loaded':'Upload Excel (SAP, Valuation, UOM)'};
+const paintU=()=>{const n=Object.keys(GU).length;UB.classList.toggle('has',n>0);UB.dataset.hint=(n?n+' items loaded\n\n':'')+'Excel columns:\nSAP Code\nUOM\nValuation\nMaterial Group\nMaterial Group Descr\nPur Group\nPur Group descr'};
 UB.onclick=()=>UF.click();
 UF.onchange=()=>{
   const f=UF.files[0];UF.value='';if(!f)return;
@@ -11639,35 +11644,50 @@ UF.onchange=()=>{
   rd.onload=e=>{try{
     const wb=XLSX.read(e.target.result,{type:'array'});
     const d=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''});
-    const smp=d.slice(0,300),w=Math.max(0,...smp.map(r=>r.length));
-    const cv=(r,c)=>String(r[c]==null?'':r[c]).trim();
+    const smp=d.slice(0,300),w=d.reduce((a,r)=>Math.max(a,r.length),0);
+    const cv=(r,c)=>{const v=String(r[c]==null?'':r[c]).trim();return /^#(N\/A|REF!|VALUE!|NAME\?)$/i.test(v)?'':v};
     const dg=v=>v.replace(/\.0$/,'').replace(/\D/g,'');
     const sd=v=>/^\d{6,10}$/.test(v.replace(/\.0$/,''));
-    const pick=(test,skip)=>{let bc=-1,bs=0.5;for(let c=0;c<w;c++){if(skip.includes(c))continue;let ok=0,t=0;smp.forEach(r=>{const v=cv(r,c);if(!v)return;t++;if(test(v))ok++});if(t&&ok/t>bs){bs=ok/t;bc=c}}return bc};
+    const pick=(test,skip,min=0.5)=>{let bc=-1,bs=min;for(let c=0;c<w;c++){if(skip.includes(c))continue;let ok=0,t=0;smp.forEach(r=>{const v=cv(r,c);if(!v)return;t++;if(test(v))ok++});if(t&&ok/t>bs){bs=ok/t;bc=c}}return bc};
+    /* column header ke naam se (order: UOM, Valuation, MG, MG Descr, PG, PG Descr) */
+    const HD=[/^(uom|unit|bun|baseunit|baseuom|unitofmeasure|baseunitofmeasure)$/,
+      /^(valuation|valuationtype|valtype|batch)$/,
+      /^(material|matl|mat)(group|grp)(code)?$/,
+      /^(material|matl|mat)(group|grp)(descr?|description|name)$/,
+      /^(pur|purch|purchase|purchasing)(group|grp)(code)?$/,
+      /^(pur|purch|purchase|purchasing)(group|grp)(descr?|description|name)$/];
+    const col=HD.map(()=>-1);
+    d.slice(0,10).forEach(r=>r.forEach((h,c)=>{
+      const k=String(h).toLowerCase().replace(/[^a-z]/g,''),i=HD.findIndex(x=>x.test(k));
+      if(i>-1&&col[i]<0)col[i]=c;
+    }));
+    const used=()=>col.filter(c=>c>-1);
     const known=new Set(itemMaster.map(i=>String(i.sap).trim()));
-    let s=pick(v=>sd(v)&&known.has(padSAP(dg(v))),[]);
-    if(s<0)s=pick(sd,[]);
+    let s=pick(v=>sd(v)&&known.has(padSAP(dg(v))),used(),0.49);
+    if(s<0)s=pick(sd,used(),0.49);
     if(s<0){showToast('SAP code column nahi mila','red');return}
-    const b=pick(v=>/^[A-Za-z][A-Za-z0-9]*-[A-Za-z0-9]+$/.test(v),[s]);
-    let u=-1;
-for(let r=0;r<Math.min(10,d.length)&&u<0;r++){
-  u=d[r].findIndex(h=>/^(UOM|UNIT|BUN|BASE UNIT|BASE UOM|UNIT OF MEASURE)$/i.test(String(h).trim()));
-}
-if(u<0||u===s||u===b) u=pick(v=>/^[A-Za-z]{1,4}$/.test(v),[s,b]);
+    /* bina header wali purani file: Valuation/UOM andaze se */
+    if(col.slice(2).every(c=>c<0)){
+      if(col[1]<0)col[1]=pick(v=>/^[A-Za-z][A-Za-z0-9]*-[A-Za-z0-9]+$/.test(v),[s,...used()]);
+      if(col[0]<0)col[0]=pick(v=>/^[A-Za-z]{1,4}$/.test(v),[s,...used()]);
+    }
+    if(!used().length){showToast('UOM, Valuation ya Group ka column nahi mila','red');return}
     const m={};
     d.forEach(r=>{
       const g=cv(r,s).replace(/\.0$/,'');
       if(!/^\d{6,10}$/.test(g))return;          // header ya kharab row skip
-      const k=padSAP(g),o=m[k]||['',''];
-      m[k]=[(u>-1&&cv(r,u).toUpperCase())||o[0],(b>-1&&cv(r,b).toUpperCase())||o[1]];
+      const k=padSAP(g),o=m[k]||['','','','','',''];
+      const v=col.map((c,i)=>{let x=c>-1?cv(r,c):'';if(i<2)x=x.toUpperCase();return x||o[i]});
+      if(v.some(Boolean))m[k]=v;                // poori khali row kuch nahi badalti
     });
     const n=Object.keys(m).length;
-    if(!n){showToast('File me valid SAP code nahi mila','red');return}
-    GU=m;paintU();
-    const L=c=>c>-1?String.fromCharCode(65+c%26):'-';
+    if(!n){showToast('File me koi value nahi mili','red');return}
+    const got=['UOM','Valuation','MG','MG Descr','PG','PG Descr'].filter((_,i)=>col[i]>-1).join(', ');
     showToast('Sheet me save ho raha hai…','blue');
     fetch(API,{method:'POST',body:JSON.stringify({action:'setUom',map:m})})
-      .then(r=>r.json()).then(d=>{if(d.status!=='ok')throw 0;showToast(n+' items ✓ SAP:'+L(s)+' Batch:'+L(b)+' UOM:'+L(u),'green')})
+      .then(r=>r.json()).then(d=>{if(d.status!=='ok')throw 0;
+        window.gpUomLoad();                      // sheet se merged data wapas lo
+        showToast(n+' items ✓ '+got,'green')})
       .catch(()=>showToast('Sheet me save nahi hua, file dobara upload karo','red'));
   }catch(x){showToast('File read nahi hui','red')}};
   rd.readAsArrayBuffer(f);
@@ -12406,7 +12426,7 @@ async function zcApi(action, data) {
 }
 async function zcAdd() {
   if (!(Number(zc.qty) > 0)) return showToast('Enter a valid qty');
-  const data = { sap: zc.item, name: String(currentItem.name || ''), qty: Number(zc.qty), rem: zc.rem.trim().toUpperCase(), type: zc.type, sloc: zc.sloc, val: zc.val, uom: uomFor(zc.item) || 'EA' };
+  const data = { sap: zc.item, name: String(currentItem.name || ''), qty: Number(zc.qty), rem: zc.rem.trim().toUpperCase(), type: zc.type, sloc: zc.sloc, val: zc.val, uom: uomFor(zc.item) || 'EA', grp: window.gpGrp ? window.gpGrp(zc.item) : [] };
   /* same id on retry, so a lost reply does not add the row twice */
   const key = JSON.stringify(data);
   if (zc.key !== key) { zc.key = key; zc.cid = Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
@@ -12608,6 +12628,9 @@ function zcFill(wb, rows, withStatus) {
       const set = (c, v) => { row.getCell(c).value = v; };
       set(1, r.date); set(2, 1100); set(3, /^\d+$/.test(r.sap) ? Number(r.sap) : r.sap); set(4, r.sloc); set(5, r.val || 'REF'); set(6, r.uom);
       set(r.type === 'I' ? 9 : 8, Number(r.qty)); set(11, r.name); if (r.rem) set(39, r.rem);
+      /* Material Group / Pur Group: saved value, warna abhi ke upload wali */
+      const g = window.gpGrp ? window.gpGrp(r.sap) : [];
+      for (let i = 0; i < 4; i++) { const v = (r.grp && r.grp[i]) || g[i]; if (v) set(12 + i, v); }
     }
     if (withStatus) { const s = row.getCell(40); s.style = row.getCell(2).style; s.value = r ? names[r.st] : null; }
   }
